@@ -7,6 +7,9 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -53,12 +56,17 @@ public class Venda {
     @Column(nullable = false)
     private Long versao;
 
+    @OneToMany(cascade = {CascadeType.PERSIST, CascadeType.MERGE})
+    @JoinColumn(name = "venda_id", nullable = false, updatable = false)
+    private List<ItemVenda> itens = new ArrayList<>();
+
     protected Venda() {
 
     }
 
     public Venda(UUID contaId, UUID autorId, Ocorrencia ocorrencia, SituacaoVenda situacao, OrigemVenda origem,
-                 BigDecimal totalRegistrado, FormaPagamento formaPagamentoInformada, UUID encomendaOrigemId) {
+                 BigDecimal totalRegistrado, FormaPagamento formaPagamentoInformada, UUID encomendaOrigemId,
+                 List<ItemVenda> itens) {
         this.contaId = contaId;
         this.autorId = autorId;
         this.ocorrencia = ocorrencia;
@@ -67,6 +75,9 @@ public class Venda {
         this.totalRegistrado = totalRegistrado;
         this.formaPagamentoInformada = formaPagamentoInformada;
         this.encomendaOrigemId = encomendaOrigemId;
+        if (itens != null) {
+            this.itens.addAll(itens);
+        }
     }
 
     public UUID getId() {
@@ -111,6 +122,10 @@ public class Venda {
 
     public Long getVersao() {
         return versao;
+    }
+
+    public List<ItemVenda> getItens() {
+        return Collections.unmodifiableList(itens);
     }
 
 }
