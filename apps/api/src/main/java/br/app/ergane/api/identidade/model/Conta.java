@@ -4,11 +4,15 @@ import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.UUID;
 
 @Entity
 @Table(name = "contas")
 public class Conta {
+
+    /** D02 pendente: fuso padrão até a decisão de fuso configurável por conta. */
+    public static final ZoneId FUSO_HORARIO_PADRAO = ZoneId.of("America/Sao_Paulo");
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -17,9 +21,15 @@ public class Conta {
     @Column(nullable = false, length = 100)
     private String nome;
 
+    @Column(nullable = false, length = 64)
+    private ZoneId fusoHorario = FUSO_HORARIO_PADRAO;
+
+    @Column(nullable = false)
+    private boolean ativa = true;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
-    private Instant criadoEm;
+    private Instant criadaEm;
 
     protected Conta() {
 
@@ -43,8 +53,16 @@ public class Conta {
         return nome;
     }
 
-    public Instant getCriadoEm() {
-        return criadoEm;
+    public ZoneId getFusoHorario() {
+        return fusoHorario;
+    }
+
+    public boolean isAtiva() {
+        return ativa;
+    }
+
+    public Instant getCriadaEm() {
+        return criadaEm;
     }
 
 }
