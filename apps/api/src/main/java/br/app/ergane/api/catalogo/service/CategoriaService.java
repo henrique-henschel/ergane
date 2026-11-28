@@ -4,7 +4,7 @@ import br.app.ergane.api.catalogo.model.Categoria;
 import br.app.ergane.api.catalogo.repository.CategoriaRepository;
 import br.app.ergane.api.compartilhado.exception.RecursoNaoEncontradoException;
 import br.app.ergane.api.compartilhado.exception.RegraNegocioException;
-import br.app.ergane.api.compartilhado.security.ContextoNegocio;
+import br.app.ergane.api.compartilhado.security.ContextoConta;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,21 +15,21 @@ import java.util.UUID;
 public class CategoriaService {
 
     private final CategoriaRepository categoriaRepository;
-    private final ContextoNegocio contextoNegocio;
+    private final ContextoConta contextoConta;
 
-    public CategoriaService(CategoriaRepository categoriaRepository, ContextoNegocio contextoNegocio) {
+    public CategoriaService(CategoriaRepository categoriaRepository, ContextoConta contextoConta) {
         this.categoriaRepository = categoriaRepository;
-        this.contextoNegocio = contextoNegocio;
+        this.contextoConta = contextoConta;
     }
 
     @Transactional(readOnly = true)
     public List<Categoria> listar() {
-        return categoriaRepository.findAllByNegocioIdOrderByNomeAsc(contextoNegocio.getNegocioId());
+        return categoriaRepository.findAllByContaIdOrderByNomeAsc(contextoConta.getContaId());
     }
 
     @Transactional(readOnly = true)
     public Categoria buscar(UUID id) {
-        return categoriaRepository.findByNegocioIdAndId(contextoNegocio.getNegocioId(), id)
+        return categoriaRepository.findByContaIdAndId(contextoConta.getContaId(), id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Erro! Categoria não encontrada."));
     }
 
@@ -37,11 +37,11 @@ public class CategoriaService {
     public Categoria criar(String nome) {
         String nomeLimpo = nome.trim();
 
-        if (categoriaRepository.existsByNegocioIdAndNomeIgnoreCase(contextoNegocio.getNegocioId(), nomeLimpo)) {
+        if (categoriaRepository.existsByContaIdAndNomeIgnoreCase(contextoConta.getContaId(), nomeLimpo)) {
             throw new RegraNegocioException("Erro! Já existe uma categoria com este nome.");
         }
 
-        return categoriaRepository.save(new Categoria(contextoNegocio.getNegocioId(), nomeLimpo));
+        return categoriaRepository.save(new Categoria(contextoConta.getContaId(), nomeLimpo));
     }
 
     @Transactional
@@ -49,7 +49,7 @@ public class CategoriaService {
         Categoria categoria = buscar(id);
         String nomeLimpo = nome.trim();
 
-        if (categoriaRepository.existsByNegocioIdAndNomeIgnoreCaseAndIdNot(contextoNegocio.getNegocioId(), nomeLimpo, id)) {
+        if (categoriaRepository.existsByContaIdAndNomeIgnoreCaseAndIdNot(contextoConta.getContaId(), nomeLimpo, id)) {
             throw new RegraNegocioException("Erro! Já existe uma categoria com este nome.");
         }
 

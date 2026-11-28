@@ -3,11 +3,10 @@ package br.app.ergane.api.identidade.service;
 import br.app.ergane.api.compartilhado.exception.RegraNegocioException;
 import br.app.ergane.api.identidade.dto.CadastroRequest;
 import br.app.ergane.api.identidade.dto.CadastroResponse;
-import br.app.ergane.api.identidade.dto.CadastroResponse.NegocioResponse;
+import br.app.ergane.api.identidade.dto.CadastroResponse.ContaResponse;
 import br.app.ergane.api.identidade.model.Usuario;
 import br.app.ergane.api.identidade.repository.UsuarioRepository;
-import br.app.ergane.api.negocio.service.NegocioService;
-import br.app.ergane.api.negocio.service.NegocioService.NegocioCriado;
+import br.app.ergane.api.identidade.service.ContaService.ContaCriada;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -20,13 +19,13 @@ import org.springframework.validation.annotation.Validated;
 public class CadastroService {
 
     private final UsuarioRepository usuarioRepository;
-    private final NegocioService negocioService;
+    private final ContaService contaService;
     private final PasswordEncoder passwordEncoder;
 
-    public CadastroService(UsuarioRepository usuarioRepository, NegocioService negocioService,
+    public CadastroService(UsuarioRepository usuarioRepository, ContaService contaService,
                            PasswordEncoder passwordEncoder) {
         this.usuarioRepository = usuarioRepository;
-        this.negocioService = negocioService;
+        this.contaService = contaService;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -39,14 +38,14 @@ public class CadastroService {
         String senhaHash = passwordEncoder.encode(request.senha());
         Usuario usuario = usuarioRepository.saveAndFlush(new Usuario(request.nome(), request.email(), senhaHash));
 
-        NegocioCriado negocio = null;
-        if (request.nomeNegocio() != null) {
-            negocio = negocioService.criarComProprietario(usuario.getId(), request.nomeNegocio());
+        ContaCriada conta = null;
+        if (request.nomeConta() != null) {
+            conta = contaService.criarComProprietario(usuario.getId(), request.nomeConta());
         }
 
-        NegocioResponse negocioResponse = negocio == null ? null
-                : new NegocioResponse(negocio.negocioId(), negocio.acessoNegocioId(), negocio.papel());
-        return new CadastroResponse(usuario.getId(), negocioResponse);
+        ContaResponse contaResponse = conta == null ? null
+                : new ContaResponse(conta.contaId(), conta.acessoNegocioId(), conta.papel());
+        return new CadastroResponse(usuario.getId(), contaResponse);
     }
 
 }

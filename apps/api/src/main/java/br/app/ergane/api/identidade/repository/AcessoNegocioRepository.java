@@ -1,6 +1,6 @@
-package br.app.ergane.api.negocio.repository;
+package br.app.ergane.api.identidade.repository;
 
-import br.app.ergane.api.negocio.model.AcessoNegocio;
+import br.app.ergane.api.identidade.model.AcessoNegocio;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;
@@ -8,6 +8,6 @@ import java.util.UUID;
 
 public interface AcessoNegocioRepository extends JpaRepository<AcessoNegocio, UUID> {
 
-    Optional<AcessoNegocio> findByUsuarioIdAndNegocioIdAndAtivoTrue(UUID usuarioId, UUID negocioId);
+    Optional<AcessoNegocio> findByUsuarioIdAndContaIdAndAtivoTrue(UUID usuarioId, UUID contaId);
 
 }

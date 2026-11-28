@@ -42,6 +42,6 @@ public class ValidacaoSessaoService {
         if (!ativo) {
             throw new FalhaAutenticacaoException();
         }
-        return new UsuarioAutenticado(usuarioId, sessao.getId(), tokenAcessoId, sessao.getNegocioAtivoId());
+        return new UsuarioAutenticado(usuarioId, sessao.getId(), tokenAcessoId, sessao.getContaAtivaId());
     }
 }

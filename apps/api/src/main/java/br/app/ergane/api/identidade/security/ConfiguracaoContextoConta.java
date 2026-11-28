@@ -5,11 +5,11 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Configuration
-public class ConfiguracaoContextoNegocio implements WebMvcConfigurer {
+public class ConfiguracaoContextoConta implements WebMvcConfigurer {
 
-    private final ContextoNegocioInterceptor interceptor;
+    private final ContextoContaInterceptor interceptor;
 
-    public ConfiguracaoContextoNegocio(ContextoNegocioInterceptor interceptor) {
+    public ConfiguracaoContextoConta(ContextoContaInterceptor interceptor) {
         this.interceptor = interceptor;
     }
 

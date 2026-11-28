@@ -1,4 +1,4 @@
-package br.app.ergane.api.negocio.model;
+package br.app.ergane.api.identidade.model;
 
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -7,8 +7,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "negocios")
-public class Negocio {
+@Table(name = "contas")
+public class Conta {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -21,16 +21,16 @@ public class Negocio {
     @Column(nullable = false, updatable = false)
     private Instant criadoEm;
 
-    protected Negocio() {
+    protected Conta() {
 
     }
 
-    public Negocio(String nome) {
+    public Conta(String nome) {
         if (nome == null || nome.isBlank()) {
-            throw new IllegalArgumentException("O nome do negócio é obrigatório.");
+            throw new IllegalArgumentException("O nome da conta é obrigatório.");
         }
         if (nome.codePointCount(0, nome.length()) > 100) {
-            throw new IllegalArgumentException("O nome do negócio deve ter no máximo 100 caracteres.");
+            throw new IllegalArgumentException("O nome da conta deve ter no máximo 100 caracteres.");
         }
         this.nome = nome;
     }

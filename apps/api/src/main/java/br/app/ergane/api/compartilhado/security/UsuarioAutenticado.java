@@ -4,7 +4,7 @@ import java.security.Principal;
 import java.util.UUID;
 
 public record UsuarioAutenticado(UUID usuarioId, UUID sessaoId, UUID tokenAcessoId,
-                                 UUID negocioAtivoId) implements Principal {
+                                 UUID contaAtivaId) implements Principal {
     @Override
     public String getName() {
         return usuarioId.toString();

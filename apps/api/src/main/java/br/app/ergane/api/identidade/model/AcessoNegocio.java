@@ -1,4 +1,4 @@
-package br.app.ergane.api.negocio.model;
+package br.app.ergane.api.identidade.model;
 
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -19,11 +19,11 @@ public class AcessoNegocio {
     private UUID usuarioId;
 
     @Column(nullable = false)
-    private UUID negocioId;
+    private UUID contaId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private PapelNegocio papel;
+    private PapelConta papel;
 
     @Column(nullable = false)
     private boolean ativo = true;
@@ -40,18 +40,18 @@ public class AcessoNegocio {
 
     }
 
-    public AcessoNegocio(UUID usuarioId, UUID negocioId, PapelNegocio papel) {
+    public AcessoNegocio(UUID usuarioId, UUID contaId, PapelConta papel) {
         if (usuarioId == null) {
             throw new IllegalArgumentException("O identificador do usuário é obrigatório.");
         }
-        if (negocioId == null) {
-            throw new IllegalArgumentException("O identificador do negócio é obrigatório.");
+        if (contaId == null) {
+            throw new IllegalArgumentException("O identificador da conta é obrigatório.");
         }
         if (papel == null) {
-            throw new IllegalArgumentException("O papel no negócio é obrigatório.");
+            throw new IllegalArgumentException("O papel na conta é obrigatório.");
         }
         this.usuarioId = usuarioId;
-        this.negocioId = negocioId;
+        this.contaId = contaId;
         this.papel = papel;
     }
 
@@ -63,11 +63,11 @@ public class AcessoNegocio {
         return usuarioId;
     }
 
-    public UUID getNegocioId() {
-        return negocioId;
+    public UUID getContaId() {
+        return contaId;
     }
 
-    public PapelNegocio getPapel() {
+    public PapelConta getPapel() {
         return papel;
     }
 
