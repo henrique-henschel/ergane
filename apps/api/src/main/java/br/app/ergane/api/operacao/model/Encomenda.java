@@ -6,6 +6,9 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -53,12 +56,17 @@ public class Encomenda {
     @Column(nullable = false, updatable = false)
     private Instant criadaEm;
 
+    @OneToMany(cascade = {CascadeType.PERSIST, CascadeType.MERGE})
+    @JoinColumn(name = "encomenda_id", nullable = false, updatable = false)
+    private List<ItemEncomenda> itens = new ArrayList<>();
+
     protected Encomenda() {
 
     }
 
     public Encomenda(UUID contaId, UUID autorId, String referenciaPedido, String contatoOpcional, String descricao,
-                     BigDecimal totalCombinado, LocalDate entregaPrevista, SituacaoEncomenda situacao) {
+                     BigDecimal totalCombinado, LocalDate entregaPrevista, SituacaoEncomenda situacao,
+                     List<ItemEncomenda> itens) {
         this.contaId = contaId;
         this.autorId = autorId;
         this.referenciaPedido = referenciaPedido;
@@ -67,6 +75,9 @@ public class Encomenda {
         this.totalCombinado = totalCombinado;
         this.entregaPrevista = entregaPrevista;
         this.situacao = situacao;
+        if (itens != null) {
+            this.itens.addAll(itens);
+        }
     }
 
     public UUID getId() {
@@ -115,6 +126,10 @@ public class Encomenda {
 
     public Instant getCriadaEm() {
         return criadaEm;
+    }
+
+    public List<ItemEncomenda> getItens() {
+        return Collections.unmodifiableList(itens);
     }
 
 }
