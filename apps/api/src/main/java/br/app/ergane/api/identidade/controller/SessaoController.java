@@ -85,6 +85,13 @@ public class SessaoController {
         }
     }
 
+    @GetMapping("/atual/conta")
+    public ResponseEntity<ContaSelecionadaResponse> consultarConta(
+            @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.PRAGMA, "no-cache").body(selecaoContaService.consultar(usuario));
+    }
+
     @PutMapping("/atual/conta")
     public ResponseEntity<ContaSelecionadaResponse> selecionarConta(
             @AuthenticationPrincipal UsuarioAutenticado usuario,

@@ -1,0 +1,25 @@
+# UC01 — Contrato REST do backend
+
+As rotas protegidas recebem `Authorization: Bearer <accessToken>`. O cliente usa `refreshToken` para renovar a sessão. O desbloqueio por biometria é local ao dispositivo.
+
+| Método e rota | Entrada | Sucesso |
+| --- | --- | --- |
+| `POST /api/cadastros` | `nome`, `email`, `senha`, `nomeConta` opcional | `201` com usuário e conta criada, se solicitada |
+| `POST /api/sessoes` | `email`, `senha` | `201` com credenciais e prazos da sessão |
+| `POST /api/sessoes/renovacoes` | `refreshToken` | `200` com credenciais rotacionadas e prazos da sessão |
+| `GET /api/sessoes` | Sem corpo | `200` com as sessões ativas do usuário |
+| `POST /api/sessoes/atual/revogar` | Sem corpo | `200` com a confirmação de revogação |
+| `POST /api/sessoes/{id}/revogar` | `senha` | `200` com a confirmação de revogação |
+| `POST /api/sessoes/revogar-todas` | `senha` | `200` com a quantidade de sessões revogadas |
+| `GET /api/contas` | Sem corpo | `200` com as contas acessíveis, ordenadas por nome e ID |
+| `GET /api/sessoes/atual/conta` | Sem corpo | `200` com `contaId`, que pode ser `null` |
+| `PUT /api/sessoes/atual/conta` | `contaId` | `200` com o `contaId` autorizado |
+| `POST /api/contas/{contaId}/acessos/{acessoId}/revogar` | `senha` | `204` sem corpo |
+
+Cada item de `GET /api/contas` contém `contaId`, `nome` e `papel`. O papel é `PROPRIETARIO`, `ADMINISTRADOR` ou `FUNCIONARIO`. A listagem independe da seleção atual e retorna `[]` quando o usuário não tem vínculo ativo com uma conta ativa.
+
+O `PUT` atualiza a seleção da sessão atual e registra a preferência do usuário. Um novo login restaura a preferência se tanto a conta quanto o vínculo estiverem ativos. Sessões já abertas mantêm suas seleções. Quando o acesso à conta selecionada deixa de ser válido, a leitura da seleção devolve `{"contaId":null}`.
+
+Proprietários podem revogar vínculos de administradores e funcionários. Administradores podem revogar vínculos de funcionários. A revogação se restringe ao vínculo da conta indicada e preserva as sessões e os demais vínculos do usuário afetado.
+
+Erros usam `ProblemDetail`. Credenciais inválidas, sessão inválida e senha de confirmação incorreta retornam `401`. Um bloqueio temporário retorna `429` com `Retry-After`. Uma conta, sessão ou vínculo fora da autorização do usuário retorna `404`.

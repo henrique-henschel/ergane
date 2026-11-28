@@ -19,9 +19,11 @@ public record CadastroRequest(
 
     public CadastroRequest {
         email = email == null ? null : email.trim();
-        int tamanho = senha.codePointCount(0, senha.length());
-        if (tamanho < 8 || tamanho > 128) {
-            throw new IllegalArgumentException("Erro! A senha deve ter de 8 a 128 caracteres.");
+        if (senha != null) {
+            int tamanho = senha.codePointCount(0, senha.length());
+            if (tamanho < 8 || tamanho > 128) {
+                throw new IllegalArgumentException("Erro! A senha deve ter de 8 a 128 caracteres.");
+            }
         }
         if (nomeConta != null && (nomeConta.isBlank()
                 || nomeConta.codePointCount(0, nomeConta.length()) > 100)) {

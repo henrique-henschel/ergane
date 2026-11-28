@@ -22,4 +22,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, UUID> {
     @Query(value = "SELECT ativo FROM usuarios WHERE id = :id FOR NO KEY UPDATE", nativeQuery = true)
     Optional<Boolean> bloquearEConsultarAtivo(@Param("id") UUID id);
 
+    @Query("SELECT u.ultimaContaId FROM Usuario u WHERE u.id = :id")
+    Optional<UUID> buscarUltimaContaPorId(@Param("id") UUID id);
+
 }
