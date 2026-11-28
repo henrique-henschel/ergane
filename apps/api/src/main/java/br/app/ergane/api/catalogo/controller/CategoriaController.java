@@ -4,6 +4,7 @@ import br.app.ergane.api.catalogo.dto.CategoriaRequest;
 import br.app.ergane.api.catalogo.dto.CategoriaResponse;
 import br.app.ergane.api.catalogo.model.Categoria;
 import br.app.ergane.api.catalogo.service.CategoriaService;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -37,6 +38,7 @@ public class CategoriaController {
     }
 
     @PostMapping
+    @ApiResponse(responseCode = "201", description = "Categoria criada", useReturnTypeSchema = true)
     public ResponseEntity<CategoriaResponse> criar(@Valid @RequestBody CategoriaRequest request) {
         Categoria categoria = categoriaService.criar(request.nome());
         URI local = URI.create("/api/categorias/" + categoria.getId());

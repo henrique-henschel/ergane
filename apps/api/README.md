@@ -78,6 +78,14 @@ Ao subir, o Flyway cria ou atualiza as tabelas sozinho. Não é preciso rodar ne
 
 Abrindo http://localhost:8080 no navegador aparece uma página de erro 404 ("Whitelabel Error Page"). Isso é normal: significa que a API está respondendo, só não existe nada na raiz.
 
+## Swagger
+
+Com a API rodando no perfil `local`, abra [Swagger UI](http://localhost:8080/swagger-ui.html). A especificação OpenAPI também está disponível em [JSON](http://localhost:8080/v3/api-docs) e [YAML](http://localhost:8080/v3/api-docs.yaml).
+
+Para testar rotas protegidas, execute `POST /api/sessoes`, copie o `accessToken` e cole o valor em **Authorize**. As rotas de categorias exigem que uma conta tenha sido selecionada na sessão.
+
+O login requer as propriedades `ergane.security.jwt.issuer`, `ergane.security.jwt.audience`, `ergane.security.jwt.private-key` e `ergane.security.jwt.public-key` na configuração local da API.
+
 ## Parando
 
 | Para parar | Comando |
