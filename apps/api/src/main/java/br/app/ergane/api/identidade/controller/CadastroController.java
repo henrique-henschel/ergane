@@ -3,6 +3,7 @@ package br.app.ergane.api.identidade.controller;
 import br.app.ergane.api.identidade.dto.CadastroRequest;
 import br.app.ergane.api.identidade.dto.CadastroResponse;
 import br.app.ergane.api.identidade.service.CadastroService;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +25,7 @@ public class CadastroController {
     }
 
     @PostMapping
+    @ApiResponse(responseCode = "201", description = "Usuário cadastrado", useReturnTypeSchema = true)
     public ResponseEntity<CadastroResponse> cadastrar(@Valid @RequestBody CadastroRequest request) {
         CadastroResponse cadastro = cadastroService.cadastrar(request);
         return ResponseEntity.created(URI.create("/api/cadastros/" + cadastro.usuarioId()))

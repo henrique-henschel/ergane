@@ -1,5 +1,7 @@
 package br.app.ergane.api.identidade.controller;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+
 import br.app.ergane.api.identidade.dto.LoginRequest;
 import br.app.ergane.api.identidade.dto.RenovacaoSessaoRequest;
 import br.app.ergane.api.identidade.dto.SessaoResponse;
@@ -101,6 +103,7 @@ public class SessaoController {
     }
 
     @PostMapping
+    @ApiResponse(responseCode = "201", description = "Sessão criada", useReturnTypeSchema = true)
     public ResponseEntity<SessaoResponse> acessar(@Valid @RequestBody LoginRequest request) {
         ResultadoLogin resultado = sessaoService.acessar(request);
         switch (resultado.situacao()) {
