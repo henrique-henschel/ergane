@@ -14,7 +14,7 @@ public record CadastroRequest(
         @NotNull(message = "Erro! A senha é obrigatória.")
         @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
         String senha,
-        String nomeNegocio
+        String nomeConta
 ) {
 
     public CadastroRequest {
@@ -23,9 +23,9 @@ public record CadastroRequest(
         if (tamanho < 8 || tamanho > 128) {
             throw new IllegalArgumentException("Erro! A senha deve ter de 8 a 128 caracteres.");
         }
-        if (nomeNegocio != null && (nomeNegocio.isBlank()
-                || nomeNegocio.codePointCount(0, nomeNegocio.length()) > 100)) {
-            throw new IllegalArgumentException("Erro! O nome do negócio deve ser preenchido e ter no máximo 100 caracteres.");
+        if (nomeConta != null && (nomeConta.isBlank()
+                || nomeConta.codePointCount(0, nomeConta.length()) > 100)) {
+            throw new IllegalArgumentException("Erro! O nome da conta deve ser preenchido e ter no máximo 100 caracteres.");
         }
     }
 

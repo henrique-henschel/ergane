@@ -20,8 +20,8 @@ public class Sessao {
     @Column(nullable = false)
     private UUID usuarioId;
 
-    @Column(name = "negocio_ativo_id", nullable = true)
-    private UUID negocioAtivoId;
+    @Column(name = "conta_ativa_id", nullable = true)
+    private UUID contaAtivaId;
 
     @Column(name = "token_acesso_id", nullable = false)
     private UUID tokenAcessoId;
@@ -100,15 +100,15 @@ public class Sessao {
         return usuarioId;
     }
 
-    public UUID getNegocioAtivoId() {
-        return negocioAtivoId;
+    public UUID getContaAtivaId() {
+        return contaAtivaId;
     }
 
-    public void selecionarNegocio(UUID negocioId) {
-        if (negocioId == null) {
-            throw new IllegalArgumentException("O identificador do negócio é obrigatório.");
+    public void selecionarConta(UUID contaId) {
+        if (contaId == null) {
+            throw new IllegalArgumentException("O identificador da conta é obrigatório.");
         }
-        negocioAtivoId = negocioId;
+        contaAtivaId = contaId;
     }
 
     public UUID getTokenAcessoId() {

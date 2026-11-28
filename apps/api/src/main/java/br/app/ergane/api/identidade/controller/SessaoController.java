@@ -9,10 +9,10 @@ import br.app.ergane.api.identidade.dto.RevogacaoTodasSessoesResponse;
 import br.app.ergane.api.identidade.dto.SessaoResumoResponse;
 import br.app.ergane.api.identidade.service.GestaoSessaoService;
 import br.app.ergane.api.identidade.service.GestaoSessaoService.ResultadoAcao;
-import br.app.ergane.api.identidade.dto.SelecionarNegocioRequest;
-import br.app.ergane.api.identidade.dto.NegocioSelecionadoResponse;
+import br.app.ergane.api.identidade.dto.SelecionarContaRequest;
+import br.app.ergane.api.identidade.dto.ContaSelecionadaResponse;
 import br.app.ergane.api.compartilhado.security.UsuarioAutenticado;
-import br.app.ergane.api.identidade.service.SelecaoNegocioService;
+import br.app.ergane.api.identidade.service.SelecaoContaService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,13 +39,13 @@ import java.util.UUID;
 public class SessaoController {
 
     private final SessaoService sessaoService;
-    private final SelecaoNegocioService selecaoNegocioService;
+    private final SelecaoContaService selecaoContaService;
     private final GestaoSessaoService gestaoSessaoService;
 
-    public SessaoController(SessaoService sessaoService, SelecaoNegocioService selecaoNegocioService,
+    public SessaoController(SessaoService sessaoService, SelecaoContaService selecaoContaService,
                             GestaoSessaoService gestaoSessaoService) {
         this.sessaoService = sessaoService;
-        this.selecaoNegocioService = selecaoNegocioService;
+        this.selecaoContaService = selecaoContaService;
         this.gestaoSessaoService = gestaoSessaoService;
     }
 
@@ -85,12 +85,12 @@ public class SessaoController {
         }
     }
 
-    @PutMapping("/atual/negocio")
-    public ResponseEntity<NegocioSelecionadoResponse> selecionarNegocio(
+    @PutMapping("/atual/conta")
+    public ResponseEntity<ContaSelecionadaResponse> selecionarConta(
             @AuthenticationPrincipal UsuarioAutenticado usuario,
-            @Valid @RequestBody SelecionarNegocioRequest request) {
+            @Valid @RequestBody SelecionarContaRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .header(HttpHeaders.PRAGMA, "no-cache").body(selecaoNegocioService.selecionar(usuario, request));
+                .header(HttpHeaders.PRAGMA, "no-cache").body(selecaoContaService.selecionar(usuario, request));
     }
 
     @PostMapping
