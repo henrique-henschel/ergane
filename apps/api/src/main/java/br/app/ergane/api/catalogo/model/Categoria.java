@@ -21,6 +21,10 @@ public class Categoria {
     @Column(nullable = false, length = 100)
     private String nome;
 
+    @Version
+    @Column(nullable = false)
+    private Long versao;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant criadoEm;
@@ -52,6 +56,10 @@ public class Categoria {
 
     public String getNome() {
         return nome;
+    }
+
+    public Long getVersao() {
+        return versao;
     }
 
     public Instant getCriadoEm() {
