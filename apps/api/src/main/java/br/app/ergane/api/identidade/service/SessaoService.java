@@ -30,15 +30,18 @@ public class SessaoService {
     private final SessaoRepository sessaoRepository;
     private final PasswordEncoder passwordEncoder;
     private final TokenSessaoService tokens;
+    private final ContaService contaService;
     private final String hashSimulado;
 
     public SessaoService(UsuarioRepository usuarioRepository, TentativaLoginRepository tentativaRepository,
-                        SessaoRepository sessaoRepository, PasswordEncoder passwordEncoder, TokenSessaoService tokens) {
+                        SessaoRepository sessaoRepository, PasswordEncoder passwordEncoder, TokenSessaoService tokens,
+                        ContaService contaService) {
         this.usuarioRepository = usuarioRepository;
         this.tentativaRepository = tentativaRepository;
         this.sessaoRepository = sessaoRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokens = tokens;
+        this.contaService = contaService;
         this.hashSimulado = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -75,9 +78,12 @@ public class SessaoService {
         }
 
         String refresh = tokens.gerarRefreshToken();
-        Sessao sessao = sessaoRepository.saveAndFlush(new Sessao(usuario.getId(), UUID.randomUUID(),
-                tokens.calcularHash(refresh), agora, agora.plus(Duration.ofDays(30)), agora.plus(Duration.ofDays(90))));
-        SessaoResponse response = tokens.emitir(sessao, refresh, agora);
+        Sessao sessao = new Sessao(usuario.getId(), UUID.randomUUID(), tokens.calcularHash(refresh), agora,
+                agora.plus(Duration.ofDays(30)), agora.plus(Duration.ofDays(90)));
+        usuarioRepository.buscarUltimaContaPorId(usuario.getId())
+                .filter(contaId -> contaService.temAcesso(usuario.getId(), contaId))
+                .ifPresent(sessao::selecionarConta);
+        SessaoResponse response = tokens.emitir(sessaoRepository.saveAndFlush(sessao), refresh, agora);
         tentativa.reiniciar(agora);
         return ResultadoLogin.sucesso(response);
     }

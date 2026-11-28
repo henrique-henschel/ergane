@@ -39,6 +39,9 @@ public class Usuario {
     @Column(nullable = true)
     private Instant emailVerificadoEm;
 
+    @Column(name = "ultima_conta_id")
+    private UUID ultimaContaId;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant criadoEm;
@@ -87,6 +90,10 @@ public class Usuario {
 
     public Instant getEmailVerificadoEm() {
         return emailVerificadoEm;
+    }
+
+    public void registrarUltimaConta(UUID contaId) {
+        this.ultimaContaId = contaId;
     }
 
     public Instant getCriadoEm() {
