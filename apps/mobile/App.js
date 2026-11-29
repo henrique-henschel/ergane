@@ -11,6 +11,7 @@ import VendaRegistradaScreen from './src/screens/venda/VendaRegistrada';
 import TrocoScreen from './src/screens/venda/TrocoScreen';
 import NovoProdutoScreen from './src/screens/NovoProdutoScreen';
 import Categorias from './src/screens/gestao/Categorias';
+import CategoriaFormulario from './src/screens/gestao/CategoriaFormulario';
 
 // Vender/RevisarVenda (UC09) ainda usam o catálogo de demonstração
 import produtosIniciais from './src/mocks/produtos';
@@ -22,6 +23,8 @@ export default function App() {
   const [telaAtual, setTelaAtual] = useState('gestao');
   const [produtos] = useState(produtosIniciais);
   const [produtoSelecionado, setProdutoSelecionado] = useState(null);
+  // UC07: null = nova categoria; objeto = categoria em edição
+  const [categoriaEmEdicao, setCategoriaEmEdicao] = useState(null);
   const [origemNovoProduto, setOrigemNovoProduto] = useState('gestao');
   const [proximoRegistro, setProximoRegistro] = useState(1);
   const [vendaRegistrada, setVendaRegistrada] = useState(null);
@@ -197,10 +200,28 @@ export default function App() {
       {telaAtual === 'categorias' && (
         <Categorias
           onVoltar={() => setTelaAtual('gestao')}
+          onNovaCategoria={() => {
+            setCategoriaEmEdicao(null);
+            setTelaAtual('categoriaFormulario');
+          }}
+          onSelecionarCategoria={(categoria) => {
+            setCategoriaEmEdicao(categoria);
+            setTelaAtual('categoriaFormulario');
+          }}
           onAbrirSemCategoria={() => {
             atualizarFiltrosProdutos({ categoria: 'sem' });
             setTelaAtual('gestao');
           }}
+        />
+      )}
+
+      {telaAtual === 'categoriaFormulario' && (
+        <CategoriaFormulario
+          key={categoriaEmEdicao?.id ?? 'nova'}
+          categoria={categoriaEmEdicao}
+          onVoltar={() => setTelaAtual('categorias')}
+          onSalva={() => setTelaAtual('categorias')}
+          onExcluida={() => setTelaAtual('categorias')}
         />
       )}
 

@@ -33,14 +33,14 @@ const ESTILOS_ICONE = [
   { termos: ['bebida', 'suco', 'refri', 'drink'], icone: 'cup-outline', fundo: '#E0ECFE', cor: '#2E66B8' },
   { termos: ['doce', 'sobremesa', 'bolo'], icone: 'cupcake', fundo: '#FCE7F3', cor: '#A8385D' },
 ];
-const ESTILO_PADRAO = { icone: 'tag-outline', fundo: '#EDEDEA', cor: '#5E5E5A' };
+export const ESTILO_PADRAO = { icone: 'tag-outline', fundo: '#EDEDEA', cor: '#5E5E5A' };
 
-function estiloDaCategoria(nome) {
+export function estiloDaCategoria(nome) {
   const texto = (nome || '').toLowerCase();
   return ESTILOS_ICONE.find((estilo) => estilo.termos.some((termo) => texto.includes(termo))) || ESTILO_PADRAO;
 }
 
-function textoQuantidade(quantidade) {
+export function textoQuantidade(quantidade) {
   return `${quantidade} ${quantidade === 1 ? 'produto' : 'produtos'}`;
 }
 
