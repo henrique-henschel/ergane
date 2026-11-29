@@ -201,7 +201,6 @@ export default function App() {
       {telaAtual === 'entrada' && (
         <EntradaScreen
           onAbrirCombinacoes={abrirCombinacoes}
-          onAbrirNovoProduto={() => abrirNovoProduto('entrada')}
           onVoltarInicio={voltarInicio}
           onNavegar={navegarPara}
         />
@@ -212,6 +211,7 @@ export default function App() {
           produtos={produtos}
           onAbrirCatalogo={abrirCatalogo}
           onSelecionarProduto={abrirDetalheProduto}
+          onNovoProduto={() => abrirNovoProduto('gestao')}
           onNavegar={navegarPara}
         />
       )}
