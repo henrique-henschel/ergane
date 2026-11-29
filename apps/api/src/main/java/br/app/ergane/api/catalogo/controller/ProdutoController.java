@@ -1,5 +1,6 @@
 package br.app.ergane.api.catalogo.controller;
 
+import br.app.ergane.api.catalogo.dto.AjusteQuantidadeRequest;
 import br.app.ergane.api.catalogo.dto.ConsultaProdutosFiltro;
 import br.app.ergane.api.catalogo.dto.ProdutoRequest;
 import br.app.ergane.api.catalogo.dto.ProdutoResponse;
@@ -44,6 +45,15 @@ public class ProdutoController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(produtoService.detalhar(id));
+    }
+
+    @PutMapping("/{id}/quantidade")
+    public ResponseEntity<ProdutoResponse> ajustarQuantidade(
+            @PathVariable UUID id,
+            @Valid @RequestBody AjusteQuantidadeRequest request) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(produtoService.ajustarQuantidade(id, request.saldo()));
     }
 
     @PostMapping
