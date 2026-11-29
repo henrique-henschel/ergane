@@ -558,6 +558,7 @@ export default function Produtos({
   onAlterarFiltros,
   onSelecionarProduto,
   onNovoProduto,
+  onAbrirCategorias,
   onVoltarVazio,
   onNavegar,
 }) {
@@ -598,13 +599,21 @@ export default function Produtos({
     let ativa = true;
     listarCategorias(requisitar)
       .then((resposta) => {
-        if (ativa) setCategorias(resposta || []);
+        if (!ativa) return;
+        const lista = resposta || [];
+        setCategorias(lista);
+        // Filtro guardado numa categoria que não existe mais (ex.: excluída) volta para Todos
+        const categoriaFiltrada = filtros.categoria;
+        if (categoriaFiltrada !== 'todas' && categoriaFiltrada !== 'sem'
+          && !lista.some((categoria) => categoria.id === categoriaFiltrada)) {
+          alterarFiltros({ categoria: 'todas' });
+        }
       })
       .catch(() => {});
     return () => {
       ativa = false;
     };
-  }, [requisitar]);
+  }, [requisitar]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A busca vai para o servidor só depois de uma pausa na digitação
   useEffect(() => {
@@ -858,7 +867,12 @@ export default function Produtos({
 
         {/* Ações secundárias; "Ajustar estoque" volta com o UC08 */}
         <View style={styles.acoesLinha}>
-          <TouchableOpacity activeOpacity={0.8} style={styles.botaoAcaoSecundaria}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            style={styles.botaoAcaoSecundaria}
+            onPress={onAbrirCategorias}
+            accessibilityRole="button"
+          >
             <IconeEtiqueta cor="#1A1A18" />
             <Text style={[styles.textoBotaoAcao, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
               Categorias

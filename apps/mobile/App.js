@@ -10,6 +10,7 @@ import CombinacoesScreen from './src/screens/CombinacoesScreen';
 import VendaRegistradaScreen from './src/screens/venda/VendaRegistrada';
 import TrocoScreen from './src/screens/venda/TrocoScreen';
 import NovoProdutoScreen from './src/screens/NovoProdutoScreen';
+import Categorias from './src/screens/gestao/Categorias';
 
 // Vender/RevisarVenda (UC09) ainda usam o catálogo de demonstração
 import produtosIniciais from './src/mocks/produtos';
@@ -187,8 +188,19 @@ export default function App() {
           onAlterarFiltros={atualizarFiltrosProdutos}
           onSelecionarProduto={abrirDetalheProduto}
           onNovoProduto={() => abrirNovoProduto('gestao')}
+          onAbrirCategorias={() => setTelaAtual('categorias')}
           onVoltarVazio={() => navegarPara('analises')}
           onNavegar={navegarPara}
+        />
+      )}
+
+      {telaAtual === 'categorias' && (
+        <Categorias
+          onVoltar={() => setTelaAtual('gestao')}
+          onAbrirSemCategoria={() => {
+            atualizarFiltrosProdutos({ categoria: 'sem' });
+            setTelaAtual('gestao');
+          }}
         />
       )}
 
