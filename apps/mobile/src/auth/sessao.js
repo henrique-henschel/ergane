@@ -270,6 +270,9 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
       if (estado.estado !== 'autorizado') return Promise.reject(semNegocioAutorizado());
       return executar(`requisitar:${++requisicoes}`, async () => {
         if (estado.estado !== 'autorizado') throw semNegocioAutorizado();
+        if (opcoes?.contaEsperada && opcoes.contaEsperada !== estado.conta?.contaId) {
+          throw new Error('A conta ativa foi alterada. Abra o negócio para continuar.');
+        }
         try {
           return await comToken((token) => api.requisitar(token, caminho, opcoes));
         } catch (erro) {

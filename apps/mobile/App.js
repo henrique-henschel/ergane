@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 
 import Produtos from './src/screens/gestao/Produtos';
@@ -13,47 +13,42 @@ import NovoProdutoScreen from './src/screens/NovoProdutoScreen';
 import Categorias from './src/screens/gestao/Categorias';
 import CategoriaFormulario from './src/screens/gestao/CategoriaFormulario';
 
-// Vender/RevisarVenda (UC09) ainda usam o catálogo de demonstração
-import produtosIniciais from './src/mocks/produtos';
 import { FILTROS_PRODUTOS_INICIAIS } from './src/utils/filtrosProdutos';
 import { paraProdutoDasTelas } from './src/utils/produtoExibicao';
+import { novaChaveOperacao } from './src/services/produtos';
+import { calcularTotalVenda, atualizarItensDaVenda } from './src/services/catalogoVenda';
+import { criarRegistroVenda, exigeRevisarCatalogo } from './src/services/vendas';
+import { paraCentavos } from './src/utils/dinheiro';
 
-
-export default function App() {
+export default function App({ requisitar }) {
   const [telaAtual, setTelaAtual] = useState('gestao');
-  const [produtos] = useState(produtosIniciais);
   const [produtoSelecionado, setProdutoSelecionado] = useState(null);
   // UC07: null = nova categoria; objeto = categoria em edição
   const [categoriaEmEdicao, setCategoriaEmEdicao] = useState(null);
   const [origemNovoProduto, setOrigemNovoProduto] = useState('gestao');
-  const [proximoRegistro, setProximoRegistro] = useState(1);
   const [vendaRegistrada, setVendaRegistrada] = useState(null);
+  const [filtrosVenda, setFiltrosVenda] = useState(FILTROS_PRODUTOS_INICIAIS);
+  const [registroVenda] = useState(() => criarRegistroVenda({ requisitar, novaChave: novaChaveOperacao }));
+  const acaoVenda = useRef(false);
+  const [processandoVenda, setProcessandoVenda] = useState(false);
+  const [revisaoDesatualizada, setRevisaoDesatualizada] = useState(false);
+  const [mensagemVenda, setMensagemVenda] = useState(null);
   
   // UC04 CA3: filtros da tela Produtos ficam aqui para sobreviver à ida ao detalhe e à volta.
   // Trocar de negócio remonta o App (key em app/negocio.js), então os filtros recomeçam (RT01).
   const [filtrosProdutos, setFiltrosProdutos] = useState(FILTROS_PRODUTOS_INICIAIS);
 
   const [carrinho, setCarrinho] = useState([]);
-  const [dadosTroco, setDadosTroco] = useState({
-    valorDevido: 8.0,
-    valorEntregue: 10.0,
-  });
-
-  function abrirMetas() {
-    setTelaAtual('entrada');
-  }
+  const [formaPagamento, setFormaPagamento] = useState(null);
+  const [valorEntregue, setValorEntregue] = useState('');
+  const totalCentavos = calcularTotalVenda(carrinho);
 
   function abrirCombinacoes() {
     setTelaAtual('combinacoes');
   }
 
-  function abrirTroco(dados = {}) {
-    if (dados?.valorTotal !== undefined) {
-      setDadosTroco((prev) => ({
-        ...prev,
-        valorDevido: dados.valorTotal,
-      }));
-    }
+  function abrirTroco() {
+    if (acaoVenda.current || registroVenda.temTentativaPendente()) return;
     setTelaAtual('troco');
   }
 
@@ -89,12 +84,12 @@ export default function App() {
   function adicionarProduto(produto) {
     setCarrinho((atual) => {
       const itemExistente = atual.find(
-        (item) => item.produtoId === produto.id
+        (item) => item.produto.id === produto.id
       );
 
       if (itemExistente) {
         return atual.map((item) =>
-          item.produtoId === produto.id
+          item.produto.id === produto.id
             ? {
                 ...item,
                 quantidade: item.quantidade + 1,
@@ -106,7 +101,7 @@ export default function App() {
       return [
         ...atual,
         {
-          produtoId: produto.id,
+          produto,
           quantidade: 1,
         },
       ];
@@ -115,14 +110,14 @@ export default function App() {
 
   function removerProduto(produto) {
     setCarrinho((atual) =>
-      atual.filter((item) => item.produtoId !== produto.id)
+      atual.filter((item) => item.produto.id !== produto.id)
     );
   }
 
   function alterarQuantidade(produtoId, novaQuantidade) {
     setCarrinho((atual) =>
       atual.map((item) =>
-        item.produtoId === produtoId
+        item.produto.id === produtoId
           ? { ...item, quantidade: novaQuantidade }
           : item
       )
@@ -131,11 +126,12 @@ export default function App() {
 
   function removerItemCarrinho(produtoId) {
     setCarrinho((atual) =>
-      atual.filter((item) => item.produtoId !== produtoId)
+      atual.filter((item) => item.produto.id !== produtoId)
     );
   }
 
   function navegarPara(tela) {
+    if (acaoVenda.current || registroVenda.temTentativaPendente()) return;
     if (tela === 'gestao' || tela === 'produtos') {
       setTelaAtual('gestao');
     }
@@ -154,20 +150,77 @@ export default function App() {
     setTelaAtual('revisarVenda');
   }
 
-  function confirmarVenda(dadosVenda) {
-    setVendaRegistrada({
-      ...dadosVenda,
-      registro: proximoRegistro,
+  function voltarAoCarrinho() {
+    if (acaoVenda.current || registroVenda.temTentativaPendente()) return;
+    setTelaAtual('vender');
+  }
+
+  async function recarregarRevisao() {
+    try {
+      const itens = await atualizarItensDaVenda(requisitar, carrinho);
+      setCarrinho(itens);
+      setRevisaoDesatualizada(false);
+      setMensagemVenda({
+        erro: false,
+        texto: itens.some(({ produto }) => produto.indisponivel)
+          ? 'Remova os produtos indisponíveis e confira a venda antes de confirmar.'
+          : 'O catálogo foi atualizado. Confira os produtos e o total antes de confirmar novamente.',
+      });
+    } catch {
+      setMensagemVenda({ erro: true, texto: 'Não foi possível atualizar a revisão. Tente carregar os produtos novamente.' });
+    }
+  }
+
+  async function executarAcaoVenda(acao) {
+    if (acaoVenda.current) return;
+    acaoVenda.current = true;
+    setProcessandoVenda(true);
+    try {
+      await acao();
+    } finally {
+      acaoVenda.current = false;
+      setProcessandoVenda(false);
+    }
+  }
+
+  function confirmarVenda() {
+    if (revisaoDesatualizada || !carrinho.length
+      || carrinho.some(({ produto }) => produto.indisponivel)) return;
+    return executarAcaoVenda(async () => {
+      setMensagemVenda(null);
+      try {
+        const itens = carrinho.map(({ produto, quantidade }) => ({
+          produtoId: produto.id, quantidade, versaoProduto: produto.versao,
+        }));
+        const venda = await registroVenda.confirmar(itens, formaPagamento);
+        if (!venda) return;
+        setVendaRegistrada(venda);
+        setCarrinho([]);
+        setFormaPagamento(null);
+        setValorEntregue('');
+        setTelaAtual('vendaRegistrada');
+      } catch (erro) {
+        if (exigeRevisarCatalogo(erro)) {
+          setRevisaoDesatualizada(true);
+          await recarregarRevisao();
+          return;
+        }
+        const tentativaPendente = registroVenda.temTentativaPendente();
+        setMensagemVenda({
+          erro: true,
+          texto: tentativaPendente
+            ? 'A confirmação ainda está pendente. Tente novamente para verificar a mesma venda.'
+            : erro.message,
+        });
+      }
     });
-
-    setProximoRegistro((atual) => atual + 1);
-
-    setCarrinho([]);
-    setTelaAtual('vendaRegistrada');
   }
 
   function iniciarNovaVenda() {
     setCarrinho([]);
+    setFormaPagamento(null);
+    setValorEntregue('');
+    setMensagemVenda(null);
     setTelaAtual('vender');
   }
 
@@ -235,8 +288,11 @@ export default function App() {
 
       {telaAtual === 'vender' && (
         <Vender
-          produtos={produtos}
+          requisitar={requisitar}
+          filtros={filtrosVenda}
+          onAlterarFiltros={(alteracoes) => setFiltrosVenda((atuais) => ({ ...atuais, ...alteracoes }))}
           carrinho={carrinho}
+          totalCentavos={totalCentavos}
           onAdicionarProduto={adicionarProduto}
           onRemoverProduto={removerProduto}
           onAlterarQuantidade={alterarQuantidade}
@@ -247,9 +303,19 @@ export default function App() {
 
       {telaAtual === 'revisarVenda' && (
         <RevisarVenda
-          produtos={produtos}
           carrinho={carrinho}
-          onVoltar={() => setTelaAtual('vender')}
+          totalCentavos={totalCentavos}
+          formaPagamento={formaPagamento}
+          onFormaPagamento={setFormaPagamento}
+          valorEntregue={valorEntregue}
+          onValorEntregue={setValorEntregue}
+          mensagem={mensagemVenda}
+          processando={processandoVenda}
+          tentativaPendente={registroVenda.temTentativaPendente()}
+          revisaoDesatualizada={revisaoDesatualizada}
+          onAtualizarRevisao={() => executarAcaoVenda(recarregarRevisao)}
+          onRemoverItem={removerItemCarrinho}
+          onVoltar={voltarAoCarrinho}
           onConfirmarVenda={confirmarVenda}
           onAbrirTroco={abrirTroco}
         />
@@ -257,19 +323,20 @@ export default function App() {
 
       {telaAtual === 'troco' && (
         <TrocoScreen
-          valorDevido={dadosTroco.valorDevido}
-          valorEntregueInicial={dadosTroco.valorEntregue}
+          valorDevidoCentavos={totalCentavos}
+          valorEntregueInicial={valorEntregue}
           onVoltar={() => setTelaAtual('revisarVenda')}
-          onUsarRecebimento={({ valorRecebido }) => {
-            confirmarVenda({ valorTotal: valorRecebido });
+          onUsarCalculo={(entregue) => {
+            setValorEntregue(entregue);
+            setTelaAtual('revisarVenda');
           }}
         />
       )}
 
       {telaAtual === 'vendaRegistrada' && vendaRegistrada && (
         <VendaRegistradaScreen
-          valorTotal={vendaRegistrada.valorTotal}
-          registro={vendaRegistrada.registro}
+          totalCentavos={paraCentavos(vendaRegistrada.totalRegistrado)}
+          registro={vendaRegistrada.id}
           onNovaVenda={iniciarNovaVenda}
           onNavegar={navegarPara}
         />

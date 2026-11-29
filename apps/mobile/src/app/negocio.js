@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,12 @@ import { useSessao } from '../auth/ProvedorSessao';
 
 export default function Negocio() {
   const sessao = useSessao();
+  const { requisitar, conta } = sessao;
+  const contaId = conta?.contaId;
+  const requisitarNoNegocio = useCallback(
+    (caminho, opcoes) => requisitar(caminho, { ...opcoes, contaEsperada: contaId }),
+    [requisitar, contaId]
+  );
   const tema = temaAtual(useColorScheme());
   const { top, left, right } = useSafeAreaInsets();
   const [acao, definirAcao] = useState(null);
@@ -57,10 +63,10 @@ export default function Negocio() {
         )}
         {mensagem ? <Text accessibilityLiveRegion="polite" style={[tipo.apoio, styles.mensagem, { color: tema.textoErro }]}>{mensagem}</Text> : null}
         <Text style={[tipo.apoio, styles.mensagem, { color: tema.tintaSuave }]}>
-          Vendas e análises exibem dados de demonstração.
+          Análises exibem dados de demonstração.
         </Text>
         <View style={styles.tela}>
-          <App key={sessao.conta?.contaId} />
+          <App key={contaId} requisitar={requisitarNoNegocio} />
         </View>
       </View>
     </View>

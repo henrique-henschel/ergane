@@ -9,13 +9,10 @@ import {
 
 import Header from '../../components/Header';
 import BottomNavigation from '../../components/BottomNavigation';
-
-function formatarPreco(valor) {
-  return `R$ ${valor.toFixed(2).replace('.', ',')}`;
-}
+import { formatarCentavos } from '../../utils/dinheiro';
 
 export default function VendaRegistrada({
-  valorTotal,
+  totalCentavos,
   registro,
   onNovaVenda,
   onNavegar,
@@ -48,7 +45,7 @@ export default function VendaRegistrada({
 
         {/* Valor da venda */}
         <Text style={styles.valorTotal}>
-          {formatarPreco(valorTotal)}
+          {formatarCentavos(totalCentavos)}
         </Text>
 
         <Text style={styles.descricaoPagamento}>
@@ -57,8 +54,8 @@ export default function VendaRegistrada({
 
         {/* Número do registro */}
         <View style={styles.areaRegistro}>
-          <Text style={styles.registro}>
-            Registro #{registro} ›
+          <Text selectable style={styles.registro}>
+            Registro {registro}
           </Text>
 
           <Text style={styles.descricaoRegistro}>
@@ -68,6 +65,7 @@ export default function VendaRegistrada({
 
         <View style={styles.botoes}>
           <TouchableOpacity
+            accessibilityRole="button"
             style={styles.botaoNovaVenda}
             onPress={onNovaVenda}
           >

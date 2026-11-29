@@ -61,6 +61,13 @@ public class TratadorDeErros {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
+    @ExceptionHandler(OperacaoIdempotenteConflitanteException.class)
+    public ProblemDetail chaveOperacaoEmConflito(OperacaoIdempotenteConflitanteException ex) {
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problema.setProperty("codigo", "CHAVE_OPERACAO_CONFLITANTE");
+        return problema;
+    }
+
     @ExceptionHandler(CampoEmConflitoException.class)
     public ProblemDetail campoEmConflito(CampoEmConflitoException ex) {
         ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
