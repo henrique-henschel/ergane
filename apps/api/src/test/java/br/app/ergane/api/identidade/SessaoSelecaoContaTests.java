@@ -1,16 +1,12 @@
 package br.app.ergane.api.identidade;
 
-import br.app.ergane.api.compartilhado.security.PropriedadesJwt;
+import br.app.ergane.api.suporte.ChavesJwtDeTeste;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
-import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -22,10 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-import java.nio.charset.StandardCharsets;
-import java.security.KeyPairGenerator;
-import java.security.NoSuchAlgorithmException;
-import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -46,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(SessaoSelecaoContaTests.ChavesDeTeste.class)
+@Import(ChavesJwtDeTeste.class)
 @Transactional
 class SessaoSelecaoContaTests {
 
@@ -398,26 +390,5 @@ class SessaoSelecaoContaTests {
     }
 
     private record UsuarioTeste(UUID id, String email) {
-    }
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class ChavesDeTeste {
-
-        @Bean
-        @Primary
-        PropriedadesJwt propriedadesJwtDeTeste() throws NoSuchAlgorithmException {
-            KeyPairGenerator gerador = KeyPairGenerator.getInstance("RSA");
-            gerador.initialize(2048);
-            var chaves = gerador.generateKeyPair();
-            return new PropriedadesJwt("ergane-teste", "ergane-api-teste",
-                    pem("PRIVATE KEY", chaves.getPrivate().getEncoded()),
-                    pem("PUBLIC KEY", chaves.getPublic().getEncoded()));
-        }
-
-        private ByteArrayResource pem(String tipo, byte[] chave) {
-            String dados = Base64.getMimeEncoder(64, new byte[]{'\n'}).encodeToString(chave);
-            String texto = "-----BEGIN %s-----\n%s\n-----END %s-----\n".formatted(tipo, dados, tipo);
-            return new ByteArrayResource(texto.getBytes(StandardCharsets.US_ASCII));
-        }
     }
 }

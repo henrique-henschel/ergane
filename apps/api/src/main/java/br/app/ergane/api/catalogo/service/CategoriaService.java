@@ -2,6 +2,7 @@ package br.app.ergane.api.catalogo.service;
 
 import br.app.ergane.api.catalogo.model.Categoria;
 import br.app.ergane.api.catalogo.repository.CategoriaRepository;
+import br.app.ergane.api.catalogo.repository.ProdutoRepository;
 import br.app.ergane.api.compartilhado.exception.RecursoNaoEncontradoException;
 import br.app.ergane.api.compartilhado.exception.RegraNegocioException;
 import br.app.ergane.api.compartilhado.security.ContextoConta;
@@ -15,10 +16,13 @@ import java.util.UUID;
 public class CategoriaService {
 
     private final CategoriaRepository categoriaRepository;
+    private final ProdutoRepository produtoRepository;
     private final ContextoConta contextoConta;
 
-    public CategoriaService(CategoriaRepository categoriaRepository, ContextoConta contextoConta) {
+    public CategoriaService(CategoriaRepository categoriaRepository, ProdutoRepository produtoRepository,
+                            ContextoConta contextoConta) {
         this.categoriaRepository = categoriaRepository;
+        this.produtoRepository = produtoRepository;
         this.contextoConta = contextoConta;
     }
 
@@ -60,7 +64,11 @@ public class CategoriaService {
     @Transactional
     public void excluir(UUID id) {
         Categoria categoria = buscar(id);
-        // TODO UC03: bloquear a exclusao se houver produtos vinculados
+
+        if (produtoRepository.existsByContaIdAndCategoriaId(contextoConta.getContaId(), id)) {
+            throw new RegraNegocioException("Erro! Não é possível excluir uma categoria com produtos vinculados.");
+        }
+
         categoriaRepository.delete(categoria);
     }
 
