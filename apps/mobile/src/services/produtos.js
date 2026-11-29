@@ -56,3 +56,11 @@ export function arquivarProduto(requisitar, produto, chaveOperacao) {
     cabecalhos: { 'Idempotency-Key': chaveOperacao },
   });
 }
+
+/** Atualiza o saldo de estoque do produto no negócio selecionado. */
+export function ajustarQuantidadeProduto(requisitar, id, saldo) {
+  return requisitar(`/api/produtos/${encodeURIComponent(id)}/quantidade`, {
+    metodo: 'PUT',
+    corpo: { saldo },
+  });
+}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Animated,
   Easing,
   Modal,
@@ -10,7 +11,13 @@ import {
   View,
 } from 'react-native';
 
+import { formatarSaldo } from '../../utils/produtoExibicao';
+
 const TIPOS_AJUSTE = ['Entrada', 'Perda', 'Contagem'];
+
+function arredondarSaldo(numero) {
+  return Math.round(numero * 1000) / 1000;
+}
 
 function IconeFechar({ cor = '#171716' }) {
   return (
@@ -55,6 +62,8 @@ function IconeMais({ cor = '#A9F07E' }) {
 export default function AjustarEstoque({
   visivel,
   produto,
+  salvando = false,
+  erro = null,
   onFechar,
   onConfirmar,
   fontRegular,
@@ -68,10 +77,13 @@ export default function AjustarEstoque({
 
   const animacao = useRef(new Animated.Value(0)).current;
 
-  const estoqueAtual =
-    produto && produto.controlaEstoque && produto.quantidade !== null && produto.quantidade !== undefined
-      ? Number(produto.quantidade)
-      : 0;
+  const saldoAtual = produto?.quantidade?.saldo;
+  const possuiSaldo = saldoAtual !== null && saldoAtual !== undefined;
+  const estoqueAtual = possuiSaldo
+    ? Number(saldoAtual)
+    : produto && produto.controlaEstoque && produto.quantidade !== null && produto.quantidade !== undefined
+    ? Number(produto.quantidade)
+    : 0;
 
   useEffect(() => {
     if (visivel) {
@@ -107,48 +119,54 @@ export default function AjustarEstoque({
     if (novoTipo === 'Entrada') {
       setValor(20);
     } else if (novoTipo === 'Perda') {
-      setValor(1);
+      setValor(Math.min(estoqueAtual, 1));
     } else {
       setValor(estoqueAtual);
     }
   }
 
   function diminuir() {
-    setValor((atual) => Math.max(0, atual - 1));
+    setValor((atual) => Math.max(0, arredondarSaldo(atual - 1)));
   }
 
   function aumentar() {
     setValor((atual) => {
       if (tipoAjuste === 'Perda') {
-        return Math.min(estoqueAtual, atual + 1);
+        return Math.min(estoqueAtual, arredondarSaldo(atual + 1));
       }
-      return atual + 1;
+      return arredondarSaldo(atual + 1);
     });
   }
 
   function aplicarAtalho(delta) {
     if (tipoAjuste === 'Perda') {
-      setValor((atual) => Math.min(estoqueAtual, atual + delta));
+      setValor((atual) => Math.min(estoqueAtual, arredondarSaldo(atual + delta)));
       return;
     }
-    setValor((atual) => atual + delta);
+    setValor((atual) => arredondarSaldo(atual + delta));
   }
 
   const novoEstoque =
     tipoAjuste === 'Entrada'
-      ? estoqueAtual + valor
+      ? arredondarSaldo(estoqueAtual + valor)
       : tipoAjuste === 'Perda'
-      ? Math.max(0, estoqueAtual - valor)
-      : valor;
+      ? Math.max(0, arredondarSaldo(estoqueAtual - valor))
+      : arredondarSaldo(valor);
 
   const textoPrincipal =
     tipoAjuste === 'Entrada'
-      ? `+${valor}`
+      ? `+${formatarSaldo(valor)}`
       : tipoAjuste === 'Perda'
-      ? `-${valor}`
-      : `${valor}`;
+      ? `-${formatarSaldo(valor)}`
+      : `${formatarSaldo(valor)}`;
 
   const atalhos = tipoAjuste === 'Perda' ? [1, 5, 10] : [10, 20, 50];
+
+  const subtituloEstoque = possuiSaldo
+    ? `hoje ${formatarSaldo(estoqueAtual)} un.`
+    : produto.quantidade?.situacao === 'SALDO_DESCONHECIDO'
+    ? 'saldo desconhecido'
+    : 'sem controle ativo';
 
   const translateY = animacao.interpolate({
     inputRange: [0, 1],
@@ -160,8 +178,14 @@ export default function AjustarEstoque({
     outputRange: [0, 1],
   });
 
+  function fecharSeguro() {
+    if (!salvando) {
+      onFechar?.();
+    }
+  }
+
   function confirmar() {
-    if (onConfirmar) {
+    if (!salvando && onConfirmar) {
       onConfirmar({
         tipoAjuste,
         valor,
@@ -176,11 +200,11 @@ export default function AjustarEstoque({
       visible={montado}
       animationType="none"
       statusBarTranslucent
-      onRequestClose={onFechar}
+      onRequestClose={fecharSeguro}
     >
       <View style={styles.overlayRoot}>
         <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={onFechar} />
+          <Pressable style={StyleSheet.absoluteFill} onPress={fecharSeguro} />
         </Animated.View>
 
         <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
@@ -199,11 +223,16 @@ export default function AjustarEstoque({
                 numberOfLines={1}
                 style={[styles.subtitulo, fontRegular ? { fontFamily: fontRegular } : null]}
               >
-                {produto.nome} · hoje {estoqueAtual} un.
+                {produto.nomeExibicao || produto.nome} · {subtituloEstoque}
               </Text>
             </View>
 
-            <TouchableOpacity activeOpacity={0.8} style={styles.botaoFechar} onPress={onFechar}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              style={styles.botaoFechar}
+              onPress={fecharSeguro}
+              disabled={salvando}
+            >
               <IconeFechar cor="#171716" />
             </TouchableOpacity>
           </View>
@@ -222,6 +251,7 @@ export default function AjustarEstoque({
                   activeOpacity={0.8}
                   style={[styles.tipoBotao, ativo && styles.tipoBotaoAtivo]}
                   onPress={() => selecionarTipo(tipo)}
+                  disabled={salvando}
                 >
                   <Text
                     style={[
@@ -240,7 +270,12 @@ export default function AjustarEstoque({
 
           {/* Card de quantidade */}
           <View style={styles.cardStepper}>
-            <TouchableOpacity activeOpacity={0.8} style={styles.botaoMenos} onPress={diminuir}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              style={styles.botaoMenos}
+              onPress={diminuir}
+              disabled={salvando}
+            >
               <IconeMenos cor="#171716" />
             </TouchableOpacity>
 
@@ -253,7 +288,12 @@ export default function AjustarEstoque({
               </Text>
             </View>
 
-            <TouchableOpacity activeOpacity={0.85} style={styles.botaoMais} onPress={aumentar}>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              style={styles.botaoMais}
+              onPress={aumentar}
+              disabled={salvando}
+            >
               <IconeMais cor="#A9F07E" />
             </TouchableOpacity>
           </View>
@@ -266,6 +306,7 @@ export default function AjustarEstoque({
                 activeOpacity={0.8}
                 style={styles.botaoAtalho}
                 onPress={() => aplicarAtalho(item)}
+                disabled={salvando}
               >
                 <Text style={[styles.textoAtalho, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
                   {tipoAjuste === 'Perda' ? `-${item}` : `+${item}`}
@@ -280,15 +321,34 @@ export default function AjustarEstoque({
               Fica com
             </Text>
             <Text style={[styles.textoResultadoUn, fontBold ? { fontFamily: fontBold } : null]}>
-              {novoEstoque} un.
+              {formatarSaldo(novoEstoque)} un.
             </Text>
           </View>
 
+          {erro ? (
+            <View style={styles.cardErro} accessibilityLiveRegion="polite">
+              <Text style={[styles.cardErroTexto, fontMedium ? { fontFamily: fontMedium } : null]}>
+                {erro}
+              </Text>
+            </View>
+          ) : null}
+
           {/* Botão confirmar */}
-          <TouchableOpacity activeOpacity={0.85} style={styles.botaoConfirmar} onPress={confirmar}>
-            <Text style={[styles.textoConfirmar, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
-              Confirmar ajuste
-            </Text>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={[styles.botaoConfirmar, salvando && styles.botaoConfirmarDesabilitado]}
+            onPress={confirmar}
+            disabled={salvando}
+            accessibilityRole="button"
+            accessibilityState={{ busy: salvando }}
+          >
+            {salvando ? (
+              <ActivityIndicator color="#FFFFFF" accessibilityLabel="Salvando ajuste de estoque" />
+            ) : (
+              <Text style={[styles.textoConfirmar, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+                Confirmar ajuste
+              </Text>
+            )}
           </TouchableOpacity>
         </Animated.View>
       </View>
@@ -472,12 +532,28 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#1E5E16',
   },
+  cardErro: {
+    backgroundColor: '#FDECEC',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 12,
+  },
+  cardErroTexto: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '500',
+    color: '#8A1F1F',
+  },
   botaoConfirmar: {
     height: 52,
     borderRadius: 999,
     backgroundColor: '#171716',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  botaoConfirmarDesabilitado: {
+    opacity: 0.7,
   },
   textoConfirmar: {
     fontSize: 15,

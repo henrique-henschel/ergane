@@ -32,6 +32,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -94,6 +95,24 @@ public class ProdutoService {
         AcompanhamentoQuantidade acompanhamento = acompanhamentoRepository
                 .findByContaIdAndProdutoId(produto.getContaId(), produto.getId())
                 .orElse(null);
+        return ProdutoResponse.de(produto, acompanhamento);
+    }
+
+    /** Ativa o acompanhamento de quantidade (se ainda não existir) e atualiza o saldo do produto. */
+    @Transactional
+    public ProdutoResponse ajustarQuantidade(UUID id, BigDecimal saldo) {
+        Produto produto = buscar(id);
+        UUID contaId = contextoConta.getContaId();
+        LocalDate hoje = LocalDate.now();
+        AcompanhamentoQuantidade acompanhamento = acompanhamentoRepository
+                .findByContaIdAndProdutoId(contaId, produto.getId())
+                .map(existente -> {
+                    existente.atualizarSaldo(saldo, hoje);
+                    return existente;
+                })
+                .orElseGet(() -> new AcompanhamentoQuantidade(
+                        contaId, produto.getId(), true, saldo, hoje, null, null));
+        acompanhamentoRepository.saveAndFlush(acompanhamento);
         return ProdutoResponse.de(produto, acompanhamento);
     }
 
