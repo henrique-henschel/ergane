@@ -18,6 +18,7 @@ public class ConfiguracaoContextoConta implements WebMvcConfigurer {
         registry.addInterceptor(interceptor).addPathPatterns(
                 "/api/categorias", "/api/categorias/**",
                 "/api/produtos", "/api/produtos/**",
-                "/api/vendas", "/api/vendas/**");
+                "/api/vendas", "/api/vendas/**",
+                "/api/encomendas", "/api/encomendas/**");
     }
 }
