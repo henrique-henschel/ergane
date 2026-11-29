@@ -1,0 +1,201 @@
+package br.app.ergane.api.catalogo.service;
+
+import br.app.ergane.api.catalogo.dto.ConsultaProdutosFiltro;
+import br.app.ergane.api.catalogo.dto.ProdutoRequest;
+import br.app.ergane.api.catalogo.dto.ProdutoResponse;
+import br.app.ergane.api.catalogo.dto.ProdutosPaginaResponse;
+import br.app.ergane.api.catalogo.model.AcompanhamentoQuantidade;
+import br.app.ergane.api.catalogo.model.Produto;
+import br.app.ergane.api.catalogo.model.SituacaoQuantidade;
+import br.app.ergane.api.catalogo.repository.AcompanhamentoQuantidadeRepository;
+import br.app.ergane.api.catalogo.repository.ProdutoRepository;
+import br.app.ergane.api.compartilhado.exception.CampoEmConflitoException;
+import br.app.ergane.api.compartilhado.exception.RecursoNaoEncontradoException;
+import br.app.ergane.api.compartilhado.security.ContextoConta;
+import br.app.ergane.api.consistencia.model.TipoOperacao;
+import br.app.ergane.api.consistencia.service.OperacaoIdempotenteService;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Order;
+import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+public class ProdutoService {
+
+    private final ProdutoRepository produtoRepository;
+    private final AcompanhamentoQuantidadeRepository acompanhamentoRepository;
+    private final CategoriaService categoriaService;
+    private final OperacaoIdempotenteService operacoes;
+    private final ContextoConta contextoConta;
+
+    public ProdutoService(ProdutoRepository produtoRepository,
+                          AcompanhamentoQuantidadeRepository acompanhamentoRepository,
+                          CategoriaService categoriaService,
+                          OperacaoIdempotenteService operacoes, ContextoConta contextoConta) {
+        this.produtoRepository = produtoRepository;
+        this.acompanhamentoRepository = acompanhamentoRepository;
+        this.categoriaService = categoriaService;
+        this.operacoes = operacoes;
+        this.contextoConta = contextoConta;
+    }
+
+    @Transactional(readOnly = true)
+    public Produto buscar(UUID id) {
+        return produtoRepository.findByContaIdAndId(contextoConta.getContaId(), id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Erro! Produto não encontrado."));
+    }
+
+    /** UC04: detalhe do produto com a situação da quantidade; arquivados também são consultáveis. */
+    @Transactional(readOnly = true)
+    public ProdutoResponse detalhar(UUID id) {
+        Produto produto = buscar(id);
+        AcompanhamentoQuantidade acompanhamento = acompanhamentoRepository
+                .findByContaIdAndProdutoId(produto.getContaId(), produto.getId())
+                .orElse(null);
+        return ProdutoResponse.de(produto, acompanhamento);
+    }
+
+    /** UC04: lista os produtos ativos da conta com filtros combináveis e ordem estável. */
+    @Transactional(readOnly = true)
+    public ProdutosPaginaResponse listar(ConsultaProdutosFiltro filtro) {
+        UUID contaId = contextoConta.getContaId();
+        PageRequest pagina = PageRequest.of(filtro.paginaEfetiva(), filtro.tamanhoEfetivo());
+        Page<Produto> resultado = produtoRepository.findAll(filtrar(contaId, filtro), pagina);
+
+        List<UUID> ids = resultado.getContent().stream().map(Produto::getId).toList();
+        Map<UUID, AcompanhamentoQuantidade> acompanhamentos = ids.isEmpty() ? Map.of()
+                : acompanhamentoRepository.findAllByContaIdAndProdutoIdIn(contaId, ids).stream()
+                        .collect(Collectors.toMap(AcompanhamentoQuantidade::getProdutoId, a -> a));
+
+        List<ProdutoResponse> registros = resultado.getContent().stream()
+                .map(produto -> ProdutoResponse.de(produto, acompanhamentos.get(produto.getId())))
+                .toList();
+        return new ProdutosPaginaResponse(registros, resultado.getNumber(), resultado.getSize(),
+                resultado.getTotalElements(), resultado.getTotalPages());
+    }
+
+    private static Specification<Produto> filtrar(UUID contaId, ConsultaProdutosFiltro filtro) {
+        return (produto, query, cb) -> {
+            List<Predicate> condicoes = new ArrayList<>();
+            condicoes.add(cb.equal(produto.get("contaId"), contaId));
+            // Arquivados não aparecem como selecionáveis (UC04/UC06)
+            condicoes.add(cb.isNull(produto.get("arquivadoEm")));
+
+            if (filtro.nome() != null) {
+                String termo = "%" + escaparLike(filtro.nome().toLowerCase()) + "%";
+                condicoes.add(cb.like(cb.lower(produto.<String>get("nome")), termo, '\\'));
+            }
+            if (filtro.somenteSemCategoria()) {
+                condicoes.add(cb.isNull(produto.get("categoriaId")));
+            } else if (filtro.categoriaId() != null) {
+                condicoes.add(cb.equal(produto.get("categoriaId"), filtro.categoriaId()));
+            }
+            SituacaoQuantidade situacao = filtro.situacaoEfetiva();
+            if (situacao != null) {
+                condicoes.add(filtrarSituacao(situacao, produto, query, cb));
+            }
+
+            // A consulta de contagem da paginação não aceita ORDER BY
+            if (query.getResultType() != Long.class && query.getResultType() != long.class) {
+                query.orderBy(ordenar(filtro.decrescente(), produto, cb));
+            }
+            return cb.and(condicoes.toArray(Predicate[]::new));
+        };
+    }
+
+    // Mesmas regras de SituacaoQuantidade.de: acompanhamento habilitado e saldo nulo, <= 0 ou > 0
+    private static Predicate filtrarSituacao(SituacaoQuantidade situacao, Root<Produto> produto,
+                                             CriteriaQuery<?> query, CriteriaBuilder cb) {
+        Subquery<UUID> sub = query.subquery(UUID.class);
+        Root<AcompanhamentoQuantidade> acompanhamento = sub.from(AcompanhamentoQuantidade.class);
+        List<Predicate> condicoes = new ArrayList<>(List.of(
+                cb.equal(acompanhamento.get("produtoId"), produto.get("id")),
+                cb.equal(acompanhamento.get("contaId"), produto.get("contaId")),
+                cb.isTrue(acompanhamento.<Boolean>get("habilitado"))));
+        Path<BigDecimal> saldo = acompanhamento.get("saldoReferencia");
+        switch (situacao) {
+            case SALDO_DESCONHECIDO -> condicoes.add(cb.isNull(saldo));
+            case SEM_SALDO -> condicoes.add(cb.le(saldo, BigDecimal.ZERO));
+            case COM_SALDO -> condicoes.add(cb.gt(saldo, BigDecimal.ZERO));
+            case SEM_ACOMPANHAMENTO -> { }
+        }
+        sub.select(acompanhamento.get("produtoId")).where(condicoes.toArray(Predicate[]::new));
+        return situacao == SituacaoQuantidade.SEM_ACOMPANHAMENTO ? cb.not(cb.exists(sub)) : cb.exists(sub);
+    }
+
+    // Ordem estável: nome (sem diferenciar maiúsculas), diferenciador e id como desempate
+    private static List<Order> ordenar(boolean decrescente, Root<Produto> produto, CriteriaBuilder cb) {
+        Expression<String> nome = cb.lower(produto.<String>get("nome"));
+        Expression<String> diferenciador = cb.lower(cb.coalesce(produto.<String>get("diferenciador"), ""));
+        if (decrescente) {
+            return List.of(cb.desc(nome), cb.desc(diferenciador), cb.desc(produto.get("id")));
+        }
+        return List.of(cb.asc(nome), cb.asc(diferenciador), cb.asc(produto.get("id")));
+    }
+
+    private static String escaparLike(String termo) {
+        return termo.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+    /** UC03: repetir a mesma chave com o mesmo conteúdo devolve o produto já criado (RT03). */
+    @Transactional
+    public Produto cadastrar(ProdutoRequest dados, String chaveOperacao, UUID autorId) {
+        String hash = operacoes.calcularHash(dados);
+        Optional<UUID> anterior = operacoes.resultadoAnterior(TipoOperacao.CADASTRAR_PRODUTO, chaveOperacao, hash);
+        if (anterior.isPresent()) {
+            return buscar(anterior.get());
+        }
+
+        UUID contaId = contextoConta.getContaId();
+        String nome = dados.nome().trim();
+        String diferenciador = textoOpcional(dados.diferenciador());
+
+        if (dados.categoriaId() != null) {
+            categoriaService.buscar(dados.categoriaId());
+        }
+        validarNomeDisponivel(contaId, nome, diferenciador);
+
+        Produto produto = produtoRepository.save(new Produto(contaId, dados.categoriaId(), nome, diferenciador,
+                textoOpcional(dados.descricao()), dados.precoVenda(), dados.custoUnitario(), dados.validade(),
+                autorId));
+        operacoes.registrarConclusao(TipoOperacao.CADASTRAR_PRODUTO, chaveOperacao, hash, produto.getId());
+        return produto;
+    }
+
+    // UC03 CA2: nomes iguais só convivem com diferenciadores distintos
+    private void validarNomeDisponivel(UUID contaId, String nome, String diferenciador) {
+        if (!produtoRepository.existeAtivoComNomeEDiferenciador(contaId, nome,
+                diferenciador == null ? "" : diferenciador)) {
+            return;
+        }
+        String mensagem = diferenciador == null
+                ? "Erro! Já existe um produto com este nome. Informe um diferenciador (ex.: tamanho, sabor)."
+                : "Erro! Já existe um produto com este nome e diferenciador.";
+        throw new CampoEmConflitoException("diferenciador", mensagem);
+    }
+
+    private static String textoOpcional(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        return valor.trim();
+    }
+
+}

@@ -1,0 +1,771 @@
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import {
+  useFonts,
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+} from '@expo-google-fonts/plus-jakarta-sans';
+
+import { useSessao } from '../../auth/ProvedorSessao';
+import { buscarProduto } from '../../services/produtos';
+import { formatarPreco } from '../../utils/dinheiro';
+import {
+  NAO_INFORMADO,
+  estadoEstoque,
+  formatarSaldo,
+  paraProdutoDasTelas,
+  textoOuNaoInformado,
+} from '../../utils/produtoExibicao';
+
+const PALETA_HERO = {
+  pastel: { fundo: '#FBE8CC', cor: '#9A5B13' },
+  coxinha: { fundo: '#FBE8CC', cor: '#9A5B13' },
+  talheres: { fundo: '#FBE8CC', cor: '#9A5B13' },
+  bebida: { fundo: '#E0ECFE', cor: '#2E66B8' },
+  doce: { fundo: '#FCE7F3', cor: '#A8385D' },
+  neutro: { fundo: '#EDEDEA', cor: '#5E5E5A' },
+};
+
+function obterTipoIcone(produto) {
+  const nome = (produto?.nome || '').toLowerCase();
+  const categoria = (produto?.categoria || '').toLowerCase();
+
+  if (nome.includes('pastel') || nome.includes('esfirra')) {
+    return 'pastel';
+  }
+  if (nome.includes('coxinha') || nome.includes('kibe')) {
+    return 'coxinha';
+  }
+  if (
+    categoria.includes('bebida') ||
+    categoria.includes('suco') ||
+    nome.includes('água') ||
+    nome.includes('suco') ||
+    nome.includes('refrigerante') ||
+    nome.includes('caldo')
+  ) {
+    return 'bebida';
+  }
+  if (categoria.includes('doce')) {
+    return 'doce';
+  }
+  if (categoria.includes('salgad')) {
+    return 'talheres';
+  }
+  return 'neutro';
+}
+
+function IconeVoltar({ cor = '#171716' }) {
+  return (
+    <View
+      style={{
+        width: 9,
+        height: 9,
+        borderLeftWidth: 2,
+        borderBottomWidth: 2,
+        borderColor: cor,
+        transform: [{ rotate: '45deg' }],
+        marginLeft: 3,
+      }}
+    />
+  );
+}
+
+function IconeEditar({ cor = '#171716' }) {
+  return (
+    <View style={{ width: 17, height: 17, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: 13,
+          height: 5,
+          borderWidth: 1.5,
+          borderColor: cor,
+          borderRadius: 1.5,
+          transform: [{ rotate: '-45deg' }],
+          flexDirection: 'row',
+          alignItems: 'center',
+        }}
+      >
+        <View style={{ width: 2.5, height: '100%', borderRightWidth: 1.2, borderColor: cor }} />
+      </View>
+      <View
+        style={{
+          position: 'absolute',
+          bottom: 2,
+          left: 2,
+          width: 0,
+          height: 0,
+          borderTopWidth: 3.5,
+          borderTopColor: cor,
+          borderRightWidth: 3.5,
+          borderRightColor: 'transparent',
+        }}
+      />
+    </View>
+  );
+}
+
+function IconeInfo({ cor = '#5B428A' }) {
+  return (
+    <View
+      style={{
+        width: 18,
+        height: 18,
+        borderRadius: 9,
+        borderWidth: 1.5,
+        borderColor: cor,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 1,
+      }}
+    >
+      <View style={{ width: 2, height: 2, borderRadius: 1, backgroundColor: cor, marginBottom: 1.5 }} />
+      <View style={{ width: 1.8, height: 5.5, borderRadius: 1, backgroundColor: cor }} />
+    </View>
+  );
+}
+
+function DesenhoProduto({ tipo, cor, escala = 1 }) {
+  return (
+    <View style={{ transform: [{ scale: escala }] }}>
+      {tipo === 'pastel' && (
+        <View style={{ width: 22, height: 18, alignItems: 'center', justifyContent: 'center' }}>
+          <View
+            style={{
+              width: 20,
+              height: 11,
+              borderTopLeftRadius: 11,
+              borderTopRightRadius: 11,
+              borderBottomLeftRadius: 2,
+              borderBottomRightRadius: 2,
+              borderWidth: 1.7,
+              borderColor: cor,
+            }}
+          />
+          <View style={{ flexDirection: 'row', gap: 2.8, marginTop: -1 }}>
+            <View style={{ width: 1.8, height: 2.8, backgroundColor: cor, borderRadius: 1 }} />
+            <View style={{ width: 1.8, height: 2.8, backgroundColor: cor, borderRadius: 1 }} />
+            <View style={{ width: 1.8, height: 2.8, backgroundColor: cor, borderRadius: 1 }} />
+            <View style={{ width: 1.8, height: 2.8, backgroundColor: cor, borderRadius: 1 }} />
+          </View>
+        </View>
+      )}
+
+      {tipo === 'coxinha' && (
+        <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }}>
+          <View
+            style={{
+              width: 13,
+              height: 13,
+              borderTopLeftRadius: 1,
+              borderTopRightRadius: 7.5,
+              borderBottomLeftRadius: 7.5,
+              borderBottomRightRadius: 7.5,
+              borderWidth: 1.7,
+              borderColor: cor,
+              transform: [{ rotate: '45deg' }],
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <View style={{ width: 2.6, height: 2.6, borderRadius: 1.3, backgroundColor: cor }} />
+          </View>
+        </View>
+      )}
+
+      {(tipo === 'talheres' || tipo === 'neutro') && (
+        <View style={{ width: 20, height: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+          <View style={{ alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', gap: 1.4 }}>
+              <View style={{ width: 1.4, height: 5, backgroundColor: cor, borderRadius: 1 }} />
+              <View style={{ width: 1.4, height: 5, backgroundColor: cor, borderRadius: 1 }} />
+              <View style={{ width: 1.4, height: 5, backgroundColor: cor, borderRadius: 1 }} />
+            </View>
+            <View style={{ width: 4.5, height: 1.6, backgroundColor: cor, borderRadius: 1 }} />
+            <View style={{ width: 1.7, height: 8, backgroundColor: cor, borderRadius: 1 }} />
+          </View>
+          <View style={{ alignItems: 'center' }}>
+            <View
+              style={{
+                width: 3.5,
+                height: 7.5,
+                backgroundColor: cor,
+                borderTopLeftRadius: 3,
+                borderTopRightRadius: 1,
+              }}
+            />
+            <View style={{ width: 1.7, height: 7.5, backgroundColor: cor, borderRadius: 1 }} />
+          </View>
+        </View>
+      )}
+
+      {tipo === 'bebida' && (
+        <View style={{ width: 20, height: 22, alignItems: 'center', justifyContent: 'flex-end' }}>
+          <View
+            style={{
+              width: 1.7,
+              height: 6.5,
+              backgroundColor: cor,
+              position: 'absolute',
+              top: 1,
+              right: 5,
+              transform: [{ rotate: '18deg' }],
+            }}
+          />
+          <View style={{ width: 14, height: 1.8, backgroundColor: cor, borderRadius: 1, marginBottom: 1 }} />
+          <View
+            style={{
+              width: 11,
+              height: 12,
+              borderWidth: 1.6,
+              borderColor: cor,
+              borderBottomLeftRadius: 2.5,
+              borderBottomRightRadius: 2.5,
+            }}
+          />
+        </View>
+      )}
+
+      {tipo === 'doce' && (
+        <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }}>
+          <View
+            style={{
+              width: 12,
+              height: 12,
+              borderRadius: 6,
+              borderWidth: 1.7,
+              borderColor: cor,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: cor }} />
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+// UC04: o detalhe chega com o produto já conhecido (lista ou cadastro) e atualiza pela API.
+// "Vendidos em…" (indicadores) e "Ajustar estoque" (UC08) voltam quando esses UCs forem feitos.
+export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, onEditar }) {
+  const [fontesCarregadas] = useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+  });
+  const { requisitar } = useSessao();
+
+  const [produto, setProduto] = useState(produtoInicial);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState(null);
+  const [tentativa, setTentativa] = useState(0);
+
+  const produtoId = produtoInicial?.id;
+  const nomeCategoriaInicial = produtoInicial?.categoria ?? null;
+  const categoriaIdInicial = produtoInicial?.categoriaId ?? null;
+
+  useEffect(() => {
+    if (!produtoId) return undefined;
+    let ativa = true;
+    setCarregando(true);
+    setErro(null);
+    buscarProduto(requisitar, produtoId)
+      .then((resposta) => {
+        if (!ativa) return;
+        const mesmaCategoria = resposta.categoriaId === categoriaIdInicial;
+        setProduto(paraProdutoDasTelas(resposta, mesmaCategoria ? nomeCategoriaInicial : null));
+      })
+      .catch((falha) => {
+        if (ativa) setErro(falha.status === 404 ? 'Erro! Produto não encontrado.' : falha.message);
+      })
+      .finally(() => {
+        if (ativa) setCarregando(false);
+      });
+    return () => {
+      ativa = false;
+    };
+  }, [produtoId, categoriaIdInicial, nomeCategoriaInicial, requisitar, tentativa]);
+
+  if (!produto) {
+    return null;
+  }
+
+  const fontRegular = fontesCarregadas ? 'PlusJakartaSans_400Regular' : undefined;
+  const fontMedium = fontesCarregadas ? 'PlusJakartaSans_500Medium' : undefined;
+  const fontSemiBold = fontesCarregadas ? 'PlusJakartaSans_600SemiBold' : undefined;
+  const fontBold = fontesCarregadas ? 'PlusJakartaSans_700Bold' : undefined;
+
+  const tipoIcone = obterTipoIcone(produto);
+  const paleta = PALETA_HERO[tipoIcone] || PALETA_HERO.neutro;
+  const categoriaExibicao = produto.categoria || (produto.categoriaId ? 'Categoria' : 'Sem categoria');
+
+  const estoque = estadoEstoque(produto.quantidade);
+  const limiteMinimo = produto.quantidade?.limiteMinimo ?? null;
+  const possuiSaldo = estoque.saldo !== null && estoque.saldo !== undefined;
+  const estoqueEmAlerta = estoque.tipo === 'semEstoque' || estoque.tipo === 'baixo';
+
+  let badgeTexto = 'Sem controle';
+  let badgeCor = '#5E5E5A';
+  if (estoque.tipo === 'desconhecido') {
+    badgeTexto = 'Saldo desconhecido';
+  } else if (estoque.tipo === 'semEstoque') {
+    badgeTexto = 'Sem estoque';
+    badgeCor = '#C43232';
+  } else if (possuiSaldo) {
+    badgeTexto = `Restam ${formatarSaldo(estoque.saldo)}`;
+    badgeCor = estoqueEmAlerta ? '#C43232' : '#174E3B';
+  }
+
+  let rodapeEstoque = 'Sem controle ativo';
+  if (estoque.tipo === 'desconhecido') {
+    rodapeEstoque = 'Saldo ainda não informado';
+  } else if (possuiSaldo) {
+    rodapeEstoque = limiteMinimo !== null ? `Aviso em ${formatarSaldo(limiteMinimo)}` : 'Sem aviso definido';
+  }
+
+  const possuiCusto = produto.custo !== null && produto.custo !== undefined;
+  const diferenca = possuiCusto ? Number(produto.preco) - Number(produto.custo) : null;
+  const percentual =
+    possuiCusto && Number(produto.preco) > 0
+      ? Math.round((diferenca / Number(produto.preco)) * 100)
+      : 0;
+
+  // CA4: campos opcionais ausentes aparecem como "Não informado"
+  const informacoes = [
+    { rotulo: 'Diferenciador', valor: textoOuNaoInformado(produto.diferenciador) },
+    { rotulo: 'Descrição', valor: textoOuNaoInformado(produto.descricao) },
+    { rotulo: 'Custo', valor: possuiCusto ? formatarPreco(produto.custo) : NAO_INFORMADO },
+    { rotulo: 'Validade', valor: textoOuNaoInformado(produto.validade) },
+  ];
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.conteudo}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Barra superior com voltar e editar (edição é o UC05) */}
+        <View style={styles.topo}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            style={styles.botaoCircular}
+            onPress={onVoltar}
+            accessibilityRole="button"
+            accessibilityLabel="Voltar"
+          >
+            <IconeVoltar cor="#171716" />
+          </TouchableOpacity>
+
+          {onEditar ? (
+            <TouchableOpacity
+              activeOpacity={0.8}
+              style={styles.botaoCircular}
+              onPress={onEditar}
+              accessibilityRole="button"
+              accessibilityLabel="Editar produto"
+            >
+              <IconeEditar cor="#171716" />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {erro ? (
+          <View style={styles.cardErro}>
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[styles.cardErroTexto, fontMedium ? { fontFamily: fontMedium } : null]}
+            >
+              {erro}
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              style={styles.botaoTentar}
+              onPress={() => setTentativa((atual) => atual + 1)}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.botaoTentarTexto, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+                Tentar de novo
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        {/* Banner visual do produto */}
+        <View style={[styles.heroCard, { backgroundColor: paleta.fundo }]}>
+          <View style={styles.heroBadge}>
+            {carregando ? (
+              <ActivityIndicator size="small" color={badgeCor} accessibilityLabel="Atualizando produto" />
+            ) : (
+              <Text
+                style={[
+                  styles.heroBadgeTexto,
+                  { color: badgeCor },
+                  fontSemiBold ? { fontFamily: fontSemiBold } : null,
+                ]}
+              >
+                {badgeTexto}
+              </Text>
+            )}
+          </View>
+
+          <View style={styles.heroIconeCentral}>
+            <DesenhoProduto tipo={tipoIcone} cor={paleta.cor} escala={2.35} />
+          </View>
+
+          <View style={styles.heroWatermark} pointerEvents="none">
+            <DesenhoProduto tipo={tipoIcone} cor={paleta.cor} escala={5.4} />
+          </View>
+        </View>
+
+        {/* Nome, categoria e preço */}
+        <Text
+          accessibilityRole="header"
+          style={[styles.titulo, fontBold ? { fontFamily: fontBold } : null]}
+        >
+          {produto.nomeExibicao}
+        </Text>
+
+        <Text style={[styles.subtitulo, fontRegular ? { fontFamily: fontRegular } : null]}>
+          {categoriaExibicao} ·{' '}
+          <Text style={[styles.subtituloPreco, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+            {formatarPreco(produto.preco)}
+          </Text>
+          {produto.arquivado ? ' · Arquivado' : ''}
+        </Text>
+
+        {/* Card de estoque */}
+        <View style={styles.metricasLinha}>
+          <View style={styles.cardMetrica}>
+            <Text style={[styles.metricaRotulo, fontMedium ? { fontFamily: fontMedium } : null]}>
+              Em estoque
+            </Text>
+
+            <View style={styles.metricaValorLinha}>
+              <Text
+                style={[
+                  styles.metricaNumero,
+                  estoqueEmAlerta && styles.metricaNumeroAlerta,
+                  fontBold ? { fontFamily: fontBold } : null,
+                ]}
+              >
+                {possuiSaldo ? formatarSaldo(estoque.saldo) : '—'}
+              </Text>
+              {possuiSaldo && (
+                <Text
+                  style={[
+                    styles.metricaUnidade,
+                    estoqueEmAlerta && styles.metricaNumeroAlerta,
+                    fontBold ? { fontFamily: fontBold } : null,
+                  ]}
+                >
+                  un.
+                </Text>
+              )}
+            </View>
+
+            <Text style={[styles.metricaAcaoVerde, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+              {rodapeEstoque}
+            </Text>
+          </View>
+        </View>
+
+        {/* Card lilás de preço - custo */}
+        <View style={styles.cardMargem}>
+          <Text style={[styles.cardMargemRotulo, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+            Preço – custo · estimado
+          </Text>
+
+          <Text style={[styles.cardMargemValor, fontBold ? { fontFamily: fontBold } : null]}>
+            {possuiCusto
+              ? `${formatarPreco(diferenca)} por unidade (${percentual}%)`
+              : 'Custo ainda não informado'}
+          </Text>
+
+          <Text style={[styles.cardMargemDescricao, fontRegular ? { fontFamily: fontRegular } : null]}>
+            {possuiCusto
+              ? `Custo informado: ${formatarPreco(produto.custo)}. Não inclui outras despesas, então não é lucro.`
+              : 'Informe o custo do produto para visualizar a diferença estimada entre preço e custo.'}
+          </Text>
+        </View>
+
+        {/* Demais dados do cadastro */}
+        <View style={styles.cardInformacoes}>
+          {informacoes.map((item, index) => (
+            <View
+              key={item.rotulo}
+              style={[styles.informacaoLinha, index > 0 && styles.informacaoDivisor]}
+            >
+              <Text style={[styles.informacaoRotulo, fontMedium ? { fontFamily: fontMedium } : null]}>
+                {item.rotulo}
+              </Text>
+              <Text
+                style={[
+                  styles.informacaoValor,
+                  item.valor === NAO_INFORMADO && styles.informacaoAusente,
+                  fontSemiBold ? { fontFamily: fontSemiBold } : null,
+                ]}
+              >
+                {item.valor}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Aviso informativo inferior */}
+        <View style={styles.cardAviso}>
+          <IconeInfo cor="#5B428A" />
+          <Text style={[styles.cardAvisoTexto, fontMedium ? { fontFamily: fontMedium } : null]}>
+            Mudar o preço vale para as próximas vendas. As vendas já registradas guardam o preço da época.
+          </Text>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F6F5F0',
+  },
+  conteudo: {
+    paddingHorizontal: 18,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 14,
+    paddingBottom: 32,
+  },
+  topo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  botaoCircular: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  heroCard: {
+    height: 186,
+    borderRadius: 24,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20,
+  },
+  heroBadge: {
+    position: 'absolute',
+    top: 14,
+    left: 14,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  heroBadgeTexto: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  heroIconeCentral: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroWatermark: {
+    position: 'absolute',
+    right: 26,
+    bottom: 18,
+    opacity: 0.14,
+  },
+  titulo: {
+    fontSize: 27,
+    fontWeight: '700',
+    color: '#171716',
+    letterSpacing: -0.5,
+  },
+  subtitulo: {
+    fontSize: 15,
+    color: '#7A7A75',
+    marginTop: 4,
+    marginBottom: 20,
+  },
+  subtituloPreco: {
+    color: '#171716',
+    fontWeight: '600',
+  },
+  metricasLinha: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 14,
+  },
+  cardMetrica: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 16,
+    shadowColor: '#000000',
+    shadowOpacity: 0.03,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  metricaRotulo: {
+    fontSize: 12.5,
+    fontWeight: '500',
+    color: '#7A7A75',
+  },
+  metricaValorLinha: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 4,
+    marginTop: 8,
+    marginBottom: 10,
+  },
+  metricaNumero: {
+    fontSize: 31,
+    fontWeight: '700',
+    color: '#171716',
+    letterSpacing: -0.6,
+  },
+  metricaNumeroAlerta: {
+    color: '#C43232',
+  },
+  metricaUnidade: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#171716',
+  },
+  metricaAcaoVerde: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#174E3B',
+  },
+  metricaRodapeCinza: {
+    fontSize: 12,
+    color: '#7A7A75',
+  },
+  cardMargem: {
+    backgroundColor: '#CBB6F2',
+    borderRadius: 24,
+    padding: 18,
+    marginBottom: 14,
+  },
+  cardMargemRotulo: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#342250',
+  },
+  cardMargemValor: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#180E29',
+    marginTop: 6,
+    marginBottom: 6,
+  },
+  cardMargemDescricao: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: '#3C285C',
+  },
+  cardErro: {
+    backgroundColor: '#FDECEC',
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 14,
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  cardErroTexto: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '500',
+    color: '#8A1F1F',
+  },
+  botaoTentar: {
+    minHeight: 36,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+  },
+  botaoTentarTexto: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#171716',
+  },
+  cardInformacoes: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    paddingHorizontal: 16,
+    paddingVertical: 4,
+    marginBottom: 14,
+    shadowColor: '#000000',
+    shadowOpacity: 0.03,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  informacaoLinha: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 16,
+    paddingVertical: 12,
+  },
+  informacaoDivisor: {
+    borderTopWidth: 1,
+    borderTopColor: '#F2F1EC',
+  },
+  informacaoRotulo: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#7A7A75',
+  },
+  informacaoValor: {
+    flex: 1,
+    textAlign: 'right',
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#171716',
+  },
+  informacaoAusente: {
+    color: '#9A9A95',
+    fontWeight: '500',
+  },
+  cardAviso: {
+    backgroundColor: '#F2ECFA',
+    borderRadius: 20,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  cardAvisoTexto: {
+    flex: 1,
+    fontSize: 12.5,
+    lineHeight: 18,
+    fontWeight: '500',
+    color: '#4F3A75',
+  },
+});
