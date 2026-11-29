@@ -7,12 +7,23 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface ProdutoRepository extends JpaRepository<Produto, UUID>, JpaSpecificationExecutor<Produto> {
 
     Optional<Produto> findByContaIdAndId(UUID contaId, UUID id);
+
+    /** UC07: produtos ativos por categoria; cada linha é [categoriaId, quantidade]. */
+    @Query("""
+            select p.categoriaId, count(p) from Produto p
+            where p.contaId = :contaId and p.arquivadoEm is null and p.categoriaId is not null
+            group by p.categoriaId
+            """)
+    List<Object[]> contarAtivosPorCategoria(@Param("contaId") UUID contaId);
+
+    long countByContaIdAndCategoriaIdAndArquivadoEmIsNull(UUID contaId, UUID categoriaId);
 
     /** Inclui arquivados: a categoria continua referenciada pelo histórico. */
     boolean existsByContaIdAndCategoriaId(UUID contaId, UUID categoriaId);

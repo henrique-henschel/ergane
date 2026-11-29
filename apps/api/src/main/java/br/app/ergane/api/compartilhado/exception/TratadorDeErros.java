@@ -7,6 +7,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -119,6 +120,13 @@ public class TratadorDeErros {
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     public ProblemDetail formatoInvalido() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Erro! Dados inválidos.");
+    }
+
+    // Duas gravações simultâneas no mesmo registro versionado (RT03): a segunda não sobrescreve
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ProblemDetail concorrencia() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "Erro! Este registro foi alterado em outro lugar. Atualize e tente de novo.");
     }
 
     // Última barreira: o índice único do banco barrou algo que passou pelo service
