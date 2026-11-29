@@ -38,6 +38,31 @@ test('envia os métodos, caminhos e credenciais previstos pelo contrato UC01', a
   ]);
 });
 
+test('requisição genérica envia token, corpo e cabeçalhos extras sem sobrescrever a autorização', async () => {
+  let enviada;
+  const api = criarApi({
+    url: 'https://ergane.example',
+    requisitar: async (url, opcoes) => {
+      enviada = { caminho: new URL(url).pathname, opcoes };
+      return Response.json({ id: 'produto-1' }, { status: 201 });
+    },
+  });
+
+  const resposta = await api.requisitar('acesso-ficticio', '/api/produtos', {
+    metodo: 'POST',
+    corpo: { nome: 'Pastel', precoVenda: 8 },
+    cabecalhos: { 'Idempotency-Key': 'chave-1', Authorization: 'Bearer outro' },
+  });
+
+  const cabecalhos = new Headers(enviada.opcoes.headers);
+  assert.deepEqual(resposta, { id: 'produto-1' });
+  assert.equal(enviada.caminho, '/api/produtos');
+  assert.equal(enviada.opcoes.method, 'POST');
+  assert.equal(cabecalhos.get('Authorization'), 'Bearer acesso-ficticio');
+  assert.equal(cabecalhos.get('Idempotency-Key'), 'chave-1');
+  assert.deepEqual(JSON.parse(enviada.opcoes.body), { nome: 'Pastel', precoVenda: 8 });
+});
+
 test('preserva o status e os campos de validação de ProblemDetail', async () => {
   const campos = { email: 'Informe um email válido.' };
   const api = criarApi({

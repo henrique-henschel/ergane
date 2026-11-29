@@ -470,6 +470,7 @@ export default function Produtos({
   produtos = produtosIniciais,
   onAbrirCatalogo,
   onSelecionarProduto,
+  onNovoProduto,
   onNavegar,
 }) {
   const [fontesCarregadas] = useFonts({
@@ -530,7 +531,12 @@ export default function Produtos({
             Produtos
           </Text>
 
-          <TouchableOpacity activeOpacity={0.85} style={styles.botaoNovoProduto}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={styles.botaoNovoProduto}
+            onPress={onNovoProduto}
+            accessibilityRole="button"
+          >
             <IconeMais cor="#FFFFFF" tamanho={11} />
             <Text style={[styles.textoBotaoNovoProduto, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
               Novo produto

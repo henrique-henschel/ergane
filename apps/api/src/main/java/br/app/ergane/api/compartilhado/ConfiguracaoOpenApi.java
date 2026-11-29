@@ -22,7 +22,7 @@ public class ConfiguracaoOpenApi {
         return new OpenAPI()
                 .info(new Info().title("Ergane API").version("v1")
                         .description("Use o accessToken do login para autorizar chamadas protegidas. "
-                                + "Selecione uma conta antes de usar as rotas de categorias."))
+                                + "Selecione uma conta antes de usar as rotas de categorias e produtos."))
                 .components(new Components().addSecuritySchemes(BEARER, new SecurityScheme()
                         .type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")))
                 .addSecurityItem(new SecurityRequirement().addList(BEARER));

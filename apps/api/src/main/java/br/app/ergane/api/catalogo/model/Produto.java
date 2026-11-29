@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -65,10 +66,16 @@ public class Produto {
         this.nome = nome;
         this.diferenciador = diferenciador;
         this.descricao = descricao;
-        this.precoVenda = precoVenda;
-        this.custoUnitario = custoUnitario;
+        // D02 pendente: preço zero aceito provisoriamente
+        this.precoVenda = emCentavos(precoVenda);
+        this.custoUnitario = custoUnitario == null ? null : emCentavos(custoUnitario);
         this.validade = validade;
         this.criadoPorId = criadoPorId;
+    }
+
+    /** Rejeita mais de duas casas decimais em vez de arredondar silenciosamente. */
+    private static BigDecimal emCentavos(BigDecimal valor) {
+        return valor.setScale(2, RoundingMode.UNNECESSARY);
     }
 
     public UUID getId() {

@@ -20,6 +20,7 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
   let revalidandoAoVoltar = false;
   let encerrando = false;
   let fila = Promise.resolve();
+  let requisicoes = 0;
   const ouvintes = new Set();
   const operacoes = new Map();
 
@@ -58,6 +59,10 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
 
   function sessaoExpirada() {
     return Object.assign(new Error('Sua sessão expirou. Entre novamente com e-mail e senha.'), { status: 401 });
+  }
+
+  function semNegocioAutorizado() {
+    return Object.assign(new Error('Entre e escolha um negócio para continuar.'), { status: 401 });
   }
 
   async function limparSessao(erro = null) {
@@ -259,6 +264,20 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
       });
     },
     entrar: (dados) => executar('entrar', () => autenticar(dados)),
+    // Chamada autenticada à API no negócio selecionado. Passa pela mesma fila das demais operações,
+    // então a renovação do token nunca corre em paralelo; sessão expirada volta para o login.
+    requisitar(caminho, opcoes) {
+      if (estado.estado !== 'autorizado') return Promise.reject(semNegocioAutorizado());
+      return executar(`requisitar:${++requisicoes}`, async () => {
+        if (estado.estado !== 'autorizado') throw semNegocioAutorizado();
+        try {
+          return await comToken((token) => api.requisitar(token, caminho, opcoes));
+        } catch (erro) {
+          if (erro.status === 401) await limparSessao(erro);
+          throw erro;
+        }
+      });
+    },
     cadastrar(dados) {
       return executar('cadastrar', async () => {
         const cadastro = await api.cadastrar(dados);

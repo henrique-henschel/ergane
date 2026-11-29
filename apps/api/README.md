@@ -78,13 +78,45 @@ Ao subir, o Flyway cria ou atualiza as tabelas sozinho. Não é preciso rodar ne
 
 Abrindo http://localhost:8080 no navegador aparece uma página de erro 404 ("Whitelabel Error Page"). Isso é normal: significa que a API está respondendo, só não existe nada na raiz.
 
+## Login e dados de demonstração (desenvolvimento)
+
+No perfil `local` com o banco em `localhost`, não é preciso configurar nada:
+
+- **Chaves JWT:** um par temporário é gerado na memória a cada subida (log: `chaves JWT temporárias geradas`). Tokens de acesso emitidos antes de reiniciar a API deixam de valer: basta fazer login de novo (ou renovar com o `refreshToken`).
+- **Usuário de demonstração:** criado na primeira subida, com a conta "Lanchonete Demo" e as categorias Salgados, Bebidas e Doces.
+
+| | |
+|---|---|
+| Email | `demo@ergane.local` |
+| Senha | `ergane-demo-123` |
+
+Os valores ficam em `application-local.properties` (`ergane.demo.*`). Essas facilidades **não** são ativadas fora do perfil `local` nem com banco remoto.
+
 ## Swagger
 
 Com a API rodando no perfil `local`, abra [Swagger UI](http://localhost:8080/swagger-ui.html). A especificação OpenAPI também está disponível em [JSON](http://localhost:8080/v3/api-docs) e [YAML](http://localhost:8080/v3/api-docs.yaml).
 
-Para testar rotas protegidas, execute `POST /api/sessoes`, copie o `accessToken` e cole o valor em **Authorize**. As rotas de categorias exigem que uma conta tenha sido selecionada na sessão.
+Para testar rotas protegidas, execute `POST /api/sessoes` com o usuário de demonstração, copie o `accessToken` e cole o valor em **Authorize**. As rotas de categorias e produtos exigem que uma conta tenha sido selecionada na sessão (`PUT /api/sessoes/atual/conta`).
 
-O login requer as propriedades `ergane.security.jwt.issuer`, `ergane.security.jwt.audience`, `ergane.security.jwt.private-key` e `ergane.security.jwt.public-key` na configuração local da API.
+## Chaves JWT em staging e produção
+
+Fora do ambiente local a API **não sobe** sem as variáveis abaixo (a mensagem de erro indica o que falta):
+
+| Variável | Exemplo |
+|---|---|
+| `ERGANE_SECURITY_JWT_ISSUER` | `ergane` |
+| `ERGANE_SECURITY_JWT_AUDIENCE` | `ergane-api` |
+| `ERGANE_SECURITY_JWT_PRIVATE_KEY` | `file:/run/secrets/jwt-privada.pem` |
+| `ERGANE_SECURITY_JWT_PUBLIC_KEY` | `file:/run/secrets/jwt-publica.pem` |
+
+As chaves são RSA de 2048 bits ou mais (privada em PKCS#8, pública em X.509), guardadas como segredo do ambiente e nunca no repositório. Também é aceito `base64:<PEM em base64>` no lugar de `file:`. Para gerar:
+
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt-privada.pem
+openssl pkey -in jwt-privada.pem -pubout -out jwt-publica.pem
+```
+
+Defina também `SPRING_PROFILES_ACTIVE=prod` (ou `staging`): sem isso a API assume o perfil `local`.
 
 ## Parando
 

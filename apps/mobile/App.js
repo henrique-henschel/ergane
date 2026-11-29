@@ -11,14 +11,17 @@ import EntradaScreen from './src/screens/EntradaScreen';
 import CombinacoesScreen from './src/screens/CombinacoesScreen';
 import VendaRegistradaScreen from './src/screens/venda/VendaRegistrada';
 import TrocoScreen from './src/screens/venda/TrocoScreen';
+import NovoProdutoScreen from './src/screens/NovoProdutoScreen';
 
 import produtosIniciais from './src/mocks/produtos';
+import { paraProdutoDasTelas } from './src/services/produtos';
 
 
 export default function App() {
   const [telaAtual, setTelaAtual] = useState('gestao');
   const [produtos, setProdutos] = useState(produtosIniciais);
   const [produtoSelecionado, setProdutoSelecionado] = useState(null);
+  const [origemNovoProduto, setOrigemNovoProduto] = useState('gestao');
   const [proximoRegistro, setProximoRegistro] = useState(1);
   const [vendaRegistrada, setVendaRegistrada] = useState(null);
   
@@ -67,6 +70,20 @@ export default function App() {
   function consultarProduto(produto) {
     setProdutoSelecionado(produto);
     setTelaAtual('detalhes');
+  }
+
+  // UC03: ponto de entrada do cadastro. Para ligar um botão (ex.: "Novo produto" em Produtos),
+  // basta repassar `() => abrirNovoProduto('gestao')` à tela; "Voltar" retorna para a origem.
+  function abrirNovoProduto(origem = telaAtual) {
+    setOrigemNovoProduto(origem);
+    setTelaAtual('novoProduto');
+  }
+
+  // Após salvar na API, exibe os detalhes do produto real devolvido por ela.
+  // A lista de Produtos passa a trazer os produtos da API com o UC04.
+  function concluirCadastroProduto(produtoApi, nomeCategoria) {
+    setProdutoSelecionado(paraProdutoDasTelas(produtoApi, nomeCategoria));
+    setTelaAtual('detalheProduto');
   }
 
   function abrirDetalheProduto(produto) {
@@ -150,6 +167,11 @@ export default function App() {
     if (tela === 'vender') {
       setTelaAtual('vender');
     }
+
+    // Aba "Análises" da tela Produtos: acesso às análises disponíveis (ex.: produtos que combinam, UC30)
+    if (tela === 'analises') {
+      setTelaAtual('entrada');
+    }
   }
 
   function revisarVenda() {
@@ -192,6 +214,7 @@ export default function App() {
           produtos={produtos}
           onAbrirCatalogo={abrirCatalogo}
           onSelecionarProduto={abrirDetalheProduto}
+          onNovoProduto={() => abrirNovoProduto('gestao')}
           onNavegar={navegarPara}
         />
       )}
@@ -261,6 +284,13 @@ export default function App() {
           registro={vendaRegistrada.registro}
           onNovaVenda={iniciarNovaVenda}
           onNavegar={navegarPara}
+        />
+      )}
+
+      {telaAtual === 'novoProduto' && (
+        <NovoProdutoScreen
+          onVoltar={() => setTelaAtual(origemNovoProduto)}
+          onProdutoSalvo={concluirCadastroProduto}
         />
       )}
 
