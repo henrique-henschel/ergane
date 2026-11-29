@@ -759,7 +759,8 @@ export default function Produtos({
     return produtos.map((produto, index) => {
       const estoque = estadoEstoque(produto.quantidade);
       const ehUltimo = index === produtos.length - 1;
-      const nomeCategoria = produto.categoria || 'Sem categoria';
+      // Sem a lista de categorias (falha ao carregar), não afirmar "Sem categoria" para quem tem uma
+      const nomeCategoria = produto.categoria || (produto.categoriaId ? 'Categoria' : 'Sem categoria');
 
       return (
         <View key={produto.id}>
