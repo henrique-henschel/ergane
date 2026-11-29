@@ -2,6 +2,7 @@
 // Campo ausente continua null (ex.: custo ausente ≠ custo zero; saldo desconhecido ≠ saldo zero, RT04).
 
 import { formatarDataApi } from './data.js';
+import { formatarEntradaDinheiro } from './dinheiro.js';
 
 export const NAO_INFORMADO = 'Não informado';
 
@@ -23,12 +24,34 @@ export function paraProdutoDasTelas(produto, nomeCategoria = null) {
     descricao: produto.descricao || null,
     validade: formatarDataApi(produto.validade),
     arquivado: Boolean(produto.arquivadoEm),
+    // UC05: enviada na edição para não sobrescrever alteração de outra pessoa (RT03)
+    versao: produto.versao ?? null,
     quantidade: {
       situacao: quantidade.situacao,
       saldo: numeroOuNull(quantidade.saldoReferencia),
       limiteMinimo: numeroOuNull(quantidade.limiteMinimo),
       dataReferencia: formatarDataApi(quantidade.dataReferencia),
     },
+  };
+}
+
+function dinheiroParaFormulario(valor) {
+  return valor === null || valor === undefined ? '' : formatarEntradaDinheiro(Number(valor).toFixed(2));
+}
+
+/**
+ * UC05: produto das telas → campos do formulário de produto (mesmo formato do cadastro).
+ * Ausente vira campo vazio, nunca "0,00" (custo ausente ≠ custo zero, RT04).
+ */
+export function paraFormularioProduto(produto) {
+  return {
+    nome: produto.nome ?? '',
+    preco: dinheiroParaFormulario(produto.preco),
+    custo: dinheiroParaFormulario(produto.custo),
+    categoriaId: produto.categoriaId ?? null,
+    diferenciador: produto.diferenciador ?? '',
+    descricao: produto.descricao ?? '',
+    validade: produto.validade ?? '',
   };
 }
 

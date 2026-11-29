@@ -32,3 +32,15 @@ export function listarProdutos(requisitar, filtros, pagina = 0) {
 export function buscarProduto(requisitar, id) {
   return requisitar(`/api/produtos/${encodeURIComponent(id)}`);
 }
+
+/**
+ * UC05: substitui o cadastro do produto (todos os campos do formulário; opcional null remove o valor).
+ * Envia a versão lida (`produto.versao`); se outra pessoa editou antes, a API responde 409 e nada é
+ * sobrescrito (RT03). Quantidade não é editada aqui (UC08).
+ */
+export function editarProduto(requisitar, produto, dados) {
+  return requisitar(`/api/produtos/${encodeURIComponent(produto.id)}`, {
+    metodo: 'PUT',
+    corpo: { ...dados, versao: produto.versao },
+  });
+}

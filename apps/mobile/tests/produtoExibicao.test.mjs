@@ -4,6 +4,7 @@ import {
   NAO_INFORMADO,
   estadoEstoque,
   formatarSaldo,
+  paraFormularioProduto,
   paraProdutoDasTelas,
   textoOuNaoInformado,
 } from '../src/utils/produtoExibicao.js';
@@ -18,6 +19,7 @@ const produtoApi = {
   categoriaId: 'c-1',
   validade: '2027-05-12',
   arquivadoEm: null,
+  versao: 3,
   quantidade: { situacao: 'SALDO_DESCONHECIDO', saldoReferencia: null, dataReferencia: null, limiteMinimo: null },
 };
 
@@ -49,4 +51,23 @@ test('estoque baixo só quando há limite mínimo informado', () => {
 test('produto recém-cadastrado sem quantidade fica sem controle', () => {
   const { quantidade, ...semQuantidade } = produtoApi;
   assert.equal(paraProdutoDasTelas(semQuantidade).quantidade.situacao, 'SEM_ACOMPANHAMENTO');
+});
+
+test('mantém a versão para a edição (UC05)', () => {
+  assert.equal(paraProdutoDasTelas(produtoApi).versao, 3);
+});
+
+test('preenche o formulário de edição sem transformar ausente em zero (UC05)', () => {
+  const formulario = paraFormularioProduto(paraProdutoDasTelas({ ...produtoApi, precoVenda: 4.5 }));
+  assert.deepEqual(formulario, {
+    nome: 'Camiseta',
+    preco: '4,50',
+    custo: '',
+    categoriaId: 'c-1',
+    diferenciador: 'P',
+    descricao: '',
+    validade: '12/05/2027',
+  });
+  assert.equal(paraFormularioProduto({ nome: 'Brinde', preco: 0, custo: 0 }).custo, '0,00');
+  assert.equal(paraFormularioProduto({ nome: 'Bolo', preco: 1234.5, custo: null }).preco, '1234,50');
 });
