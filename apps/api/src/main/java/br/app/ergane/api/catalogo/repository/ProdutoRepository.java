@@ -45,4 +45,17 @@ public interface ProdutoRepository extends JpaRepository<Produto, UUID>, JpaSpec
     boolean existeAtivoComNomeEDiferenciador(@Param("contaId") UUID contaId, @Param("nome") String nome,
                                              @Param("diferenciador") String diferenciador);
 
+    /** UC05: mesma regra do índice, ignorando o próprio produto em edição. */
+    @Query("""
+            select count(p) > 0 from Produto p
+            where p.contaId = :contaId
+              and p.id <> :id
+              and p.arquivadoEm is null
+              and lower(p.nome) = lower(:nome)
+              and lower(coalesce(p.diferenciador, '')) = lower(:diferenciador)
+            """)
+    boolean existeOutroAtivoComNomeEDiferenciador(@Param("contaId") UUID contaId, @Param("nome") String nome,
+                                                  @Param("diferenciador") String diferenciador,
+                                                  @Param("id") UUID id);
+
 }

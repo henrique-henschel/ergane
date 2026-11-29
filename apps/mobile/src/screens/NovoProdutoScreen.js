@@ -1,4 +1,5 @@
-// UC03 — Cadastrar produto (Figma 3.3 · Novo / editar produto).
+// UC03 — Cadastrar produto e UC05 — Editar produto (Figma 3.3 · Novo / editar produto).
+// Com a prop `produto` (formato das telas, com `versao`) a tela abre preenchida e salva a edição.
 // Obrigatórios: nome e preço. Opcionais: custo, categoria e "Mais detalhes" (diferenciador, descrição, validade).
 // O card "Controlar estoque" do Figma pertence ao UC08 (D03 pendente) e ainda não está nesta tela.
 // As chamadas usam a sessão do UC01: o produto é salvo no negócio selecionado pelo usuário logado.
@@ -27,10 +28,11 @@ import {
 
 import { useSessao } from '../auth/ProvedorSessao';
 import { listarCategorias } from '../services/categorias';
-import { cadastrarProduto, novaChaveOperacao } from '../services/produtos';
+import { cadastrarProduto, editarProduto, novaChaveOperacao } from '../services/produtos';
 import { formatarEntradaData, paraDataApi } from '../utils/data';
 import { formatarEntradaDinheiro, paraDecimalApi } from '../utils/dinheiro';
 import { sugerirIcone } from '../utils/iconeProduto';
+import { paraFormularioProduto } from '../utils/produtoExibicao';
 
 const LIMITE_NOME = 60;
 const LIMITE_DIFERENCIADOR = 100;
@@ -59,7 +61,8 @@ const CAMPOS_DA_API = {
 
 const CAMPOS_MAIS_DETALHES = ['diferenciador', 'descricao', 'validade'];
 
-export default function NovoProdutoScreen({ onVoltar, onProdutoSalvo }) {
+export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onVoltar, onProdutoSalvo }) {
+  const editando = Boolean(produtoEmEdicao);
   const [fontesCarregadas] = useFonts({
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
@@ -68,11 +71,16 @@ export default function NovoProdutoScreen({ onVoltar, onProdutoSalvo }) {
   });
   const { requisitar } = useSessao();
 
-  const [formulario, setFormulario] = useState(FORMULARIO_VAZIO);
+  const [formulario, setFormulario] = useState(() =>
+    editando ? paraFormularioProduto(produtoEmEdicao) : FORMULARIO_VAZIO
+  );
   const [erros, setErros] = useState({});
   const [erroGeral, setErroGeral] = useState(null);
   const [salvando, setSalvando] = useState(false);
-  const [maisDetalhes, setMaisDetalhes] = useState(false);
+  // Na edição, "Mais detalhes" já abre se algum desses campos estiver preenchido
+  const [maisDetalhes, setMaisDetalhes] = useState(() =>
+    CAMPOS_MAIS_DETALHES.some((campo) => editando && produtoEmEdicao[campo])
+  );
   const [avisoFoto, setAvisoFoto] = useState(false);
   const [categorias, setCategorias] = useState({ estado: 'carregando', lista: [] });
 
@@ -154,6 +162,11 @@ export default function NovoProdutoScreen({ onVoltar, onProdutoSalvo }) {
     }
 
     if (erro.status === 404) {
+      // Na edição, o próprio produto pode não existir mais neste negócio
+      if (editando && erro.message.includes('Produto')) {
+        setErroGeral(erro.message);
+        return;
+      }
       // Única referência do cadastro que pode sumir: a categoria (ex.: excluída em outro aparelho)
       setErros({ categoria: erro.message });
       carregarCategorias();
@@ -194,9 +207,12 @@ export default function NovoProdutoScreen({ onVoltar, onProdutoSalvo }) {
     }
 
     const dados = montarDados();
-    const assinatura = JSON.stringify(dados);
-    if (tentativa.current?.assinatura !== assinatura) {
-      tentativa.current = { assinatura, chave: novaChaveOperacao() };
+    // Só o cadastro usa identificador de operação; a edição é protegida pela versão (UC05 CA3)
+    if (!editando) {
+      const assinatura = JSON.stringify(dados);
+      if (tentativa.current?.assinatura !== assinatura) {
+        tentativa.current = { assinatura, chave: novaChaveOperacao() };
+      }
     }
 
     enviando.current = true;
@@ -205,7 +221,10 @@ export default function NovoProdutoScreen({ onVoltar, onProdutoSalvo }) {
     setErroGeral(null);
 
     try {
-      const produto = await cadastrarProduto(requisitar, dados, tentativa.current.chave);
+      // Versão desatualizada (409) chega como erro geral e o preenchimento é mantido (RT07)
+      const produto = editando
+        ? await editarProduto(requisitar, produtoEmEdicao, dados)
+        : await cadastrarProduto(requisitar, dados, tentativa.current.chave);
       tentativa.current = null;
       const categoria = categorias.lista.find((item) => item.id === produto.categoriaId);
       onProdutoSalvo?.(produto, categoria?.nome ?? null);
@@ -250,7 +269,7 @@ export default function NovoProdutoScreen({ onVoltar, onProdutoSalvo }) {
               <MaterialCommunityIcons name="chevron-left" size={24} color={CORES.texto} />
             </TouchableOpacity>
             <Text style={styles.tituloTela} accessibilityRole="header">
-              Novo produto
+              {editando ? 'Editar produto' : 'Novo produto'}
             </Text>
             <View style={styles.espacoCabecalho} />
           </View>

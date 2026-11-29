@@ -1,5 +1,6 @@
 package br.app.ergane.api.operacao.service;
 
+import br.app.ergane.api.catalogo.service.ProdutoService;
 import br.app.ergane.api.compartilhado.exception.RecursoNaoEncontradoException;
 import br.app.ergane.api.compartilhado.exception.RegraNegocioException;
 import br.app.ergane.api.compartilhado.security.ContextoConta;
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -22,10 +24,13 @@ public class EncomendaService {
 
     private final EncomendaRepository encomendaRepository;
     private final ContextoConta contextoConta;
+    private final ProdutoService produtoService;
 
-    public EncomendaService(EncomendaRepository encomendaRepository, ContextoConta contextoConta) {
+    public EncomendaService(EncomendaRepository encomendaRepository, ContextoConta contextoConta,
+                            ProdutoService produtoService) {
         this.encomendaRepository = encomendaRepository;
         this.contextoConta = contextoConta;
+        this.produtoService = produtoService;
     }
 
     @Transactional(readOnly = true)
@@ -94,6 +99,12 @@ public class EncomendaService {
         if (itensRequest == null || itensRequest.isEmpty()) {
             return List.of();
         }
+        // RT01/UC06: item de catálogo só com produto desta conta e ativo; item só descritivo segue aceito
+        itensRequest.stream()
+                .map(ItemEncomendaRequest::produtoId)
+                .filter(Objects::nonNull)
+                .forEach(produtoService::buscarAtivo);
+
         return itensRequest.stream()
                 .map(i -> new ItemEncomenda(
                         i.produtoId(),

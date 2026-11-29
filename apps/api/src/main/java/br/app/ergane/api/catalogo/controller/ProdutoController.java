@@ -1,7 +1,9 @@
 package br.app.ergane.api.catalogo.controller;
 
+import br.app.ergane.api.catalogo.dto.ArquivarProdutoRequest;
 import br.app.ergane.api.catalogo.dto.AjusteQuantidadeRequest;
 import br.app.ergane.api.catalogo.dto.ConsultaProdutosFiltro;
+import br.app.ergane.api.catalogo.dto.EditarProdutoRequest;
 import br.app.ergane.api.catalogo.dto.ProdutoRequest;
 import br.app.ergane.api.catalogo.dto.ProdutoResponse;
 import br.app.ergane.api.catalogo.dto.ProdutosPaginaResponse;
@@ -70,6 +72,25 @@ public class ProdutoController {
         Produto produto = produtoService.cadastrar(request, chaveOperacao.trim(), usuario.usuarioId());
         URI local = URI.create("/api/produtos/" + produto.getId());
         return ResponseEntity.created(local).body(ProdutoResponse.de(produto));
+    }
+
+    /** UC05: 409 se a versão enviada não for a atual; nada é sobrescrito. */
+    @PutMapping("/{id}")
+    public ProdutoResponse editar(@PathVariable UUID id, @Valid @RequestBody EditarProdutoRequest request) {
+        return produtoService.editar(id, request);
+    }
+
+    /** UC06: repetir a ação (mesma chave ou produto já arquivado) não gera novo efeito. */
+    @PostMapping("/{id}/arquivamento")
+    public ProdutoResponse arquivar(
+            @PathVariable UUID id,
+            @Parameter(description = "Identificador da operação, gerado pelo cliente (ex.: UUID)")
+            @RequestHeader("Idempotency-Key")
+            @NotBlank(message = "Erro! Informe o identificador da operação.")
+            @Size(max = 100, message = "Erro! O identificador da operação deve ter no máximo 100 caracteres.")
+            String chaveOperacao,
+            @Valid @RequestBody ArquivarProdutoRequest request) {
+        return produtoService.arquivar(id, request.versao(), chaveOperacao.trim());
     }
 
 }

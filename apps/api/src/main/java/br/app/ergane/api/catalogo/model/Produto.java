@@ -73,6 +73,23 @@ public class Produto {
         this.criadoPorId = criadoPorId;
     }
 
+    /** UC05: muda só a ficha atual; itens de venda guardam o próprio retrato (RT02). */
+    public void editar(UUID categoriaId, String nome, String diferenciador, String descricao,
+                       BigDecimal precoVenda, BigDecimal custoUnitario, LocalDate validade) {
+        this.categoriaId = categoriaId;
+        this.nome = nome;
+        this.diferenciador = diferenciador;
+        this.descricao = descricao;
+        this.precoVenda = emCentavos(precoVenda);
+        this.custoUnitario = custoUnitario == null ? null : emCentavos(custoUnitario);
+        this.validade = validade;
+    }
+
+    /** UC06: arquivamento lógico; o registro e seus vínculos históricos permanecem. */
+    public void arquivar() {
+        this.arquivadoEm = Instant.now();
+    }
+
     /** Rejeita mais de duas casas decimais em vez de arredondar silenciosamente. */
     private static BigDecimal emCentavos(BigDecimal valor) {
         return valor.setScale(2, RoundingMode.UNNECESSARY);

@@ -1,5 +1,6 @@
 package br.app.ergane.api.operacao.service;
 
+import br.app.ergane.api.catalogo.service.ProdutoService;
 import br.app.ergane.api.compartilhado.exception.RecursoNaoEncontradoException;
 import br.app.ergane.api.compartilhado.exception.RegraNegocioException;
 import br.app.ergane.api.compartilhado.security.ContextoConta;
@@ -42,11 +43,14 @@ class EncomendaServiceTest {
     @Mock
     private ContextoConta contextoConta;
 
+    @Mock
+    private ProdutoService produtoService;
+
     private EncomendaService encomendaService;
 
     @BeforeEach
     void setUp() {
-        encomendaService = new EncomendaService(encomendaRepository, contextoConta);
+        encomendaService = new EncomendaService(encomendaRepository, contextoConta, produtoService);
         when(contextoConta.getContaId()).thenReturn(CONTA_ID);
     }
 

@@ -72,6 +72,12 @@ export default function App({ requisitar }) {
     setTelaAtual('detalheProduto');
   }
 
+  // UC05: o detalhe repassa o produto com a versão mais recente que carregou
+  function abrirEdicaoProduto(produto) {
+    setProdutoSelecionado(produto);
+    setTelaAtual('editarProduto');
+  }
+
   function abrirDetalheProduto(produto) {
     setProdutoSelecionado(produto);
     setTelaAtual('detalheProduto');
@@ -283,6 +289,8 @@ export default function App({ requisitar }) {
           key={produtoSelecionado.id}
           produto={produtoSelecionado}
           onVoltar={() => setTelaAtual('gestao')}
+          onEditar={abrirEdicaoProduto}
+          onArquivado={() => setTelaAtual('gestao')}
         />
       )}
 
@@ -345,6 +353,15 @@ export default function App({ requisitar }) {
       {telaAtual === 'novoProduto' && (
         <NovoProdutoScreen
           onVoltar={() => setTelaAtual(origemNovoProduto)}
+          onProdutoSalvo={concluirCadastroProduto}
+        />
+      )}
+
+      {telaAtual === 'editarProduto' && produtoSelecionado && (
+        <NovoProdutoScreen
+          key={produtoSelecionado.id}
+          produto={produtoSelecionado}
+          onVoltar={() => setTelaAtual('detalheProduto')}
           onProdutoSalvo={concluirCadastroProduto}
         />
       )}

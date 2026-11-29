@@ -1,6 +1,7 @@
 package br.app.ergane.api.catalogo.service;
 
 import br.app.ergane.api.catalogo.dto.ConsultaProdutosFiltro;
+import br.app.ergane.api.catalogo.dto.EditarProdutoRequest;
 import br.app.ergane.api.catalogo.dto.ProdutoRequest;
 import br.app.ergane.api.catalogo.dto.ProdutoResponse;
 import br.app.ergane.api.catalogo.dto.ProdutosPaginaResponse;
@@ -11,6 +12,7 @@ import br.app.ergane.api.catalogo.repository.AcompanhamentoQuantidadeRepository;
 import br.app.ergane.api.catalogo.repository.ProdutoRepository;
 import br.app.ergane.api.compartilhado.exception.CampoEmConflitoException;
 import br.app.ergane.api.compartilhado.exception.RecursoNaoEncontradoException;
+import br.app.ergane.api.compartilhado.exception.RegraNegocioException;
 import br.app.ergane.api.compartilhado.security.ContextoConta;
 import br.app.ergane.api.consistencia.model.TipoOperacao;
 import br.app.ergane.api.consistencia.service.OperacaoIdempotenteService;
@@ -34,6 +36,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -41,6 +44,9 @@ import java.util.stream.Collectors;
 
 @Service
 public class ProdutoService {
+
+    private static final String VERSAO_DESATUALIZADA =
+            "Erro! Este produto foi alterado em outro lugar. Atualize e tente de novo.";
 
     private final ProdutoRepository produtoRepository;
     private final AcompanhamentoQuantidadeRepository acompanhamentoRepository;
@@ -63,6 +69,16 @@ public class ProdutoService {
     public Produto buscar(UUID id) {
         return produtoRepository.findByContaIdAndId(contextoConta.getContaId(), id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Erro! Produto não encontrado."));
+    }
+
+    /** UC06: novas seleções (ex.: encomenda) só aceitam produto ativo da conta. */
+    @Transactional(readOnly = true)
+    public Produto buscarAtivo(UUID id) {
+        Produto produto = buscar(id);
+        if (produto.getArquivadoEm() != null) {
+            throw new RegraNegocioException("Erro! Produto arquivado não pode ser usado em novas operações.");
+        }
+        return produto;
     }
 
     /** Mantém os produtos estáveis até o fim da transação que registra a venda. */
@@ -207,16 +223,78 @@ public class ProdutoService {
         return produto;
     }
 
+    /**
+     * UC05: substitui o cadastro conferindo a versão lida (CA3); vendas anteriores não mudam (CA1/CA2).
+     * Quantidade não é editada aqui (UC08/D03).
+     */
+    @Transactional
+    public ProdutoResponse editar(UUID id, EditarProdutoRequest dados) {
+        // Arquivado também é editável (ex.: trocar a categoria para poder excluí-la, UC07)
+        Produto produto = buscar(id);
+        if (!Objects.equals(produto.getVersao(), dados.versao())) {
+            throw new RegraNegocioException(VERSAO_DESATUALIZADA);
+        }
+
+        String nome = dados.nome().trim();
+        String diferenciador = textoOpcional(dados.diferenciador());
+
+        if (dados.categoriaId() != null) {
+            categoriaService.buscar(dados.categoriaId());
+        }
+        // Como no índice único, só produto ativo disputa nome e diferenciador
+        boolean ativo = produto.getArquivadoEm() == null;
+        if (ativo && produtoRepository.existeOutroAtivoComNomeEDiferenciador(produto.getContaId(), nome,
+                diferenciador == null ? "" : diferenciador, id)) {
+            throw nomeIndisponivel(diferenciador);
+        }
+
+        produto.editar(dados.categoriaId(), nome, diferenciador, textoOpcional(dados.descricao()),
+                dados.precoVenda(), dados.custoUnitario(), dados.validade());
+        // Grava já para a resposta trazer a nova versão; corrida simultânea cai no lock otimista (409)
+        produtoRepository.flush();
+        return detalhar(id);
+    }
+
+    /**
+     * UC06: retira o produto de novas seleções; vendas e encomendas conservam seus vínculos.
+     * Repetir (mesma chave ou produto já arquivado) devolve o estado atual sem novo efeito (CA3).
+     */
+    @Transactional
+    public ProdutoResponse arquivar(UUID id, Long versao, String chaveOperacao) {
+        String hash = operacoes.calcularHash(new ConteudoArquivamento(id, versao));
+        if (operacoes.resultadoAnterior(TipoOperacao.ARQUIVAR_PRODUTO, chaveOperacao, hash).isPresent()) {
+            return detalhar(id);
+        }
+
+        Produto produto = buscar(id);
+        if (produto.getArquivadoEm() == null) {
+            if (!Objects.equals(produto.getVersao(), versao)) {
+                throw new RegraNegocioException(VERSAO_DESATUALIZADA);
+            }
+            produto.arquivar();
+            produtoRepository.flush();
+        }
+        operacoes.registrarConclusao(TipoOperacao.ARQUIVAR_PRODUTO, chaveOperacao, hash, id);
+        return detalhar(id);
+    }
+
+    // Record (não Map) para o JSON do hash ter ordem estável entre reinícios
+    record ConteudoArquivamento(UUID produtoId, Long versao) {
+    }
+
     // UC03 CA2: nomes iguais só convivem com diferenciadores distintos
     private void validarNomeDisponivel(UUID contaId, String nome, String diferenciador) {
-        if (!produtoRepository.existeAtivoComNomeEDiferenciador(contaId, nome,
+        if (produtoRepository.existeAtivoComNomeEDiferenciador(contaId, nome,
                 diferenciador == null ? "" : diferenciador)) {
-            return;
+            throw nomeIndisponivel(diferenciador);
         }
+    }
+
+    private static CampoEmConflitoException nomeIndisponivel(String diferenciador) {
         String mensagem = diferenciador == null
                 ? "Erro! Já existe um produto com este nome. Informe um diferenciador (ex.: tamanho, sabor)."
                 : "Erro! Já existe um produto com este nome e diferenciador.";
-        throw new CampoEmConflitoException("diferenciador", mensagem);
+        return new CampoEmConflitoException("diferenciador", mensagem);
     }
 
     private static String textoOpcional(String valor) {
