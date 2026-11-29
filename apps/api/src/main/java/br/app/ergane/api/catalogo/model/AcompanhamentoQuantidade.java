@@ -93,4 +93,10 @@ public class AcompanhamentoQuantidade {
         return versao;
     }
 
+    public void atualizarSaldo(BigDecimal saldoReferencia, LocalDate dataReferencia) {
+        this.habilitado = true;
+        this.saldoReferencia = saldoReferencia;
+        this.dataReferencia = dataReferencia;
+    }
+
 }

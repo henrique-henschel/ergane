@@ -18,8 +18,9 @@ import {
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 
+import AjustarEstoque from './AjustarEstoque';
 import { useSessao } from '../../auth/ProvedorSessao';
-import { buscarProduto } from '../../services/produtos';
+import { ajustarQuantidadeProduto, buscarProduto } from '../../services/produtos';
 import { formatarPreco } from '../../utils/dinheiro';
 import {
   NAO_INFORMADO,
@@ -260,7 +261,7 @@ function DesenhoProduto({ tipo, cor, escala = 1 }) {
 }
 
 // UC04: o detalhe chega com o produto já conhecido (lista ou cadastro) e atualiza pela API.
-// "Vendidos em…" (indicadores) e "Ajustar estoque" (UC08) voltam quando esses UCs forem feitos.
+// "Vendidos em…" (indicadores) volta quando esse UC for feito.
 export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, onEditar }) {
   const [fontesCarregadas] = useFonts({
     PlusJakartaSans_400Regular,
@@ -274,6 +275,9 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState(null);
   const [tentativa, setTentativa] = useState(0);
+  const [modalEstoqueVisivel, setModalEstoqueVisivel] = useState(false);
+  const [salvandoEstoque, setSalvandoEstoque] = useState(false);
+  const [erroEstoque, setErroEstoque] = useState(null);
 
   const produtoId = produtoInicial?.id;
   const nomeCategoriaInicial = produtoInicial?.categoria ?? null;
@@ -331,11 +335,28 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
     badgeCor = estoqueEmAlerta ? '#C43232' : '#174E3B';
   }
 
-  let rodapeEstoque = 'Sem controle ativo';
+  let rodapeEstoque = 'Ajustar · sem controle ativo';
   if (estoque.tipo === 'desconhecido') {
-    rodapeEstoque = 'Saldo ainda não informado';
+    rodapeEstoque = 'Ajustar · saldo não informado';
   } else if (possuiSaldo) {
-    rodapeEstoque = limiteMinimo !== null ? `Aviso em ${formatarSaldo(limiteMinimo)}` : 'Sem aviso definido';
+    rodapeEstoque =
+      limiteMinimo !== null ? `Ajustar · aviso em ${formatarSaldo(limiteMinimo)}` : 'Ajustar estoque';
+  }
+
+  async function confirmarAjusteEstoque({ novoEstoque }) {
+    if (salvandoEstoque) return;
+    setSalvandoEstoque(true);
+    setErroEstoque(null);
+    try {
+      const resposta = await ajustarQuantidadeProduto(requisitar, produto.id, novoEstoque);
+      const mesmaCategoria = resposta.categoriaId === produto.categoriaId;
+      setProduto(paraProdutoDasTelas(resposta, mesmaCategoria ? produto.categoria : null));
+      setModalEstoqueVisivel(false);
+    } catch (falha) {
+      setErroEstoque(falha.message || 'Não foi possível atualizar o estoque.');
+    } finally {
+      setSalvandoEstoque(false);
+    }
   }
 
   const possuiCusto = produto.custo !== null && produto.custo !== undefined;
@@ -450,7 +471,17 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
 
         {/* Card de estoque */}
         <View style={styles.metricasLinha}>
-          <View style={styles.cardMetrica}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            style={styles.cardMetrica}
+            onPress={() => {
+              setErroEstoque(null);
+              setModalEstoqueVisivel(true);
+            }}
+            disabled={carregando}
+            accessibilityRole="button"
+            accessibilityLabel="Ajustar estoque"
+          >
             <Text style={[styles.metricaRotulo, fontMedium ? { fontFamily: fontMedium } : null]}>
               Em estoque
             </Text>
@@ -481,7 +512,7 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
             <Text style={[styles.metricaAcaoVerde, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
               {rodapeEstoque}
             </Text>
-          </View>
+          </TouchableOpacity>
         </View>
 
         {/* Card lilás de preço - custo */}
@@ -534,6 +565,19 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
           </Text>
         </View>
       </ScrollView>
+
+      <AjustarEstoque
+        visivel={modalEstoqueVisivel}
+        produto={produto}
+        salvando={salvandoEstoque}
+        erro={erroEstoque}
+        onFechar={() => setModalEstoqueVisivel(false)}
+        onConfirmar={confirmarAjusteEstoque}
+        fontRegular={fontRegular}
+        fontMedium={fontMedium}
+        fontSemiBold={fontSemiBold}
+        fontBold={fontBold}
+      />
     </SafeAreaView>
   );
 }

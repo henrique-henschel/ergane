@@ -32,3 +32,11 @@ export function listarProdutos(requisitar, filtros, pagina = 0) {
 export function buscarProduto(requisitar, id) {
   return requisitar(`/api/produtos/${encodeURIComponent(id)}`);
 }
+
+/** Atualiza o saldo de estoque do produto no negócio selecionado. */
+export function ajustarQuantidadeProduto(requisitar, id, saldo) {
+  return requisitar(`/api/produtos/${encodeURIComponent(id)}/quantidade`, {
+    metodo: 'PUT',
+    corpo: { saldo },
+  });
+}
