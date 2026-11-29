@@ -3,8 +3,6 @@ import { StatusBar } from 'expo-status-bar';
 
 import Produtos from './src/screens/gestao/Produtos';
 import DetalhesProdutos from './src/screens/gestao/DetalhesProdutos';
-import CatalogoScreen from './src/screens/gestao/estoque/CatalogoScreen';
-import DetalhesScreen from './src/screens/gestao/estoque/DetalhesScreen';
 import Vender from './src/screens/venda/Vender';
 import RevisarVenda from './src/screens/venda/RevisarVenda';
 import EntradaScreen from './src/screens/EntradaScreen';
@@ -13,34 +11,29 @@ import VendaRegistradaScreen from './src/screens/venda/VendaRegistrada';
 import TrocoScreen from './src/screens/venda/TrocoScreen';
 import NovoProdutoScreen from './src/screens/NovoProdutoScreen';
 
+// Vender/RevisarVenda (UC09) ainda usam o catálogo de demonstração
 import produtosIniciais from './src/mocks/produtos';
-import { paraProdutoDasTelas } from './src/services/produtos';
+import { FILTROS_PRODUTOS_INICIAIS } from './src/utils/filtrosProdutos';
+import { paraProdutoDasTelas } from './src/utils/produtoExibicao';
 
 
 export default function App() {
   const [telaAtual, setTelaAtual] = useState('gestao');
-  const [produtos, setProdutos] = useState(produtosIniciais);
+  const [produtos] = useState(produtosIniciais);
   const [produtoSelecionado, setProdutoSelecionado] = useState(null);
   const [origemNovoProduto, setOrigemNovoProduto] = useState('gestao');
   const [proximoRegistro, setProximoRegistro] = useState(1);
   const [vendaRegistrada, setVendaRegistrada] = useState(null);
   
-  const [filtros, setFiltros] = useState({
-    nome: '',
-    categoria: 'Todas',
-    disponibilidade: 'Todas',
-    pagina: 1,
-  });
+  // UC04 CA3: filtros da tela Produtos ficam aqui para sobreviver à ida ao detalhe e à volta.
+  // Trocar de negócio remonta o App (key em app/negocio.js), então os filtros recomeçam (RT01).
+  const [filtrosProdutos, setFiltrosProdutos] = useState(FILTROS_PRODUTOS_INICIAIS);
 
   const [carrinho, setCarrinho] = useState([]);
   const [dadosTroco, setDadosTroco] = useState({
     valorDevido: 8.0,
     valorEntregue: 10.0,
   });
-
-  function abrirCatalogo() {
-    setTelaAtual('catalogo');
-  }
 
   function abrirMetas() {
     setTelaAtual('entrada');
@@ -60,16 +53,11 @@ export default function App() {
     setTelaAtual('troco');
   }
 
-  function atualizarFiltros(novosFiltros) {
-    setFiltros((atuais) => ({
+  function atualizarFiltrosProdutos(novosFiltros) {
+    setFiltrosProdutos((atuais) => ({
       ...atuais,
       ...novosFiltros,
     }));
-  }
-
-  function consultarProduto(produto) {
-    setProdutoSelecionado(produto);
-    setTelaAtual('detalhes');
   }
 
   // UC03: ponto de entrada do cadastro. Para ligar um botão (ex.: "Novo produto" em Produtos),
@@ -80,7 +68,6 @@ export default function App() {
   }
 
   // Após salvar na API, exibe os detalhes do produto real devolvido por ela.
-  // A lista de Produtos passa a trazer os produtos da API com o UC04.
   function concluirCadastroProduto(produtoApi, nomeCategoria) {
     setProdutoSelecionado(paraProdutoDasTelas(produtoApi, nomeCategoria));
     setTelaAtual('detalheProduto');
@@ -89,21 +76,6 @@ export default function App() {
   function abrirDetalheProduto(produto) {
     setProdutoSelecionado(produto);
     setTelaAtual('detalheProduto');
-  }
-
-  function atualizarEstoqueProduto(produtoId, novaQuantidade) {
-    setProdutos((atual) =>
-      atual.map((item) =>
-        item.id === produtoId
-          ? { ...item, controlaEstoque: true, quantidade: novaQuantidade }
-          : item
-      )
-    );
-    setProdutoSelecionado((atual) =>
-      atual && atual.id === produtoId
-        ? { ...atual, controlaEstoque: true, quantidade: novaQuantidade }
-        : atual
-    );
   }
 
   function voltarInicio() {
@@ -211,37 +183,20 @@ export default function App() {
 
       {telaAtual === 'gestao' && (
         <Produtos
-          produtos={produtos}
-          onAbrirCatalogo={abrirCatalogo}
+          filtros={filtrosProdutos}
+          onAlterarFiltros={atualizarFiltrosProdutos}
           onSelecionarProduto={abrirDetalheProduto}
           onNovoProduto={() => abrirNovoProduto('gestao')}
+          onVoltarVazio={() => navegarPara('analises')}
           onNavegar={navegarPara}
         />
       )}
 
       {telaAtual === 'detalheProduto' && produtoSelecionado && (
         <DetalhesProdutos
+          key={produtoSelecionado.id}
           produto={produtoSelecionado}
           onVoltar={() => setTelaAtual('gestao')}
-          onAjustarEstoque={atualizarEstoqueProduto}
-        />
-      )}
-
-      {telaAtual === 'catalogo' && (
-        <CatalogoScreen
-          produtos={produtos}
-          filtros={filtros}
-          onAtualizarFiltros={atualizarFiltros}
-          onSelecionarProduto={consultarProduto}
-          onVoltar={() => setTelaAtual('gestao')}
-          onNavegar={navegarPara}
-        />
-      )}
-
-      {telaAtual === 'detalhes' && produtoSelecionado && (
-        <DetalhesScreen
-          produto={produtoSelecionado}
-          onVoltar={() => setTelaAtual('catalogo')}
         />
       )}
 
