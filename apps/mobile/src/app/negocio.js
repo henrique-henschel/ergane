@@ -57,7 +57,7 @@ export default function Negocio() {
         )}
         {mensagem ? <Text accessibilityLiveRegion="polite" style={[tipo.apoio, styles.mensagem, { color: tema.textoErro }]}>{mensagem}</Text> : null}
         <Text style={[tipo.apoio, styles.mensagem, { color: tema.tintaSuave }]}>
-          Gestão, catálogo e vendas exibem dados de demonstração.
+          Vendas e análises exibem dados de demonstração.
         </Text>
         <View style={styles.tela}>
           <App key={sessao.conta?.contaId} />

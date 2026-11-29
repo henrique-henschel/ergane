@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Platform,
   SafeAreaView,
   ScrollView,
@@ -18,16 +19,23 @@ import {
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 
-import produtosIniciais from '../../mocks/produtos';
+import { useSessao } from '../../auth/ProvedorSessao';
+import { listarCategorias } from '../../services/categorias';
+import { listarProdutos } from '../../services/produtos';
+import { FILTROS_PRODUTOS_INICIAIS, filtrosProdutosAtivos } from '../../utils/filtrosProdutos';
+import { estadoEstoque, paraProdutoDasTelas } from '../../utils/produtoExibicao';
+import { formatarPreco } from '../../utils/dinheiro';
 
-const CATEGORIAS = ['Todos', 'Salgados', 'Bebidas', 'Doces'];
-const LIMITE_ESTOQUE_BAIXO = 10;
+// UC04: filtro pela situação da quantidade (D03 pendente: só descreve o estado registrado)
+const OPCOES_ESTOQUE = [
+  { valor: null, rotulo: 'Todos' },
+  { valor: 'COM_SALDO', rotulo: 'Com saldo' },
+  { valor: 'SEM_SALDO', rotulo: 'Sem estoque' },
+  { valor: 'SALDO_DESCONHECIDO', rotulo: 'Saldo desconhecido' },
+  { valor: 'SEM_ACOMPANHAMENTO', rotulo: 'Sem controle' },
+];
 
-const CATEGORIA_PARA_ABA = {
-  Salgado: 'Salgados',
-  Suco: 'Bebidas',
-  Doce: 'Doces',
-};
+const ESPERA_BUSCA_MS = 300;
 
 const ESTILO_ICONE_POR_TIPO = {
   pastel: { fundo: '#FBE8CC', cor: '#9A5B13' },
@@ -39,6 +47,7 @@ const ESTILO_ICONE_POR_TIPO = {
 
 function obterTipoIcone(produto) {
   const nome = (produto?.nome || '').toLowerCase();
+  const categoria = (produto?.categoria || '').toLowerCase();
 
   if (nome.includes('pastel') || nome.includes('esfirra')) {
     return 'pastel';
@@ -47,28 +56,19 @@ function obterTipoIcone(produto) {
     return 'coxinha';
   }
   if (
-    produto?.categoria === 'Suco' ||
+    categoria.includes('bebida') ||
+    categoria.includes('suco') ||
     nome.includes('água') ||
+    nome.includes('suco') ||
     nome.includes('refrigerante') ||
     nome.includes('caldo')
   ) {
     return 'bebida';
   }
-  if (produto?.categoria === 'Doce') {
+  if (categoria.includes('doce')) {
     return 'doce';
   }
   return 'talheres';
-}
-
-function obterNomeCategoria(categoria) {
-  if (!categoria) {
-    return 'Sem categoria';
-  }
-  return CATEGORIA_PARA_ABA[categoria] || categoria;
-}
-
-function formatarPreco(valor) {
-  return `R$ ${Number(valor || 0).toFixed(2).replace('.', ',')}`;
 }
 
 function IconeMais({ cor = '#FFFFFF', tamanho = 12 }) {
@@ -417,6 +417,93 @@ function IconeNavAjustes({ cor }) {
   );
 }
 
+function IconeVoltar({ cor = '#171716' }) {
+  return (
+    <View
+      style={{
+        width: 9,
+        height: 9,
+        borderLeftWidth: 2,
+        borderBottomWidth: 2,
+        borderColor: cor,
+        transform: [{ rotate: '45deg' }],
+        marginLeft: 3,
+      }}
+    />
+  );
+}
+
+// UC04: estado vazio do catálogo (negócio ainda sem produtos), conforme o protótipo
+function CatalogoVazio({ onVoltar, onCadastrar, fontRegular, fontSemiBold, fontBold }) {
+  return (
+    <SafeAreaView style={styles.container}>
+      <ScrollView contentContainerStyle={styles.vazioConteudo} showsVerticalScrollIndicator={false}>
+        <View style={styles.vazioTopo}>
+          {onVoltar ? (
+            <TouchableOpacity
+              activeOpacity={0.8}
+              style={styles.vazioBotaoVoltar}
+              onPress={onVoltar}
+              accessibilityRole="button"
+              accessibilityLabel="Voltar"
+            >
+              <IconeVoltar />
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.vazioBotaoEspaco} />
+          )}
+          <Text
+            accessibilityRole="header"
+            style={[styles.vazioTituloTopo, fontSemiBold ? { fontFamily: fontSemiBold } : null]}
+          >
+            Produtos
+          </Text>
+          <View style={styles.vazioBotaoEspaco} />
+        </View>
+
+        <View style={styles.vazioIlustracao} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <View style={[styles.vazioCartao, styles.vazioCartaoEsquerda]}>
+            <View style={{ transform: [{ scale: 1.8 }] }}>
+              <IconeBebida cor="#2E66B8" />
+            </View>
+          </View>
+          <View style={[styles.vazioCartao, styles.vazioCartaoDireita]}>
+            <View style={{ transform: [{ scale: 1.8 }] }}>
+              <IconeDoce cor="#5B428A" />
+            </View>
+          </View>
+          <View style={[styles.vazioCartao, styles.vazioCartaoCentro]}>
+            <View style={{ transform: [{ scale: 2.3 }] }}>
+              <IconePastel cor="#9A5B13" />
+            </View>
+          </View>
+        </View>
+
+        <Text style={[styles.vazioTitulo, fontBold ? { fontFamily: fontBold } : null]}>
+          Seu catálogo começa aqui
+        </Text>
+        <Text style={[styles.vazioTexto, fontRegular ? { fontFamily: fontRegular } : null]}>
+          Cadastre o que você vende para registrar vendas com um toque e acompanhar o estoque.
+        </Text>
+
+        <View style={styles.vazioEspacador} />
+
+        <TouchableOpacity
+          activeOpacity={0.85}
+          style={styles.vazioBotaoCadastrar}
+          onPress={onCadastrar}
+          accessibilityRole="button"
+        >
+          <IconeMais cor="#BDF79A" tamanho={12} />
+          <Text style={[styles.vazioTextoCadastrar, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+            Cadastrar primeiro produto
+          </Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
 function BarraNavegacaoFlutuante({ abaAtiva = 'produtos', onNavegar, fontMedium, fontSemiBold }) {
   const abas = [
     { id: 'inicio', rotulo: 'Início' },
@@ -467,10 +554,12 @@ function BarraNavegacaoFlutuante({ abaAtiva = 'produtos', onNavegar, fontMedium,
 }
 
 export default function Produtos({
-  produtos = produtosIniciais,
-  onAbrirCatalogo,
+  filtros = FILTROS_PRODUTOS_INICIAIS,
+  onAlterarFiltros,
   onSelecionarProduto,
   onNovoProduto,
+  onAbrirCategorias,
+  onVoltarVazio,
   onNavegar,
 }) {
   const [fontesCarregadas] = useFonts({
@@ -479,44 +568,273 @@ export default function Produtos({
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
   });
+  const { requisitar } = useSessao();
 
-  const [busca, setBusca] = useState('');
-  const [categoriaAtiva, setCategoriaAtiva] = useState('Todos');
-  const [ordenacao, setOrdenacao] = useState('az');
+  const [busca, setBusca] = useState(filtros.nome);
+  const [categorias, setCategorias] = useState([]);
+  const [tentativa, setTentativa] = useState(0);
+  const [lista, setLista] = useState({
+    estado: 'carregando',
+    produtos: [],
+    pagina: 0,
+    totalPaginas: 0,
+    totalRegistros: 0,
+    erro: null,
+  });
+  const [carregandoMais, setCarregandoMais] = useState(false);
+  const [erroMais, setErroMais] = useState(null);
 
   const fontRegular = fontesCarregadas ? 'PlusJakartaSans_400Regular' : undefined;
   const fontMedium = fontesCarregadas ? 'PlusJakartaSans_500Medium' : undefined;
   const fontSemiBold = fontesCarregadas ? 'PlusJakartaSans_600SemiBold' : undefined;
   const fontBold = fontesCarregadas ? 'PlusJakartaSans_700Bold' : undefined;
 
-  const produtosFiltrados = useMemo(() => {
-    const termo = busca.toLowerCase().trim();
-
-    const filtrados = produtos.filter((produto) => {
-      if (produto.arquivado) {
-        return false;
-      }
-
-      const correspondeBusca = !termo || produto.nome.toLowerCase().includes(termo);
-      const categoriaAba = CATEGORIA_PARA_ABA[produto.categoria];
-      const correspondeCategoria =
-        categoriaAtiva === 'Todos' || categoriaAba === categoriaAtiva;
-
-      return correspondeBusca && correspondeCategoria;
-    });
-
-    return [...filtrados].sort((a, b) =>
-      ordenacao === 'za'
-        ? b.nome.localeCompare(a.nome, 'pt-BR')
-        : a.nome.localeCompare(b.nome, 'pt-BR')
-    );
-  }, [produtos, busca, categoriaAtiva, ordenacao]);
-
-  function alternarOrdenacao() {
-    setOrdenacao((atual) => (atual === 'az' ? 'za' : 'az'));
+  // O App mescla com os filtros atuais (evita sobrescrever uma mudança feita durante a espera da busca)
+  function alterarFiltros(novos) {
+    onAlterarFiltros?.(novos);
   }
 
-  const rotuloOrdenacao = ordenacao === 'za' ? 'Ordenar: Z–A' : 'Ordenar: A–Z';
+  // Categorias reais do negócio para os chips; se falhar, ficam só Todos e Sem categoria
+  useEffect(() => {
+    let ativa = true;
+    listarCategorias(requisitar)
+      .then((resposta) => {
+        if (!ativa) return;
+        const lista = resposta || [];
+        setCategorias(lista);
+        // Filtro guardado numa categoria que não existe mais (ex.: excluída) volta para Todos
+        const categoriaFiltrada = filtros.categoria;
+        if (categoriaFiltrada !== 'todas' && categoriaFiltrada !== 'sem'
+          && !lista.some((categoria) => categoria.id === categoriaFiltrada)) {
+          alterarFiltros({ categoria: 'todas' });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      ativa = false;
+    };
+  }, [requisitar]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A busca vai para o servidor só depois de uma pausa na digitação
+  useEffect(() => {
+    if (busca === filtros.nome) return undefined;
+    const espera = setTimeout(() => alterarFiltros({ nome: busca }), ESPERA_BUSCA_MS);
+    return () => clearTimeout(espera);
+  }, [busca]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function nomeDaCategoria(categoriaId) {
+    return categorias.find((categoria) => categoria.id === categoriaId)?.nome ?? null;
+  }
+
+  // Primeira página sempre que os filtros mudam; falha mantém os filtros e permite repetir
+  useEffect(() => {
+    let ativa = true;
+    setLista((atual) => ({ ...atual, estado: 'carregando', erro: null }));
+    setErroMais(null);
+    listarProdutos(requisitar, filtros, 0)
+      .then((pagina) => {
+        if (!ativa) return;
+        setLista({
+          estado: 'pronto',
+          produtos: pagina.registros,
+          pagina: pagina.pagina,
+          totalPaginas: pagina.totalPaginas,
+          totalRegistros: pagina.totalRegistros,
+          erro: null,
+        });
+      })
+      .catch((erro) => {
+        if (ativa) setLista((atual) => ({ ...atual, estado: 'erro', erro: erro.message }));
+      });
+    return () => {
+      ativa = false;
+    };
+  }, [filtros, requisitar, tentativa]);
+
+  async function carregarMais() {
+    if (carregandoMais) return;
+    setCarregandoMais(true);
+    setErroMais(null);
+    try {
+      const pagina = await listarProdutos(requisitar, filtros, lista.pagina + 1);
+      setLista((atual) => ({
+        ...atual,
+        produtos: [...atual.produtos, ...pagina.registros],
+        pagina: pagina.pagina,
+        totalPaginas: pagina.totalPaginas,
+        totalRegistros: pagina.totalRegistros,
+      }));
+    } catch (erro) {
+      setErroMais(erro.message);
+    } finally {
+      setCarregandoMais(false);
+    }
+  }
+
+  function limparFiltros() {
+    setBusca('');
+    alterarFiltros({ ...FILTROS_PRODUTOS_INICIAIS, ordem: filtros.ordem });
+  }
+
+  function alternarOrdenacao() {
+    alterarFiltros({ ordem: filtros.ordem === 'za' ? 'az' : 'za' });
+  }
+
+  function alternarEstoque() {
+    const indice = OPCOES_ESTOQUE.findIndex((opcao) => opcao.valor === (filtros.situacaoQuantidade || null));
+    alterarFiltros({ situacaoQuantidade: OPCOES_ESTOQUE[(indice + 1) % OPCOES_ESTOQUE.length].valor });
+  }
+
+  const catalogoVazio =
+    lista.estado === 'pronto' && lista.totalRegistros === 0 && !filtrosProdutosAtivos(filtros) && !busca.trim();
+
+  if (catalogoVazio) {
+    return (
+      <CatalogoVazio
+        onVoltar={onVoltarVazio}
+        onCadastrar={onNovoProduto}
+        fontRegular={fontRegular}
+        fontSemiBold={fontSemiBold}
+        fontBold={fontBold}
+      />
+    );
+  }
+
+  const chips = [
+    { id: 'todas', rotulo: 'Todos' },
+    ...categorias.map((categoria) => ({ id: categoria.id, rotulo: categoria.nome })),
+    { id: 'sem', rotulo: 'Sem categoria' },
+  ];
+  const rotuloOrdenacao = filtros.ordem === 'za' ? 'Ordenar: Z–A' : 'Ordenar: A–Z';
+  const rotuloEstoque =
+    OPCOES_ESTOQUE.find((opcao) => opcao.valor === (filtros.situacaoQuantidade || null))?.rotulo || 'Todos';
+  const produtos = lista.produtos.map((produto) =>
+    paraProdutoDasTelas(produto, nomeDaCategoria(produto.categoriaId))
+  );
+  const podeCarregarMais = lista.estado === 'pronto' && lista.pagina + 1 < lista.totalPaginas;
+
+  function renderConteudoLista() {
+    if (lista.estado === 'carregando') {
+      return (
+        <View style={styles.estadoVazio}>
+          <ActivityIndicator color="#171716" accessibilityLabel="Carregando produtos" />
+        </View>
+      );
+    }
+
+    if (lista.estado === 'erro') {
+      return (
+        <View style={styles.estadoVazio}>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[styles.estadoVazioTexto, fontRegular ? { fontFamily: fontRegular } : null]}
+          >
+            {lista.erro || 'Não foi possível carregar os produtos.'}
+          </Text>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            style={styles.botaoEstado}
+            onPress={() => setTentativa((atual) => atual + 1)}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.textoBotaoEstado, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+              Tentar de novo
+            </Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
+    if (produtos.length === 0) {
+      return (
+        <View style={styles.estadoVazio}>
+          <Text style={[styles.estadoVazioTexto, fontRegular ? { fontFamily: fontRegular } : null]}>
+            Nenhum produto encontrado.
+          </Text>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            style={styles.botaoEstado}
+            onPress={limparFiltros}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.textoBotaoEstado, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+              Limpar filtros
+            </Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
+    return produtos.map((produto, index) => {
+      const estoque = estadoEstoque(produto.quantidade);
+      const ehUltimo = index === produtos.length - 1;
+      // Sem a lista de categorias (falha ao carregar), não afirmar "Sem categoria" para quem tem uma
+      const nomeCategoria = produto.categoria || (produto.categoriaId ? 'Categoria' : 'Sem categoria');
+
+      return (
+        <View key={produto.id}>
+          <TouchableOpacity
+            activeOpacity={0.75}
+            style={styles.linhaProduto}
+            onPress={() => onSelecionarProduto && onSelecionarProduto(produto)}
+            accessibilityRole="button"
+          >
+            <IconeProduto tipo={obterTipoIcone(produto)} />
+
+            <View style={styles.infoProduto}>
+              <Text
+                numberOfLines={1}
+                style={[styles.nomeProduto, fontSemiBold ? { fontFamily: fontSemiBold } : null]}
+              >
+                {produto.nomeExibicao}
+              </Text>
+
+              <View style={styles.subinfoLinha}>
+                {estoque.tipo === 'baixo' && (
+                  <View style={styles.badgeEstoqueBaixo}>
+                    <Text
+                      style={[
+                        styles.textoBadgeEstoqueBaixo,
+                        fontSemiBold ? { fontFamily: fontSemiBold } : null,
+                      ]}
+                    >
+                      Estoque baixo
+                    </Text>
+                  </View>
+                )}
+
+                {estoque.tipo === 'semEstoque' && (
+                  <View style={styles.badgeSemEstoque}>
+                    <Text
+                      style={[
+                        styles.textoBadgeSemEstoque,
+                        fontSemiBold ? { fontFamily: fontSemiBold } : null,
+                      ]}
+                    >
+                      Sem estoque
+                    </Text>
+                  </View>
+                )}
+
+                <Text
+                  numberOfLines={1}
+                  style={[styles.subinfoTexto, fontRegular ? { fontFamily: fontRegular } : null]}
+                >
+                  {estoque.tipo === 'semEstoque' ? nomeCategoria : `${nomeCategoria} · ${estoque.texto}`}
+                </Text>
+              </View>
+            </View>
+
+            <Text style={[styles.precoProduto, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+              {formatarPreco(produto.preco)}
+            </Text>
+          </TouchableOpacity>
+
+          {!ehUltimo && <View style={styles.divisor} />}
+        </View>
+      );
+    });
+  }
 
   return (
     <SafeAreaView style={styles.container}>
@@ -527,7 +845,10 @@ export default function Produtos({
       >
         {/* Cabeçalho da tela */}
         <View style={styles.cabecalho}>
-          <Text style={[styles.titulo, fontBold ? { fontFamily: fontBold } : null]}>
+          <Text
+            accessibilityRole="header"
+            style={[styles.titulo, fontBold ? { fontFamily: fontBold } : null]}
+          >
             Produtos
           </Text>
 
@@ -544,23 +865,17 @@ export default function Produtos({
           </TouchableOpacity>
         </View>
 
-        {/* Ações secundárias */}
+        {/* Ações secundárias; "Ajustar estoque" volta com o UC08 */}
         <View style={styles.acoesLinha}>
-          <TouchableOpacity activeOpacity={0.8} style={styles.botaoAcaoSecundaria}>
-            <IconeEtiqueta cor="#1A1A18" />
-            <Text style={[styles.textoBotaoAcao, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
-              Categorias
-            </Text>
-          </TouchableOpacity>
-
           <TouchableOpacity
             activeOpacity={0.8}
             style={styles.botaoAcaoSecundaria}
-            onPress={onAbrirCatalogo}
+            onPress={onAbrirCategorias}
+            accessibilityRole="button"
           >
-            <IconeCaixa cor="#1A1A18" tamanho={15} />
+            <IconeEtiqueta cor="#1A1A18" />
             <Text style={[styles.textoBotaoAcao, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
-              Ajustar estoque
+              Categorias
             </Text>
           </TouchableOpacity>
         </View>
@@ -574,7 +889,10 @@ export default function Produtos({
             placeholderTextColor="#969690"
             value={busca}
             onChangeText={setBusca}
+            onSubmitEditing={() => alterarFiltros({ nome: busca })}
             returnKeyType="search"
+            maxLength={100}
+            accessibilityLabel="Buscar por nome"
           />
         </View>
 
@@ -584,15 +902,18 @@ export default function Produtos({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.chipsContainer}
           style={styles.chipsScroll}
+          keyboardShouldPersistTaps="handled"
         >
-          {CATEGORIAS.map((categoria) => {
-            const ativo = categoriaAtiva === categoria;
+          {chips.map((chip) => {
+            const ativo = filtros.categoria === chip.id;
             return (
               <TouchableOpacity
-                key={categoria}
+                key={chip.id}
                 activeOpacity={0.8}
                 style={[styles.chip, ativo && styles.chipAtivo]}
-                onPress={() => setCategoriaAtiva(categoria)}
+                onPress={() => alterarFiltros({ categoria: chip.id })}
+                accessibilityRole="button"
+                accessibilityState={{ selected: ativo }}
               >
                 <Text
                   style={[
@@ -602,115 +923,63 @@ export default function Produtos({
                     ativo && fontSemiBold ? { fontFamily: fontSemiBold } : null,
                   ]}
                 >
-                  {categoria}
+                  {chip.rotulo}
                 </Text>
               </TouchableOpacity>
             );
           })}
         </ScrollView>
 
-        {/* Contador e ordenação */}
+        {/* Contador, estoque e ordenação */}
         <View style={styles.listaCabecalho}>
           <Text style={[styles.contadorProdutos, fontBold ? { fontFamily: fontBold } : null]}>
-            {produtosFiltrados.length}{' '}
-            {produtosFiltrados.length === 1 ? 'produto' : 'produtos'}
+            {lista.totalRegistros}{' '}
+            {lista.totalRegistros === 1 ? 'produto' : 'produtos'}
           </Text>
 
-          <TouchableOpacity activeOpacity={0.7} onPress={alternarOrdenacao}>
-            <Text style={[styles.ordenarTexto, fontMedium ? { fontFamily: fontMedium } : null]}>
-              {rotuloOrdenacao}
-            </Text>
-          </TouchableOpacity>
+          <View style={styles.listaAcoes}>
+            <TouchableOpacity activeOpacity={0.7} onPress={alternarEstoque} accessibilityRole="button">
+              <Text style={[styles.ordenarTexto, fontMedium ? { fontFamily: fontMedium } : null]}>
+                Estoque: {rotuloEstoque}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity activeOpacity={0.7} onPress={alternarOrdenacao} accessibilityRole="button">
+              <Text style={[styles.ordenarTexto, fontMedium ? { fontFamily: fontMedium } : null]}>
+                {rotuloOrdenacao}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Card único com a lista de produtos */}
-        <View style={styles.cardLista}>
-          {produtosFiltrados.length === 0 ? (
-            <View style={styles.estadoVazio}>
+        <View style={styles.cardLista}>{renderConteudoLista()}</View>
+
+        {podeCarregarMais && (
+          <View style={styles.carregarMaisArea}>
+            {erroMais ? (
               <Text style={[styles.estadoVazioTexto, fontRegular ? { fontFamily: fontRegular } : null]}>
-                Nenhum produto encontrado.
+                {erroMais}
               </Text>
-            </View>
-          ) : (
-            produtosFiltrados.map((produto, index) => {
-              const possuiControle =
-                produto.controlaEstoque &&
-                produto.quantidade !== null &&
-                produto.quantidade !== undefined;
-              const semEstoque = possuiControle && produto.quantidade === 0;
-              const estoqueBaixo =
-                possuiControle &&
-                produto.quantidade > 0 &&
-                produto.quantidade <= LIMITE_ESTOQUE_BAIXO;
-              const ehUltimo = index === produtosFiltrados.length - 1;
-              const nomeCategoria = obterNomeCategoria(produto.categoria);
-
-              return (
-                <View key={produto.id}>
-                  <TouchableOpacity
-                    activeOpacity={0.75}
-                    style={styles.linhaProduto}
-                    onPress={() => onSelecionarProduto && onSelecionarProduto(produto)}
-                  >
-                    <IconeProduto tipo={obterTipoIcone(produto)} />
-
-                    <View style={styles.infoProduto}>
-                      <Text
-                        numberOfLines={1}
-                        style={[styles.nomeProduto, fontSemiBold ? { fontFamily: fontSemiBold } : null]}
-                      >
-                        {produto.nome}
-                      </Text>
-
-                      <View style={styles.subinfoLinha}>
-                        {estoqueBaixo && (
-                          <View style={styles.badgeEstoqueBaixo}>
-                            <Text
-                              style={[
-                                styles.textoBadgeEstoqueBaixo,
-                                fontSemiBold ? { fontFamily: fontSemiBold } : null,
-                              ]}
-                            >
-                              Estoque baixo
-                            </Text>
-                          </View>
-                        )}
-
-                        {semEstoque && (
-                          <View style={styles.badgeSemEstoque}>
-                            <Text
-                              style={[
-                                styles.textoBadgeSemEstoque,
-                                fontSemiBold ? { fontFamily: fontSemiBold } : null,
-                              ]}
-                            >
-                              Sem estoque
-                            </Text>
-                          </View>
-                        )}
-
-                        <Text
-                          numberOfLines={1}
-                          style={[styles.subinfoTexto, fontRegular ? { fontFamily: fontRegular } : null]}
-                        >
-                          {!possuiControle
-                            ? `${nomeCategoria} · Sem controle de estoque`
-                            : `${nomeCategoria} · ${produto.quantidade} em estoque`}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <Text style={[styles.precoProduto, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
-                      {formatarPreco(produto.preco)}
-                    </Text>
-                  </TouchableOpacity>
-
-                  {!ehUltimo && <View style={styles.divisor} />}
-                </View>
-              );
-            })
-          )}
-        </View>
+            ) : null}
+            <TouchableOpacity
+              activeOpacity={0.8}
+              style={styles.botaoEstado}
+              onPress={carregarMais}
+              disabled={carregandoMais}
+              accessibilityRole="button"
+              accessibilityState={{ busy: carregandoMais }}
+            >
+              {carregandoMais ? (
+                <ActivityIndicator color="#171716" />
+              ) : (
+                <Text style={[styles.textoBotaoEstado, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+                  {erroMais ? 'Tentar de novo' : 'Carregar mais'}
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        )}
       </ScrollView>
 
       <BarraNavegacaoFlutuante
@@ -842,6 +1111,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#171716',
   },
+  listaAcoes: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
   ordenarTexto: {
     fontSize: 13,
     fontWeight: '500',
@@ -930,6 +1204,25 @@ const styles = StyleSheet.create({
   estadoVazioTexto: {
     fontSize: 14,
     color: '#7C7C77',
+    textAlign: 'center',
+  },
+  botaoEstado: {
+    marginTop: 12,
+    minHeight: 40,
+    paddingHorizontal: 18,
+    borderRadius: 999,
+    backgroundColor: '#F2F1EC',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  textoBotaoEstado: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#171716',
+  },
+  carregarMaisArea: {
+    alignItems: 'center',
+    marginTop: 14,
   },
   dockContainer: {
     position: 'absolute',
@@ -970,5 +1263,106 @@ const styles = StyleSheet.create({
   dockTextoAtivo: {
     color: '#142912',
     fontWeight: '600',
+  },
+  vazioConteudo: {
+    flexGrow: 1,
+    paddingHorizontal: 18,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 14,
+    paddingBottom: 32,
+  },
+  vazioTopo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  vazioBotaoVoltar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  vazioBotaoEspaco: {
+    width: 42,
+    height: 42,
+  },
+  vazioTituloTopo: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#171716',
+  },
+  vazioIlustracao: {
+    height: 200,
+    marginTop: 36,
+    marginBottom: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  vazioCartao: {
+    position: 'absolute',
+    width: 96,
+    height: 96,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  vazioCartaoEsquerda: {
+    backgroundColor: '#E0ECFE',
+    transform: [{ translateX: -62 }, { translateY: -6 }, { rotate: '-10deg' }],
+  },
+  vazioCartaoDireita: {
+    backgroundColor: '#E6DAF8',
+    transform: [{ translateX: 62 }, { translateY: -12 }, { rotate: '10deg' }],
+  },
+  vazioCartaoCentro: {
+    width: 112,
+    height: 112,
+    borderRadius: 26,
+    backgroundColor: '#FBE8CC',
+    transform: [{ translateY: 18 }],
+    shadowColor: '#000000',
+    shadowOpacity: 0.08,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
+  },
+  vazioTitulo: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#171716',
+    textAlign: 'center',
+    letterSpacing: -0.5,
+    marginBottom: 10,
+  },
+  vazioTexto: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: '#5E5E5A',
+    textAlign: 'center',
+    paddingHorizontal: 12,
+  },
+  vazioEspacador: {
+    flex: 1,
+    minHeight: 32,
+  },
+  vazioBotaoCadastrar: {
+    height: 54,
+    borderRadius: 999,
+    backgroundColor: '#171716',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  vazioTextoCadastrar: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
 });

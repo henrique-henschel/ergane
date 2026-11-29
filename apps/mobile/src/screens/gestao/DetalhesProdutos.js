@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Platform,
   SafeAreaView,
   ScrollView,
@@ -17,15 +18,16 @@ import {
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 
-import AjustarEstoque from './AjustarEstoque';
-
-const LIMITE_AVISO_ESTOQUE = 10;
-
-const CATEGORIA_ROTULO = {
-  Salgado: 'Salgados',
-  Suco: 'Bebidas',
-  Doce: 'Doces',
-};
+import { useSessao } from '../../auth/ProvedorSessao';
+import { buscarProduto } from '../../services/produtos';
+import { formatarPreco } from '../../utils/dinheiro';
+import {
+  NAO_INFORMADO,
+  estadoEstoque,
+  formatarSaldo,
+  paraProdutoDasTelas,
+  textoOuNaoInformado,
+} from '../../utils/produtoExibicao';
 
 const PALETA_HERO = {
   pastel: { fundo: '#FBE8CC', cor: '#9A5B13' },
@@ -38,6 +40,7 @@ const PALETA_HERO = {
 
 function obterTipoIcone(produto) {
   const nome = (produto?.nome || '').toLowerCase();
+  const categoria = (produto?.categoria || '').toLowerCase();
 
   if (nome.includes('pastel') || nome.includes('esfirra')) {
     return 'pastel';
@@ -45,27 +48,23 @@ function obterTipoIcone(produto) {
   if (nome.includes('coxinha') || nome.includes('kibe')) {
     return 'coxinha';
   }
-  if (produto?.categoria === 'Suco' || nome.includes('água') || nome.includes('refrigerante') || nome.includes('caldo')) {
+  if (
+    categoria.includes('bebida') ||
+    categoria.includes('suco') ||
+    nome.includes('água') ||
+    nome.includes('suco') ||
+    nome.includes('refrigerante') ||
+    nome.includes('caldo')
+  ) {
     return 'bebida';
   }
-  if (produto?.categoria === 'Doce') {
+  if (categoria.includes('doce')) {
     return 'doce';
   }
-  if (produto?.categoria === 'Salgado') {
+  if (categoria.includes('salgad')) {
     return 'talheres';
   }
   return 'neutro';
-}
-
-function obterCategoriaExibicao(categoria) {
-  if (!categoria) {
-    return 'Sem categoria';
-  }
-  return CATEGORIA_ROTULO[categoria] || categoria;
-}
-
-function formatarPreco(valor) {
-  return `R$ ${Number(valor || 0).toFixed(2).replace('.', ',')}`;
 }
 
 function IconeVoltar({ cor = '#171716' }) {
@@ -260,20 +259,47 @@ function DesenhoProduto({ tipo, cor, escala = 1 }) {
   );
 }
 
-export default function DetalhesProdutos({
-  produto,
-  onVoltar,
-  onEditar,
-  onAjustarEstoque,
-}) {
+// UC04: o detalhe chega com o produto já conhecido (lista ou cadastro) e atualiza pela API.
+// "Vendidos em…" (indicadores) e "Ajustar estoque" (UC08) voltam quando esses UCs forem feitos.
+export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, onEditar }) {
   const [fontesCarregadas] = useFonts({
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
   });
+  const { requisitar } = useSessao();
 
-  const [modalEstoqueVisivel, setModalEstoqueVisivel] = useState(false);
+  const [produto, setProduto] = useState(produtoInicial);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState(null);
+  const [tentativa, setTentativa] = useState(0);
+
+  const produtoId = produtoInicial?.id;
+  const nomeCategoriaInicial = produtoInicial?.categoria ?? null;
+  const categoriaIdInicial = produtoInicial?.categoriaId ?? null;
+
+  useEffect(() => {
+    if (!produtoId) return undefined;
+    let ativa = true;
+    setCarregando(true);
+    setErro(null);
+    buscarProduto(requisitar, produtoId)
+      .then((resposta) => {
+        if (!ativa) return;
+        const mesmaCategoria = resposta.categoriaId === categoriaIdInicial;
+        setProduto(paraProdutoDasTelas(resposta, mesmaCategoria ? nomeCategoriaInicial : null));
+      })
+      .catch((falha) => {
+        if (ativa) setErro(falha.status === 404 ? 'Erro! Produto não encontrado.' : falha.message);
+      })
+      .finally(() => {
+        if (ativa) setCarregando(false);
+      });
+    return () => {
+      ativa = false;
+    };
+  }, [produtoId, categoriaIdInicial, nomeCategoriaInicial, requisitar, tentativa]);
 
   if (!produto) {
     return null;
@@ -286,27 +312,30 @@ export default function DetalhesProdutos({
 
   const tipoIcone = obterTipoIcone(produto);
   const paleta = PALETA_HERO[tipoIcone] || PALETA_HERO.neutro;
-  const categoriaExibicao = obterCategoriaExibicao(produto.categoria);
+  const categoriaExibicao = produto.categoria || (produto.categoriaId ? 'Categoria' : 'Sem categoria');
 
-  const possuiControleEstoque =
-    produto.controlaEstoque && produto.quantidade !== null && produto.quantidade !== undefined;
-  const estoqueBaixoOuZerado =
-    possuiControleEstoque && produto.quantidade <= LIMITE_AVISO_ESTOQUE;
+  const estoque = estadoEstoque(produto.quantidade);
+  const limiteMinimo = produto.quantidade?.limiteMinimo ?? null;
+  const possuiSaldo = estoque.saldo !== null && estoque.saldo !== undefined;
+  const estoqueEmAlerta = estoque.tipo === 'semEstoque' || estoque.tipo === 'baixo';
 
   let badgeTexto = 'Sem controle';
   let badgeCor = '#5E5E5A';
+  if (estoque.tipo === 'desconhecido') {
+    badgeTexto = 'Saldo desconhecido';
+  } else if (estoque.tipo === 'semEstoque') {
+    badgeTexto = 'Sem estoque';
+    badgeCor = '#C43232';
+  } else if (possuiSaldo) {
+    badgeTexto = `Restam ${formatarSaldo(estoque.saldo)}`;
+    badgeCor = estoqueEmAlerta ? '#C43232' : '#174E3B';
+  }
 
-  if (possuiControleEstoque) {
-    if (produto.quantidade === 0) {
-      badgeTexto = 'Sem estoque';
-      badgeCor = '#C43232';
-    } else if (produto.quantidade <= LIMITE_AVISO_ESTOQUE) {
-      badgeTexto = `Restam ${produto.quantidade}`;
-      badgeCor = '#C43232';
-    } else {
-      badgeTexto = `Restam ${produto.quantidade}`;
-      badgeCor = '#174E3B';
-    }
+  let rodapeEstoque = 'Sem controle ativo';
+  if (estoque.tipo === 'desconhecido') {
+    rodapeEstoque = 'Saldo ainda não informado';
+  } else if (possuiSaldo) {
+    rodapeEstoque = limiteMinimo !== null ? `Aviso em ${formatarSaldo(limiteMinimo)}` : 'Sem aviso definido';
   }
 
   const possuiCusto = produto.custo !== null && produto.custo !== undefined;
@@ -316,43 +345,82 @@ export default function DetalhesProdutos({
       ? Math.round((diferenca / Number(produto.preco)) * 100)
       : 0;
 
+  // CA4: campos opcionais ausentes aparecem como "Não informado"
+  const informacoes = [
+    { rotulo: 'Diferenciador', valor: textoOuNaoInformado(produto.diferenciador) },
+    { rotulo: 'Descrição', valor: textoOuNaoInformado(produto.descricao) },
+    { rotulo: 'Custo', valor: possuiCusto ? formatarPreco(produto.custo) : NAO_INFORMADO },
+    { rotulo: 'Validade', valor: textoOuNaoInformado(produto.validade) },
+  ];
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView
         contentContainerStyle={styles.conteudo}
         showsVerticalScrollIndicator={false}
       >
-        {/* Barra superior com voltar e editar */}
+        {/* Barra superior com voltar e editar (edição é o UC05) */}
         <View style={styles.topo}>
           <TouchableOpacity
             activeOpacity={0.8}
             style={styles.botaoCircular}
             onPress={onVoltar}
+            accessibilityRole="button"
+            accessibilityLabel="Voltar"
           >
             <IconeVoltar cor="#171716" />
           </TouchableOpacity>
 
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.botaoCircular}
-            onPress={onEditar}
-          >
-            <IconeEditar cor="#171716" />
-          </TouchableOpacity>
+          {onEditar ? (
+            <TouchableOpacity
+              activeOpacity={0.8}
+              style={styles.botaoCircular}
+              onPress={onEditar}
+              accessibilityRole="button"
+              accessibilityLabel="Editar produto"
+            >
+              <IconeEditar cor="#171716" />
+            </TouchableOpacity>
+          ) : null}
         </View>
+
+        {erro ? (
+          <View style={styles.cardErro}>
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[styles.cardErroTexto, fontMedium ? { fontFamily: fontMedium } : null]}
+            >
+              {erro}
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              style={styles.botaoTentar}
+              onPress={() => setTentativa((atual) => atual + 1)}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.botaoTentarTexto, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+                Tentar de novo
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
 
         {/* Banner visual do produto */}
         <View style={[styles.heroCard, { backgroundColor: paleta.fundo }]}>
           <View style={styles.heroBadge}>
-            <Text
-              style={[
-                styles.heroBadgeTexto,
-                { color: badgeCor },
-                fontSemiBold ? { fontFamily: fontSemiBold } : null,
-              ]}
-            >
-              {badgeTexto}
-            </Text>
+            {carregando ? (
+              <ActivityIndicator size="small" color={badgeCor} accessibilityLabel="Atualizando produto" />
+            ) : (
+              <Text
+                style={[
+                  styles.heroBadgeTexto,
+                  { color: badgeCor },
+                  fontSemiBold ? { fontFamily: fontSemiBold } : null,
+                ]}
+              >
+                {badgeTexto}
+              </Text>
+            )}
           </View>
 
           <View style={styles.heroIconeCentral}>
@@ -365,8 +433,11 @@ export default function DetalhesProdutos({
         </View>
 
         {/* Nome, categoria e preço */}
-        <Text style={[styles.titulo, fontBold ? { fontFamily: fontBold } : null]}>
-          {produto.nome}
+        <Text
+          accessibilityRole="header"
+          style={[styles.titulo, fontBold ? { fontFamily: fontBold } : null]}
+        >
+          {produto.nomeExibicao}
         </Text>
 
         <Text style={[styles.subtitulo, fontRegular ? { fontFamily: fontRegular } : null]}>
@@ -374,15 +445,12 @@ export default function DetalhesProdutos({
           <Text style={[styles.subtituloPreco, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
             {formatarPreco(produto.preco)}
           </Text>
+          {produto.arquivado ? ' · Arquivado' : ''}
         </Text>
 
-        {/* Cards de métricas */}
+        {/* Card de estoque */}
         <View style={styles.metricasLinha}>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.cardMetrica}
-            onPress={() => setModalEstoqueVisivel(true)}
-          >
+          <View style={styles.cardMetrica}>
             <Text style={[styles.metricaRotulo, fontMedium ? { fontFamily: fontMedium } : null]}>
               Em estoque
             </Text>
@@ -391,17 +459,17 @@ export default function DetalhesProdutos({
               <Text
                 style={[
                   styles.metricaNumero,
-                  estoqueBaixoOuZerado && styles.metricaNumeroAlerta,
+                  estoqueEmAlerta && styles.metricaNumeroAlerta,
                   fontBold ? { fontFamily: fontBold } : null,
                 ]}
               >
-                {possuiControleEstoque ? produto.quantidade : '—'}
+                {possuiSaldo ? formatarSaldo(estoque.saldo) : '—'}
               </Text>
-              {possuiControleEstoque && (
+              {possuiSaldo && (
                 <Text
                   style={[
                     styles.metricaUnidade,
-                    estoqueBaixoOuZerado && styles.metricaNumeroAlerta,
+                    estoqueEmAlerta && styles.metricaNumeroAlerta,
                     fontBold ? { fontFamily: fontBold } : null,
                   ]}
                 >
@@ -411,28 +479,7 @@ export default function DetalhesProdutos({
             </View>
 
             <Text style={[styles.metricaAcaoVerde, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
-              {possuiControleEstoque
-                ? `Ajustar · aviso em ${LIMITE_AVISO_ESTOQUE}`
-                : 'Sem controle ativo'}
-            </Text>
-          </TouchableOpacity>
-
-          <View style={styles.cardMetrica}>
-            <Text style={[styles.metricaRotulo, fontMedium ? { fontFamily: fontMedium } : null]}>
-              Vendidos em nov.
-            </Text>
-
-            <View style={styles.metricaValorLinha}>
-              <Text style={[styles.metricaNumero, fontBold ? { fontFamily: fontBold } : null]}>
-                284
-              </Text>
-              <Text style={[styles.metricaUnidade, fontBold ? { fontFamily: fontBold } : null]}>
-                un.
-              </Text>
-            </View>
-
-            <Text style={[styles.metricaRodapeCinza, fontRegular ? { fontFamily: fontRegular } : null]}>
-              ~36 nas quartas
+              {rodapeEstoque}
             </Text>
           </View>
         </View>
@@ -456,6 +503,29 @@ export default function DetalhesProdutos({
           </Text>
         </View>
 
+        {/* Demais dados do cadastro */}
+        <View style={styles.cardInformacoes}>
+          {informacoes.map((item, index) => (
+            <View
+              key={item.rotulo}
+              style={[styles.informacaoLinha, index > 0 && styles.informacaoDivisor]}
+            >
+              <Text style={[styles.informacaoRotulo, fontMedium ? { fontFamily: fontMedium } : null]}>
+                {item.rotulo}
+              </Text>
+              <Text
+                style={[
+                  styles.informacaoValor,
+                  item.valor === NAO_INFORMADO && styles.informacaoAusente,
+                  fontSemiBold ? { fontFamily: fontSemiBold } : null,
+                ]}
+              >
+                {item.valor}
+              </Text>
+            </View>
+          ))}
+        </View>
+
         {/* Aviso informativo inferior */}
         <View style={styles.cardAviso}>
           <IconeInfo cor="#5B428A" />
@@ -464,22 +534,6 @@ export default function DetalhesProdutos({
           </Text>
         </View>
       </ScrollView>
-
-      <AjustarEstoque
-        visivel={modalEstoqueVisivel}
-        produto={produto}
-        onFechar={() => setModalEstoqueVisivel(false)}
-        onConfirmar={({ novoEstoque }) => {
-          setModalEstoqueVisivel(false);
-          if (onAjustarEstoque) {
-            onAjustarEstoque(produto.id, novoEstoque);
-          }
-        }}
-        fontRegular={fontRegular}
-        fontMedium={fontMedium}
-        fontSemiBold={fontSemiBold}
-        fontBold={fontBold}
-      />
     </SafeAreaView>
   );
 }
@@ -633,6 +687,71 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 18,
     color: '#3C285C',
+  },
+  cardErro: {
+    backgroundColor: '#FDECEC',
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 14,
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  cardErroTexto: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '500',
+    color: '#8A1F1F',
+  },
+  botaoTentar: {
+    minHeight: 36,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+  },
+  botaoTentarTexto: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#171716',
+  },
+  cardInformacoes: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    paddingHorizontal: 16,
+    paddingVertical: 4,
+    marginBottom: 14,
+    shadowColor: '#000000',
+    shadowOpacity: 0.03,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  informacaoLinha: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 16,
+    paddingVertical: 12,
+  },
+  informacaoDivisor: {
+    borderTopWidth: 1,
+    borderTopColor: '#F2F1EC',
+  },
+  informacaoRotulo: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#7A7A75',
+  },
+  informacaoValor: {
+    flex: 1,
+    textAlign: 'right',
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#171716',
+  },
+  informacaoAusente: {
+    color: '#9A9A95',
+    fontWeight: '500',
   },
   cardAviso: {
     backgroundColor: '#F2ECFA',

@@ -1,5 +1,6 @@
 package br.app.ergane.api.catalogo.dto;
 
+import br.app.ergane.api.catalogo.model.AcompanhamentoQuantidade;
 import br.app.ergane.api.catalogo.model.Produto;
 
 import java.math.BigDecimal;
@@ -18,10 +19,16 @@ public record ProdutoResponse(
     LocalDate validade,
     Instant arquivadoEm,
     Long versao,
-    Instant criadoEm
+    Instant criadoEm,
+    QuantidadeResponse quantidade
 ) {
 
+    /** Produto sem acompanhamento de quantidade (ex.: recém-cadastrado no UC03). */
     public static ProdutoResponse de(Produto produto) {
+        return de(produto, null);
+    }
+
+    public static ProdutoResponse de(Produto produto, AcompanhamentoQuantidade acompanhamento) {
         return new ProdutoResponse(
             produto.getId(),
             produto.getNome(),
@@ -33,7 +40,8 @@ public record ProdutoResponse(
             produto.getValidade(),
             produto.getArquivadoEm(),
             produto.getVersao(),
-            produto.getCriadoEm()
+            produto.getCriadoEm(),
+            QuantidadeResponse.de(acompanhamento)
         );
     }
 
