@@ -44,3 +44,15 @@ export function editarProduto(requisitar, produto, dados) {
     corpo: { ...dados, versao: produto.versao },
   });
 }
+
+/**
+ * UC06: retira o produto da lista e de novas vendas; o histórico continua. Envia a versão lida e o
+ * identificador da operação: repetir com a mesma chave (ou com o produto já arquivado) não gera novo efeito.
+ */
+export function arquivarProduto(requisitar, produto, chaveOperacao) {
+  return requisitar(`/api/produtos/${encodeURIComponent(produto.id)}/arquivamento`, {
+    metodo: 'POST',
+    corpo: { versao: produto.versao },
+    cabecalhos: { 'Idempotency-Key': chaveOperacao },
+  });
+}

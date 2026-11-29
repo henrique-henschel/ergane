@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -19,7 +19,7 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 
 import { useSessao } from '../../auth/ProvedorSessao';
-import { buscarProduto } from '../../services/produtos';
+import { arquivarProduto, buscarProduto, novaChaveOperacao } from '../../services/produtos';
 import { formatarPreco } from '../../utils/dinheiro';
 import {
   NAO_INFORMADO,
@@ -261,7 +261,7 @@ function DesenhoProduto({ tipo, cor, escala = 1 }) {
 
 // UC04: o detalhe chega com o produto já conhecido (lista ou cadastro) e atualiza pela API.
 // "Vendidos em…" (indicadores) e "Ajustar estoque" (UC08) voltam quando esses UCs forem feitos.
-export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, onEditar }) {
+export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, onEditar, onArquivado }) {
   const [fontesCarregadas] = useFonts({
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
@@ -371,8 +371,8 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
             <IconeVoltar cor="#171716" />
           </TouchableOpacity>
 
-          {/* UC05: edita a versão mais recente carregada; arquivado não é editável */}
-          {onEditar && !produto.arquivado ? (
+          {/* UC05: edita a versão mais recente carregada (arquivado também, ex.: trocar categoria) */}
+          {onEditar ? (
             <TouchableOpacity
               activeOpacity={0.8}
               style={styles.botaoCircular}
@@ -534,8 +534,116 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
             Mudar o preço vale para as próximas vendas. As vendas já registradas guardam o preço da época.
           </Text>
         </View>
+
+        <CartaoArquivar
+          produto={produto}
+          onArquivado={onArquivado}
+          fontes={{ regular: fontRegular, semiBold: fontSemiBold }}
+        />
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+// UC06: sem protótipo no Figma; segue a confirmação em dois passos de "Excluir categoria" (CategoriaFormulario)
+function CartaoArquivar({ produto, onArquivado, fontes }) {
+  const { requisitar } = useSessao();
+  const [confirmando, setConfirmando] = useState(false);
+  const [arquivando, setArquivando] = useState(false);
+  const [erro, setErro] = useState(null);
+  // RT03: mesma chave ao repetir após falha de rede; nova chave a cada nova confirmação
+  const chave = useRef(null);
+
+  const textoRegular = fontes.regular ? { fontFamily: fontes.regular } : null;
+  const textoSemiBold = fontes.semiBold ? { fontFamily: fontes.semiBold } : null;
+
+  if (produto.arquivado) {
+    return (
+      <View style={styles.cardArquivar}>
+        <Text style={[styles.tituloArquivar, textoSemiBold]}>Produto arquivado</Text>
+        <Text style={[styles.textoArquivar, textoRegular]}>
+          Não aparece na lista nem em novas vendas. As vendas e encomendas já registradas continuam no histórico.
+        </Text>
+      </View>
+    );
+  }
+
+  if (!onArquivado) {
+    return null;
+  }
+
+  function pedirConfirmacao() {
+    chave.current = novaChaveOperacao();
+    setErro(null);
+    setConfirmando(true);
+  }
+
+  async function arquivar() {
+    if (arquivando) return;
+    setArquivando(true);
+    setErro(null);
+    try {
+      await arquivarProduto(requisitar, produto, chave.current);
+      onArquivado(produto);
+    } catch (falha) {
+      // Sem resposta do servidor: a confirmação continua aberta e a mesma chave torna a repetição segura
+      if (falha.status === undefined) {
+        setErro(`${falha.message} Tente de novo.`);
+      } else {
+        setErro(falha.message);
+        setConfirmando(false);
+      }
+      setArquivando(false);
+    }
+  }
+
+  return (
+    <View style={styles.cardArquivar}>
+      <Text style={[styles.tituloArquivar, textoSemiBold]}>Arquivar produto</Text>
+      {confirmando ? (
+        <>
+          <Text style={[styles.textoArquivar, textoRegular]}>
+            {`Arquivar “${produto.nomeExibicao || produto.nome}”? Ele sai da lista e de novas vendas.`}
+          </Text>
+          <View style={styles.linhaConfirmacao}>
+            <TouchableOpacity
+              style={[styles.botaoSecundario, styles.flex1]}
+              onPress={() => setConfirmando(false)}
+              disabled={arquivando}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.botaoSecundarioTexto, textoSemiBold]}>Cancelar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.botaoPerigo, styles.flex1, arquivando && styles.botaoOcupado]}
+              onPress={arquivar}
+              disabled={arquivando}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: arquivando, busy: arquivando }}
+            >
+              {arquivando ? <ActivityIndicator color="#FFFFFF" style={styles.indicador} /> : null}
+              <Text style={[styles.botaoPerigoTexto, textoSemiBold]}>
+                {arquivando ? 'Arquivando…' : 'Arquivar'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </>
+      ) : (
+        <>
+          <Text style={[styles.textoArquivar, textoRegular]}>
+            Some da lista e de novas vendas. As vendas e encomendas já registradas continuam no histórico.
+          </Text>
+          <TouchableOpacity style={styles.botaoSecundario} onPress={pedirConfirmacao} accessibilityRole="button">
+            <Text style={[styles.botaoSecundarioTexto, styles.textoPerigo, textoSemiBold]}>Arquivar produto</Text>
+          </TouchableOpacity>
+        </>
+      )}
+      {erro ? (
+        <Text style={[styles.textoArquivar, styles.textoPerigo, textoRegular]} accessibilityLiveRegion="polite">
+          {erro}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 
@@ -768,5 +876,65 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     fontWeight: '500',
     color: '#4F3A75',
+  },
+  // Mesmos estilos do card "Excluir categoria" (CategoriaFormulario)
+  cardArquivar: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 16,
+    gap: 10,
+    marginTop: 12,
+  },
+  tituloArquivar: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#141414',
+  },
+  textoArquivar: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: '#6E6E6E',
+  },
+  linhaConfirmacao: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  flex1: {
+    flex: 1,
+  },
+  botaoSecundario: {
+    minHeight: 44,
+    borderRadius: 22,
+    backgroundColor: '#F2F1EC',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+  },
+  botaoSecundarioTexto: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#141414',
+  },
+  textoPerigo: {
+    color: '#B3261E',
+  },
+  botaoPerigo: {
+    flexDirection: 'row',
+    minHeight: 44,
+    borderRadius: 22,
+    backgroundColor: '#B3261E',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  botaoPerigoTexto: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  botaoOcupado: {
+    opacity: 0.7,
+  },
+  indicador: {
+    marginRight: 10,
   },
 });

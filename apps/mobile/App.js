@@ -237,6 +237,7 @@ export default function App() {
           produto={produtoSelecionado}
           onVoltar={() => setTelaAtual('gestao')}
           onEditar={abrirEdicaoProduto}
+          onArquivado={() => setTelaAtual('gestao')}
         />
       )}
 
