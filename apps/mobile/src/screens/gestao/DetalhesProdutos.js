@@ -371,11 +371,12 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
             <IconeVoltar cor="#171716" />
           </TouchableOpacity>
 
-          {onEditar ? (
+          {/* UC05: edita a versão mais recente carregada; arquivado não é editável */}
+          {onEditar && !produto.arquivado ? (
             <TouchableOpacity
               activeOpacity={0.8}
               style={styles.botaoCircular}
-              onPress={onEditar}
+              onPress={() => onEditar(produto)}
               accessibilityRole="button"
               accessibilityLabel="Editar produto"
             >
