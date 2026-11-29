@@ -158,14 +158,11 @@ class EdicaoProdutoTests {
     }
 
     @Test
-    void isolaPorContaERejeitaArquivadoEDadosInvalidos() throws Exception {
+    void isolaPorContaERejeitaDadosInvalidos() throws Exception {
         UUID outraConta = cenario.conta("Mercearia");
         UUID categoriaAlheia = cenario.categoria(outraConta, "Cereais");
         UUID produtoAlheio = produto(outraConta, null, "Aveia", null);
         UUID meu = produto(contaId, null, "Granola", null);
-        // Arquivado antes de qualquer requisição carregá-lo no contexto da transação do teste
-        UUID arquivado = produto(contaId, null, "Muesli", null);
-        banco.update("UPDATE produtos SET arquivado_em = now() WHERE id = ?", arquivado);
 
         Map<String, Object> comCategoriaAlheia = corpo("Granola", "5.00", 0);
         comCategoriaAlheia.put("categoriaId", categoriaAlheia);
@@ -182,13 +179,27 @@ class EdicaoProdutoTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.campos.precoVenda").isString());
 
-        editar(arquivado, corpo("Muesli caseiro", "5.00", 0)).andExpect(status().isConflict());
-        assertThat(banco.queryForObject("SELECT nome FROM produtos WHERE id = ?", String.class, arquivado))
-                .isEqualTo("Muesli");
-
         mvc.perform(put(PRODUTOS + "/{id}", meu).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(corpo("Granola", "5.00", 0))))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void arquivadoPodeTrocarDeCategoriaParaLiberarAExclusao() throws Exception {
+        UUID antiga = cenario.categoria(contaId, "Antiga");
+        // Arquivado antes de qualquer requisição carregá-lo no contexto da transação do teste
+        UUID arquivado = produto(contaId, antiga, "Muesli", null);
+        banco.update("UPDATE produtos SET arquivado_em = now() WHERE id = ?", arquivado);
+        produto(contaId, null, "Muesli", null);
+
+        // Mesmo nome de um ativo: arquivado não disputa nome (o índice único é só de ativos)
+        editar(arquivado, corpo("Muesli", "6.00", 0))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoriaId").value(nullValue()))
+                .andExpect(jsonPath("$.arquivadoEm").isString());
+
+        mvc.perform(delete("/api/categorias/{id}", antiga).header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
     }
 
     private UUID produto(UUID conta, UUID categoriaId, String nome, String preco) {

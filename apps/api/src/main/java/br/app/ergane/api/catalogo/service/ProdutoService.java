@@ -42,6 +42,9 @@ import java.util.stream.Collectors;
 @Service
 public class ProdutoService {
 
+    private static final String VERSAO_DESATUALIZADA =
+            "Erro! Este produto foi alterado em outro lugar. Atualize e tente de novo.";
+
     private final ProdutoRepository produtoRepository;
     private final AcompanhamentoQuantidadeRepository acompanhamentoRepository;
     private final CategoriaService categoriaService;
@@ -63,6 +66,16 @@ public class ProdutoService {
     public Produto buscar(UUID id) {
         return produtoRepository.findByContaIdAndId(contextoConta.getContaId(), id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Erro! Produto não encontrado."));
+    }
+
+    /** UC06: novas seleções (encomenda, venda) só aceitam produto ativo da conta. */
+    @Transactional(readOnly = true)
+    public Produto buscarAtivo(UUID id) {
+        Produto produto = buscar(id);
+        if (produto.getArquivadoEm() != null) {
+            throw new RegraNegocioException("Erro! Produto arquivado não pode ser usado em novas operações.");
+        }
+        return produto;
     }
 
     /** UC04: detalhe do produto com a situação da quantidade; arquivados também são consultáveis. */
@@ -188,14 +201,10 @@ public class ProdutoService {
      */
     @Transactional
     public ProdutoResponse editar(UUID id, EditarProdutoRequest dados) {
+        // Arquivado também é editável (ex.: trocar a categoria para poder excluí-la, UC07)
         Produto produto = buscar(id);
-        // Decisão provisória até o UC06: arquivado sai de novas operações, inclusive edição
-        if (produto.getArquivadoEm() != null) {
-            throw new RegraNegocioException("Erro! Produto arquivado não pode ser editado.");
-        }
         if (!Objects.equals(produto.getVersao(), dados.versao())) {
-            throw new RegraNegocioException(
-                    "Erro! Este produto foi alterado em outro lugar. Atualize e tente de novo.");
+            throw new RegraNegocioException(VERSAO_DESATUALIZADA);
         }
 
         String nome = dados.nome().trim();
@@ -204,7 +213,9 @@ public class ProdutoService {
         if (dados.categoriaId() != null) {
             categoriaService.buscar(dados.categoriaId());
         }
-        if (produtoRepository.existeOutroAtivoComNomeEDiferenciador(produto.getContaId(), nome,
+        // Como no índice único, só produto ativo disputa nome e diferenciador
+        boolean ativo = produto.getArquivadoEm() == null;
+        if (ativo && produtoRepository.existeOutroAtivoComNomeEDiferenciador(produto.getContaId(), nome,
                 diferenciador == null ? "" : diferenciador, id)) {
             throw nomeIndisponivel(diferenciador);
         }
@@ -214,6 +225,33 @@ public class ProdutoService {
         // Grava já para a resposta trazer a nova versão; corrida simultânea cai no lock otimista (409)
         produtoRepository.flush();
         return detalhar(id);
+    }
+
+    /**
+     * UC06: retira o produto de novas seleções; vendas e encomendas conservam seus vínculos.
+     * Repetir (mesma chave ou produto já arquivado) devolve o estado atual sem novo efeito (CA3).
+     */
+    @Transactional
+    public ProdutoResponse arquivar(UUID id, Long versao, String chaveOperacao) {
+        String hash = operacoes.calcularHash(new ConteudoArquivamento(id, versao));
+        if (operacoes.resultadoAnterior(TipoOperacao.ARQUIVAR_PRODUTO, chaveOperacao, hash).isPresent()) {
+            return detalhar(id);
+        }
+
+        Produto produto = buscar(id);
+        if (produto.getArquivadoEm() == null) {
+            if (!Objects.equals(produto.getVersao(), versao)) {
+                throw new RegraNegocioException(VERSAO_DESATUALIZADA);
+            }
+            produto.arquivar();
+            produtoRepository.flush();
+        }
+        operacoes.registrarConclusao(TipoOperacao.ARQUIVAR_PRODUTO, chaveOperacao, hash, id);
+        return detalhar(id);
+    }
+
+    // Record (não Map) para o JSON do hash ter ordem estável entre reinícios
+    record ConteudoArquivamento(UUID produtoId, Long versao) {
     }
 
     // UC03 CA2: nomes iguais só convivem com diferenciadores distintos

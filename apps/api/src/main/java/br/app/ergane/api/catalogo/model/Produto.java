@@ -85,6 +85,11 @@ public class Produto {
         this.validade = validade;
     }
 
+    /** UC06: arquivamento lógico; o registro e seus vínculos históricos permanecem. */
+    public void arquivar() {
+        this.arquivadoEm = Instant.now();
+    }
+
     /** Rejeita mais de duas casas decimais em vez de arredondar silenciosamente. */
     private static BigDecimal emCentavos(BigDecimal valor) {
         return valor.setScale(2, RoundingMode.UNNECESSARY);
