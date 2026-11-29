@@ -1,6 +1,7 @@
 package br.app.ergane.api.catalogo.service;
 
 import br.app.ergane.api.catalogo.dto.ConsultaProdutosFiltro;
+import br.app.ergane.api.catalogo.dto.EditarProdutoRequest;
 import br.app.ergane.api.catalogo.dto.ProdutoRequest;
 import br.app.ergane.api.catalogo.dto.ProdutoResponse;
 import br.app.ergane.api.catalogo.dto.ProdutosPaginaResponse;
@@ -11,6 +12,7 @@ import br.app.ergane.api.catalogo.repository.AcompanhamentoQuantidadeRepository;
 import br.app.ergane.api.catalogo.repository.ProdutoRepository;
 import br.app.ergane.api.compartilhado.exception.CampoEmConflitoException;
 import br.app.ergane.api.compartilhado.exception.RecursoNaoEncontradoException;
+import br.app.ergane.api.compartilhado.exception.RegraNegocioException;
 import br.app.ergane.api.compartilhado.security.ContextoConta;
 import br.app.ergane.api.consistencia.model.TipoOperacao;
 import br.app.ergane.api.consistencia.service.OperacaoIdempotenteService;
@@ -32,6 +34,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -179,16 +182,53 @@ public class ProdutoService {
         return produto;
     }
 
+    /**
+     * UC05: substitui o cadastro conferindo a versão lida (CA3); vendas anteriores não mudam (CA1/CA2).
+     * Quantidade não é editada aqui (UC08/D03).
+     */
+    @Transactional
+    public ProdutoResponse editar(UUID id, EditarProdutoRequest dados) {
+        Produto produto = buscar(id);
+        // Decisão provisória até o UC06: arquivado sai de novas operações, inclusive edição
+        if (produto.getArquivadoEm() != null) {
+            throw new RegraNegocioException("Erro! Produto arquivado não pode ser editado.");
+        }
+        if (!Objects.equals(produto.getVersao(), dados.versao())) {
+            throw new RegraNegocioException(
+                    "Erro! Este produto foi alterado em outro lugar. Atualize e tente de novo.");
+        }
+
+        String nome = dados.nome().trim();
+        String diferenciador = textoOpcional(dados.diferenciador());
+
+        if (dados.categoriaId() != null) {
+            categoriaService.buscar(dados.categoriaId());
+        }
+        if (produtoRepository.existeOutroAtivoComNomeEDiferenciador(produto.getContaId(), nome,
+                diferenciador == null ? "" : diferenciador, id)) {
+            throw nomeIndisponivel(diferenciador);
+        }
+
+        produto.editar(dados.categoriaId(), nome, diferenciador, textoOpcional(dados.descricao()),
+                dados.precoVenda(), dados.custoUnitario(), dados.validade());
+        // Grava já para a resposta trazer a nova versão; corrida simultânea cai no lock otimista (409)
+        produtoRepository.flush();
+        return detalhar(id);
+    }
+
     // UC03 CA2: nomes iguais só convivem com diferenciadores distintos
     private void validarNomeDisponivel(UUID contaId, String nome, String diferenciador) {
-        if (!produtoRepository.existeAtivoComNomeEDiferenciador(contaId, nome,
+        if (produtoRepository.existeAtivoComNomeEDiferenciador(contaId, nome,
                 diferenciador == null ? "" : diferenciador)) {
-            return;
+            throw nomeIndisponivel(diferenciador);
         }
+    }
+
+    private static CampoEmConflitoException nomeIndisponivel(String diferenciador) {
         String mensagem = diferenciador == null
                 ? "Erro! Já existe um produto com este nome. Informe um diferenciador (ex.: tamanho, sabor)."
                 : "Erro! Já existe um produto com este nome e diferenciador.";
-        throw new CampoEmConflitoException("diferenciador", mensagem);
+        return new CampoEmConflitoException("diferenciador", mensagem);
     }
 
     private static String textoOpcional(String valor) {

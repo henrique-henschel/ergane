@@ -1,6 +1,7 @@
 package br.app.ergane.api.catalogo.controller;
 
 import br.app.ergane.api.catalogo.dto.ConsultaProdutosFiltro;
+import br.app.ergane.api.catalogo.dto.EditarProdutoRequest;
 import br.app.ergane.api.catalogo.dto.ProdutoRequest;
 import br.app.ergane.api.catalogo.dto.ProdutoResponse;
 import br.app.ergane.api.catalogo.dto.ProdutosPaginaResponse;
@@ -60,6 +61,12 @@ public class ProdutoController {
         Produto produto = produtoService.cadastrar(request, chaveOperacao.trim(), usuario.usuarioId());
         URI local = URI.create("/api/produtos/" + produto.getId());
         return ResponseEntity.created(local).body(ProdutoResponse.de(produto));
+    }
+
+    /** UC05: 409 se a versão enviada não for a atual; nada é sobrescrito. */
+    @PutMapping("/{id}")
+    public ProdutoResponse editar(@PathVariable UUID id, @Valid @RequestBody EditarProdutoRequest request) {
+        return produtoService.editar(id, request);
     }
 
 }
