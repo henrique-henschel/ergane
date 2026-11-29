@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 
-import GestaoScreen from './src/screens/gestao/GestaoScreen';
+import Produtos from './src/screens/gestao/Produtos';
+import DetalhesProdutos from './src/screens/gestao/DetalhesProdutos';
 import CatalogoScreen from './src/screens/gestao/estoque/CatalogoScreen';
 import DetalhesScreen from './src/screens/gestao/estoque/DetalhesScreen';
 import Vender from './src/screens/venda/Vender';
@@ -16,7 +17,7 @@ import produtosIniciais from './src/mocks/produtos';
 
 export default function App() {
   const [telaAtual, setTelaAtual] = useState('gestao');
-  const [produtos] = useState(produtosIniciais);
+  const [produtos, setProdutos] = useState(produtosIniciais);
   const [produtoSelecionado, setProdutoSelecionado] = useState(null);
   const [proximoRegistro, setProximoRegistro] = useState(1);
   const [vendaRegistrada, setVendaRegistrada] = useState(null);
@@ -66,6 +67,26 @@ export default function App() {
   function consultarProduto(produto) {
     setProdutoSelecionado(produto);
     setTelaAtual('detalhes');
+  }
+
+  function abrirDetalheProduto(produto) {
+    setProdutoSelecionado(produto);
+    setTelaAtual('detalheProduto');
+  }
+
+  function atualizarEstoqueProduto(produtoId, novaQuantidade) {
+    setProdutos((atual) =>
+      atual.map((item) =>
+        item.id === produtoId
+          ? { ...item, controlaEstoque: true, quantidade: novaQuantidade }
+          : item
+      )
+    );
+    setProdutoSelecionado((atual) =>
+      atual && atual.id === produtoId
+        ? { ...atual, controlaEstoque: true, quantidade: novaQuantidade }
+        : atual
+    );
   }
 
   function voltarInicio() {
@@ -122,7 +143,7 @@ export default function App() {
   }
 
   function navegarPara(tela) {
-    if (tela === 'gestao') {
+    if (tela === 'gestao' || tela === 'produtos') {
       setTelaAtual('gestao');
     }
 
@@ -167,12 +188,19 @@ export default function App() {
       )}
 
       {telaAtual === 'gestao' && (
-        <GestaoScreen
+        <Produtos
+          produtos={produtos}
           onAbrirCatalogo={abrirCatalogo}
-          onAbrirMetas={abrirMetas}
-          onAbrirTroco={abrirTroco}
-          onVoltarInicio={voltarInicio}
+          onSelecionarProduto={abrirDetalheProduto}
           onNavegar={navegarPara}
+        />
+      )}
+
+      {telaAtual === 'detalheProduto' && produtoSelecionado && (
+        <DetalhesProdutos
+          produto={produtoSelecionado}
+          onVoltar={() => setTelaAtual('gestao')}
+          onAjustarEstoque={atualizarEstoqueProduto}
         />
       )}
 
