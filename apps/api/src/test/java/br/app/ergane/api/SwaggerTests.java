@@ -39,4 +39,13 @@ class SwaggerTests {
         mvc.perform(get("/api/categorias").servletPath("/api/categorias"))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void restringeDocumentacaoLocalAoLoopback() throws Exception {
+        mvc.perform(get("/v3/api-docs").with(requisicao -> {
+                    requisicao.setRemoteAddr("192.0.2.10");
+                    return requisicao;
+                }))
+                .andExpect(status().isNotFound());
+    }
 }

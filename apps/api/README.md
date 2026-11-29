@@ -94,7 +94,7 @@ Os valores ficam em `application-local.properties` (`ergane.demo.*`). Essas faci
 
 ## Swagger
 
-Com a API rodando no perfil `local`, abra [Swagger UI](http://localhost:8080/swagger-ui.html). A especificação OpenAPI também está disponível em [JSON](http://localhost:8080/v3/api-docs) e [YAML](http://localhost:8080/v3/api-docs.yaml).
+Inicie a API com `SPRING_PROFILES_ACTIVE=local` e acesse o [Swagger UI](http://localhost:8080/swagger-ui.html) pelo loopback. A especificação OpenAPI também está disponível em [JSON](http://localhost:8080/v3/api-docs) e [YAML](http://localhost:8080/v3/api-docs.yaml). Para staging, consulte o [guia do Swagger privado](../../docs/swagger-privado.md).
 
 Para testar rotas protegidas, execute `POST /api/sessoes` com o usuário de demonstração, copie o `accessToken` e cole o valor em **Authorize**. As rotas de categorias e produtos exigem que uma conta tenha sido selecionada na sessão (`PUT /api/sessoes/atual/conta`).
 

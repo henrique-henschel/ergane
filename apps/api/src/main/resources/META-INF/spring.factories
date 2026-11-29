@@ -1,2 +1,3 @@
 org.springframework.boot.EnvironmentPostProcessor=\
-br.app.ergane.api.compartilhado.desenvolvimento.ChavesJwtLocais
+br.app.ergane.api.compartilhado.desenvolvimento.ChavesJwtLocais,\
+br.app.ergane.api.compartilhado.swagger.AmbienteSwagger
