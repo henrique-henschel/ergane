@@ -15,9 +15,10 @@ import {
 import Header from '../components/Header';
 import BottomNavigation from '../components/BottomNavigation';
 
-// Tela temporaria apenas para testar o acesso a UC30 no Expo enquanto a V3/065 nao existe.
+// Tela temporaria apenas para testar o acesso a UC30 e UC03 no Expo enquanto as telas de origem nao existem.
 export default function EntradaScreen({
   onAbrirCombinacoes,
+  onAbrirNovoProduto,
   onVoltarInicio,
   onNavegar,
 }) {
@@ -51,6 +52,20 @@ export default function EntradaScreen({
                 Descubra combinações com dados suficientes.
               </Text>
             </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.card}
+              onPress={onAbrirNovoProduto}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.cardTitulo}>
+                {'Novo\nproduto ›'}
+              </Text>
+
+              <Text style={styles.cardDescricao}>
+                Cadastre um produto na API (UC03).
+              </Text>
+            </TouchableOpacity>
           </View>
         )}
       </View>
@@ -81,7 +96,10 @@ const styles = StyleSheet.create({
   },
   areaCard: {
     marginTop: 24,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'flex-start',
+    gap: 12,
   },
   card: {
     width: 176,

@@ -10,14 +10,17 @@ import EntradaScreen from './src/screens/EntradaScreen';
 import CombinacoesScreen from './src/screens/CombinacoesScreen';
 import VendaRegistradaScreen from './src/screens/venda/VendaRegistrada';
 import TrocoScreen from './src/screens/venda/TrocoScreen';
+import NovoProdutoScreen from './src/screens/NovoProdutoScreen';
 
 import produtosIniciais from './src/mocks/produtos';
+import { paraProdutoDoCatalogo } from './src/services/produtos';
 
 
 export default function App() {
   const [telaAtual, setTelaAtual] = useState('gestao');
-  const [produtos] = useState(produtosIniciais);
+  const [produtos, setProdutos] = useState(produtosIniciais);
   const [produtoSelecionado, setProdutoSelecionado] = useState(null);
+  const [origemNovoProduto, setOrigemNovoProduto] = useState('gestao');
   const [proximoRegistro, setProximoRegistro] = useState(1);
   const [vendaRegistrada, setVendaRegistrada] = useState(null);
   
@@ -64,6 +67,22 @@ export default function App() {
   }
 
   function consultarProduto(produto) {
+    setProdutoSelecionado(produto);
+    setTelaAtual('detalhes');
+  }
+
+  // UC03: ponto de entrada do cadastro. Para ligar um botão (ex.: "Novo produto" no Catálogo),
+  // basta repassar `() => abrirNovoProduto('catalogo')` à tela; "Voltar" retorna para a origem.
+  function abrirNovoProduto(origem = telaAtual) {
+    setOrigemNovoProduto(origem);
+    setTelaAtual('novoProduto');
+  }
+
+  // Após salvar na API, exibe o produto criado. O catálogo ainda é mockado (UC04),
+  // então o produto também entra na lista local até a listagem vir da API.
+  function concluirCadastroProduto(produtoApi, nomeCategoria) {
+    const produto = paraProdutoDoCatalogo(produtoApi, nomeCategoria);
+    setProdutos((atuais) => [produto, ...atuais.filter((item) => item.id !== produto.id)]);
     setProdutoSelecionado(produto);
     setTelaAtual('detalhes');
   }
@@ -161,6 +180,7 @@ export default function App() {
       {telaAtual === 'entrada' && (
         <EntradaScreen
           onAbrirCombinacoes={abrirCombinacoes}
+          onAbrirNovoProduto={() => abrirNovoProduto('entrada')}
           onVoltarInicio={voltarInicio}
           onNavegar={navegarPara}
         />
@@ -233,6 +253,13 @@ export default function App() {
           registro={vendaRegistrada.registro}
           onNovaVenda={iniciarNovaVenda}
           onNavegar={navegarPara}
+        />
+      )}
+
+      {telaAtual === 'novoProduto' && (
+        <NovoProdutoScreen
+          onVoltar={() => setTelaAtual(origemNovoProduto)}
+          onProdutoSalvo={concluirCadastroProduto}
         />
       )}
 
