@@ -19,17 +19,13 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 
 import Header from '../../components/Header';
-
-function formatarPreco(valor) {
-  const num = Number(valor) || 0;
-  return `R$ ${num.toFixed(2).replace('.', ',')}`;
-}
+import { formatarCentavos, formatarEntradaDinheiro } from '../../utils/dinheiro';
 
 export default function TrocoScreen({
-  valorDevido = 8.0,
-  valorEntregueInicial = 10.0,
+  valorDevidoCentavos,
+  valorEntregueInicial = '',
   onVoltar,
-  onUsarRecebimento,
+  onUsarCalculo,
   onNotificationsPress,
   onIAPress,
 }) {
@@ -40,42 +36,8 @@ export default function TrocoScreen({
     PlusJakartaSans_700Bold,
   });
 
-  const [valorEntregue, setValorEntregue] = useState(
-    typeof valorEntregueInicial === 'number'
-      ? valorEntregueInicial.toFixed(2).replace('.', ',')
-      : String(valorEntregueInicial || '10,00')
-  );
-
-  function formatarEntradaDinheiro(valor) {
-    const numeros = valor.replace(/\D/g, '');
-
-    if (!numeros) {
-      return '';
-    }
-
-    const centavos = Number(numeros);
-    return (centavos / 100).toFixed(2).replace('.', ',');
-  }
-
-  const valorDevidoNum = Number(valorDevido) || 0;
-  const valorEntregueNum = valorEntregue
-    ? Number(valorEntregue.replace(',', '.'))
-    : 0;
-
-  const troco = Math.max(valorEntregueNum - valorDevidoNum, 0);
-  const falta = Math.max(valorDevidoNum - valorEntregueNum, 0);
-  const isInsuficiente = valorEntregueNum > 0 && valorEntregueNum < valorDevidoNum;
-  const isExato = valorEntregueNum === valorDevidoNum;
-
-  function handleConfirmar() {
-    if (onUsarRecebimento) {
-      onUsarRecebimento({
-        valorRecebido: valorDevidoNum,
-        valorEntregue: valorEntregueNum,
-        troco: isInsuficiente ? 0 : troco,
-      });
-    }
-  }
+  const [valorEntregue, setValorEntregue] = useState(valorEntregueInicial);
+  const diferenca = Number(valorEntregue.replace(/\D/g, '')) - valorDevidoCentavos;
 
   const fontRegular = fontesCarregadas ? 'PlusJakartaSans_400Regular' : undefined;
   const fontMedium = fontesCarregadas ? 'PlusJakartaSans_500Medium' : undefined;
@@ -136,11 +98,14 @@ export default function TrocoScreen({
                   styles.inputEntregue,
                   fontSemiBold ? { fontFamily: fontSemiBold } : null,
                 ]}
-                value={`R$ ${valorEntregue || '0,00'}`}
+                accessibilityLabel="Valor entregue pelo cliente"
+                placeholder="R$ 0,00"
+                value={valorEntregue ? `R$ ${valorEntregue}` : ''}
                 onChangeText={(texto) => {
                   setValorEntregue(formatarEntradaDinheiro(texto));
                 }}
                 keyboardType="numeric"
+                maxLength={17}
                 selectTextOnFocus
               />
             </View>
@@ -162,11 +127,11 @@ export default function TrocoScreen({
                 fontRegular ? { fontFamily: fontRegular } : null,
               ]}
             >
-              {isInsuficiente
-                ? `Falta ${formatarPreco(falta)}`
-                : isExato
-                ? 'R$ 0,00'
-                : formatarPreco(troco)}
+              {valorEntregue
+                ? diferenca < 0
+                  ? `Falta ${formatarCentavos(-diferenca)}`
+                  : formatarCentavos(diferenca)
+                : '—'}
             </Text>
           </View>
 
@@ -178,7 +143,7 @@ export default function TrocoScreen({
                 fontSemiBold ? { fontFamily: fontSemiBold } : null,
               ]}
             >
-              Valor recebido na venda
+              Total da venda
             </Text>
             <Text
               style={[
@@ -186,7 +151,7 @@ export default function TrocoScreen({
                 fontRegular ? { fontFamily: fontRegular } : null,
               ]}
             >
-              {formatarPreco(valorDevidoNum)}. O troco não aumenta o recebimento.
+              {formatarCentavos(valorDevidoCentavos)}
             </Text>
           </View>
         </ScrollView>
@@ -194,8 +159,9 @@ export default function TrocoScreen({
         {/* Botão de ação fixado na base */}
         <View style={styles.areaBotao}>
           <TouchableOpacity
+            accessibilityRole="button"
             style={styles.botaoConfirmar}
-            onPress={handleConfirmar}
+            onPress={() => onUsarCalculo(valorEntregue)}
             activeOpacity={0.85}
           >
             <Text
@@ -204,7 +170,7 @@ export default function TrocoScreen({
                 fontSemiBold ? { fontFamily: fontSemiBold } : null,
               ]}
             >
-              Usar recebimento de {formatarPreco(valorDevidoNum)}
+              Voltar para revisão
             </Text>
           </TouchableOpacity>
         </View>

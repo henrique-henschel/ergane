@@ -1,155 +1,145 @@
-
-import { useMemo, useState } from 'react';
-
+import { useEffect, useRef, useState } from 'react';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
+  ActivityIndicator,
   FlatList,
   SafeAreaView,
   StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+  useColorScheme,
 } from 'react-native';
 
 import Header from '../../components/Header';
 import BottomNavigation from '../../components/BottomNavigation';
+import { espaco, medida, temaAtual, tipo } from '../../../theme';
+import { listarCategorias } from '../../services/categorias';
+import { listarProdutos } from '../../services/produtos';
+import { paraProdutoDaVenda } from '../../services/catalogoVenda';
+import { formatarCentavos } from '../../utils/dinheiro';
+import { sugerirIcone } from '../../utils/iconeProduto';
 
-const categorias = ['Todos', 'Salgados', 'Bebidas', 'Doces'];
-
-function formatarPreco(valor) {
-  return `R$ ${valor.toFixed(2).replace('.', ',')}`;
-}
+const todasCategorias = { id: 'todas', nome: 'Todos' };
 
 export default function Vender({
-  produtos,
+  requisitar,
+  filtros,
+  onAlterarFiltros,
   carrinho,
+  totalCentavos,
   onAdicionarProduto,
   onRemoverProduto,
   onAlterarQuantidade,
   onRevisarVenda,
   onNavegar,
 }) {
-  const [busca, setBusca] = useState('');
-  const [categoriaAtiva, setCategoriaAtiva] = useState('Todos');
+  const tema = temaAtual(useColorScheme());
+  const [categorias, setCategorias] = useState([]);
+  const [lista, setLista] = useState({ produtos: [], carregando: true });
+  const [recarga, setRecarga] = useState(0);
+  const consultaAtual = useRef(null);
+  const { nome, categoria } = filtros;
 
-  // Filtra os produtos pelo nome e pela categoria selecionada.
-  const produtosFiltrados = useMemo(() => {
-    return produtos.filter((produto) => {
-      if (produto.arquivado) {
-        return false;
+  useEffect(() => {
+    let ativa = true;
+    listarCategorias(requisitar).then((registros) => {
+      if (ativa) setCategorias(registros);
+    }).catch(() => {});
+    return () => { ativa = false; };
+  }, [requisitar, recarga]);
+
+  useEffect(() => {
+    const consulta = { filtros: { nome, categoria }, carregando: true };
+    consultaAtual.current = consulta;
+    setLista({ produtos: [], carregando: true });
+    const atraso = setTimeout(async () => {
+      try {
+        const pagina = await listarProdutos(requisitar, consulta.filtros);
+        if (consultaAtual.current === consulta) {
+          setLista({
+            produtos: pagina.registros.map(paraProdutoDaVenda),
+            pagina: pagina.pagina,
+            totalPaginas: pagina.totalPaginas,
+          });
+        }
+      } catch {
+        if (consultaAtual.current === consulta) {
+          setLista({ produtos: [], erro: 'Não foi possível carregar o catálogo.' });
+        }
+      } finally {
+        consulta.carregando = false;
       }
+    }, nome ? 250 : 0);
+    return () => {
+      clearTimeout(atraso);
+      consultaAtual.current = null;
+    };
+  }, [requisitar, nome, categoria, recarga]);
 
-      const correspondeBusca = produto.nome
-        .toLowerCase()
-        .includes(busca.toLowerCase().trim());
+  const temMais = lista.pagina + 1 < lista.totalPaginas;
 
-      let correspondeCategoria = true;
-
-      if (categoriaAtiva === 'Salgados') {
-        correspondeCategoria = produto.categoria === 'Salgado';
+  async function carregarMais() {
+    const consulta = consultaAtual.current;
+    if (!temMais || !consulta || consulta.carregando) return;
+    consulta.carregando = true;
+    setLista((atual) => ({ ...atual, carregandoMais: true, erro: null }));
+    try {
+      const pagina = await listarProdutos(requisitar, consulta.filtros, lista.pagina + 1);
+      if (consultaAtual.current === consulta) {
+        setLista((atual) => {
+          const ids = new Set(atual.produtos.map((produto) => produto.id));
+          const novos = pagina.registros.map(paraProdutoDaVenda).filter((produto) => !ids.has(produto.id));
+          return {
+            produtos: [...atual.produtos, ...novos],
+            pagina: pagina.pagina,
+            totalPaginas: pagina.totalPaginas,
+          };
+        });
       }
-
-      if (categoriaAtiva === 'Bebidas') {
-        correspondeCategoria = produto.categoria === 'Suco';
+    } catch {
+      if (consultaAtual.current === consulta) {
+        setLista((atual) => ({ ...atual, carregandoMais: false, erro: 'Não foi possível carregar mais produtos.' }));
       }
-
-      if (categoriaAtiva === 'Doces') {
-        correspondeCategoria = produto.categoria === 'Doce';
-      }
-
-      return correspondeBusca && correspondeCategoria;
-    });
-  }, [produtos, busca, categoriaAtiva]);
-
-  // Retorna a quantidade de um produto no carrinho.
-  function obterQuantidade(produtoId) {
-    const item = carrinho.find(
-      (item) => item.produtoId === produtoId
-    );
-
-    return item ? item.quantidade : 0;
-  }
-
-  // Calcula a quantidade total de unidades no carrinho.
-  const quantidadeTotal = carrinho.reduce(
-    (total, item) => total + item.quantidade,
-    0
-  );
-
-  // Calcula o valor total da venda.
-  const valorTotal = carrinho.reduce((total, item) => {
-    const produto = produtos.find(
-      (p) => p.id === item.produtoId
-    );
-
-    return total + (produto ? produto.preco * item.quantidade : 0);
-  }, 0);
-
-  // Aumenta a quantidade do produto.
-  function aumentarQuantidade(produto) {
-    // Não permite adicionar produtos controlados sem estoque.
-    if (
-      produto.controlaEstoque &&
-      produto.quantidade !== null &&
-      produto.quantidade <= 0
-    ) {
-      return;
+    } finally {
+      consulta.carregando = false;
     }
-
-    onAdicionarProduto(produto);
   }
 
-  // Diminui a quantidade sem permitir valores negativos.
+  const quantidades = new Map(carrinho.map(({ produto, quantidade }) => [produto.id, quantidade]));
+
   function diminuirQuantidade(produto) {
-    const quantidadeAtual = obterQuantidade(produto.id);
-
-    if (quantidadeAtual <= 0) {
-      return;
-    }
-
-    if (quantidadeAtual === 1) {
-      onRemoverProduto(produto);
-      return;
-    }
-
-    onAlterarQuantidade(produto.id, quantidadeAtual - 1);
+    const quantidade = quantidades.get(produto.id) ?? 0;
+    if (quantidade === 1) onRemoverProduto(produto);
+    if (quantidade > 1) onAlterarQuantidade(produto.id, quantidade - 1);
   }
 
-  // Cabeçalho da lista: título, pesquisa e filtros.
   function renderizarCabecalho() {
     return (
       <View>
         <Header />
-
         <Text style={styles.titulo}>Vender</Text>
-
-        <Text style={styles.subtitulo}>
-          Selecione os produtos e suas quantidades.
-        </Text>
-
+        <Text style={styles.subtitulo}>Selecione os produtos e suas quantidades.</Text>
         <TextInput
           style={styles.busca}
           placeholder="⌕  Buscar produto..."
           placeholderTextColor="#827787"
-          value={busca}
-          onChangeText={setBusca}
+          accessibilityLabel="Buscar produto"
+          value={nome}
+          onChangeText={(valor) => onAlterarFiltros({ nome: valor })}
         />
-
-        {/* Filtros de categoria */}
         <View style={styles.filtros}>
-          {categorias.map((categoria) => (
+          {[todasCategorias, ...categorias].map(({ id, nome: rotulo }) => (
             <TouchableOpacity
-              key={categoria}
-              onPress={() => setCategoriaAtiva(categoria)}
+              key={id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: categoria === id }}
+              style={styles.filtro}
+              onPress={() => onAlterarFiltros({ categoria: id })}
             >
-              <Text
-                style={[
-                  styles.filtroTexto,
-                  categoriaAtiva === categoria &&
-                    styles.filtroTextoAtivo,
-                ]}
-              >
-                {categoria}
+              <Text style={[styles.filtroTexto, categoria === id && styles.filtroTextoAtivo]}>
+                {rotulo}
               </Text>
             </TouchableOpacity>
           ))}
@@ -158,133 +148,117 @@ export default function Vender({
     );
   }
 
-  // Renderiza cada produto da lista.
   function renderizarProduto({ item: produto, index }) {
-    const quantidade = obterQuantidade(produto.id);
-
-    const semEstoque =
-      produto.controlaEstoque &&
-      produto.quantidade !== null &&
-      produto.quantidade <= 0;
-
+    const quantidade = quantidades.get(produto.id) ?? 0;
+    const semPreco = produto.precoCentavos === null;
     return (
       <View
         style={[
           styles.cardProduto,
-          index % 2 === 0
-            ? styles.cardAmarelo
-            : styles.cardBranco,
+          index % 2 === 0 ? styles.cardAmarelo : styles.cardBranco,
           quantidade > 0 && styles.cardAdicionado,
-          semEstoque && styles.cardIndisponivel,
         ]}
       >
-        <Text style={styles.iconeProduto}>
-          {produto.categoria === 'Salgado'
-            ? '◈'
-            : produto.categoria === 'Suco'
-            ? '♧'
-            : produto.categoria === 'Doce'
-            ? '▤'
-            : '＋'}
-        </Text>
-
-        <Text style={styles.nomeProduto}>
-          {produto.nome}
-        </Text>
-
+        <MaterialCommunityIcons
+          name={sugerirIcone(produto.nome).icone}
+          size={medida.lead}
+          color={tema.destaqueTexto}
+          style={styles.iconeProduto}
+        />
+        <Text style={styles.nomeProduto} numberOfLines={2}>{produto.nome}</Text>
         <Text style={styles.precoProduto}>
-          {formatarPreco(produto.preco)}
+          {semPreco ? 'Preço indisponível' : formatarCentavos(produto.precoCentavos)}
         </Text>
-
-        {/* Controle de quantidade */}
         <View style={styles.controleQuantidade}>
           <TouchableOpacity
-            style={[
-              styles.botaoMenos,
-              quantidade === 0 && styles.botaoDesativado,
-            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Diminuir quantidade de ${produto.nome}`}
+            accessibilityState={{ disabled: quantidade === 0 }}
+            style={[styles.botaoMenos, quantidade === 0 && styles.botaoDesativado]}
             disabled={quantidade === 0}
             onPress={() => diminuirQuantidade(produto)}
           >
-            <Text style={styles.textoBotaoQuantidade}>
-              −
-            </Text>
+            <Text style={styles.textoBotaoQuantidade}>−</Text>
           </TouchableOpacity>
-
-          <Text style={styles.numeroQuantidade}>
-            {quantidade}
-          </Text>
-
+          <Text style={styles.numeroQuantidade}>{quantidade}</Text>
           <TouchableOpacity
-            style={[
-              styles.botaoMais,
-              semEstoque && styles.botaoDesativado,
-            ]}
-            disabled={semEstoque}
-            onPress={() => aumentarQuantidade(produto)}
+            accessibilityRole="button"
+            accessibilityLabel={`Adicionar ${produto.nome}`}
+            accessibilityState={{ disabled: semPreco }}
+            style={[styles.botaoMais, semPreco && styles.botaoDesativado]}
+            disabled={semPreco}
+            onPress={() => onAdicionarProduto(produto)}
           >
-            <Text style={styles.textoBotaoQuantidade}>
-              +
-            </Text>
+            <Text style={styles.textoBotaoQuantidade}>+</Text>
           </TouchableOpacity>
         </View>
-
-        {semEstoque && (
-          <Text style={styles.textoSemEstoque}>
-            Sem estoque
-          </Text>
-        )}
       </View>
     );
   }
 
-  // Mensagem exibida quando nenhum produto for encontrado.
   function renderizarListaVazia() {
+    if (lista.carregando) {
+      return <ActivityIndicator accessibilityLabel="Carregando produtos" color={tema.tinta} />;
+    }
+    if (lista.erro) return null;
     return (
       <View style={styles.mensagemVazia}>
-        <Text style={styles.mensagemVaziaTexto}>
-          Nenhum produto encontrado.
-        </Text>
+        <Text style={styles.mensagemVaziaTexto}>Nenhum produto encontrado.</Text>
       </View>
     );
   }
 
+  function renderizarRodapeLista() {
+    if (lista.carregandoMais) {
+      return <ActivityIndicator accessibilityLabel="Carregando mais produtos" color={tema.tinta} />;
+    }
+    if (!lista.erro) return null;
+    return (
+      <View style={styles.estadoCatalogo}>
+        <Text accessibilityRole="alert" style={[tipo.apoio, { color: tema.textoErro }]}>{lista.erro}</Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.tentarCatalogo}
+          onPress={temMais ? carregarMais : () => setRecarga((atual) => atual + 1)}
+        >
+          <Text style={[tipo.apoioForte, { color: tema.link }]}>Tentar novamente</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  const carrinhoVazio = carrinho.length === 0;
   return (
     <SafeAreaView style={styles.container}>
       <FlatList
-        data={produtosFiltrados}
-        keyExtractor={(item) => String(item.id)}
+        data={lista.produtos}
+        keyExtractor={(item) => item.id}
         renderItem={renderizarProduto}
         numColumns={2}
         columnWrapperStyle={styles.linhaProdutos}
         contentContainerStyle={styles.conteudo}
         ListHeaderComponent={renderizarCabecalho()}
         ListEmptyComponent={renderizarListaVazia}
+        ListFooterComponent={renderizarRodapeLista()}
+        onEndReached={lista.erro ? undefined : carregarMais}
         keyboardShouldPersistTaps="handled"
       />
 
-      {/* Rodapé do carrinho */}
       <View style={styles.areaCarrinho}>
         <TouchableOpacity
-          style={[
-            styles.botaoRevisar,
-            quantidadeTotal === 0 && styles.botaoDesativado,
-          ]}
-          disabled={quantidadeTotal === 0}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: carrinhoVazio }}
+          style={[styles.botaoRevisar, carrinhoVazio && styles.botaoDesativado]}
+          disabled={carrinhoVazio}
           onPress={onRevisarVenda}
         >
           <Text style={styles.textoBotaoRevisar}>
-            {quantidadeTotal === 0
-              ? 'Ver carrinho - vazio'
-              : `Revisar · ${formatarPreco(valorTotal)}`}
+            {carrinhoVazio ? 'Ver carrinho - vazio' : `Revisar · ${formatarCentavos(totalCentavos)}`}
           </Text>
         </TouchableOpacity>
       </View>
 
-      <BottomNavigation
-        telaAtiva="vender"
-        onNavegar={onNavegar}
-      />
+      <BottomNavigation telaAtiva="vender" onNavegar={onNavegar} />
     </SafeAreaView>
   );
 }
@@ -325,12 +299,16 @@ const styles = StyleSheet.create({
   },
 
   filtros: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     gap: 15,
     marginBottom: 18,
     paddingHorizontal: 5,
   },
 
+  filtro: { minHeight: medida.alvoMinimo, justifyContent: 'center' },
+  estadoCatalogo: { paddingVertical: espaco.x3 },
+  tentarCatalogo: { minHeight: medida.alvoMinimo, justifyContent: 'center', alignSelf: 'flex-start' },
   filtroTexto: {
     fontSize: 12,
     color: '#063D2E',
@@ -367,14 +345,9 @@ const styles = StyleSheet.create({
     borderColor: '#063D2E',
   },
 
-  cardIndisponivel: {
-    opacity: 0.5,
-  },
 
   iconeProduto: {
-    fontSize: 27,
-    color: '#063D2E',
-    textAlign: 'center',
+    alignSelf: 'center',
     marginBottom: 8,
   },
 
@@ -431,12 +404,6 @@ const styles = StyleSheet.create({
     color: '#402044',
   },
 
-  textoSemEstoque: {
-    fontSize: 10,
-    color: '#A13C3C',
-    textAlign: 'center',
-    marginTop: 5,
-  },
 
   mensagemVazia: {
     backgroundColor: '#FFFFFF',

@@ -1,12 +1,14 @@
 package br.app.ergane.api.catalogo.repository;
 
 import br.app.ergane.api.catalogo.model.Produto;
-
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,6 +16,10 @@ import java.util.UUID;
 public interface ProdutoRepository extends JpaRepository<Produto, UUID>, JpaSpecificationExecutor<Produto> {
 
     Optional<Produto> findByContaIdAndId(UUID contaId, UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select p from Produto p where p.contaId = :contaId and p.id in :ids order by p.id")
+    List<Produto> buscarParaVenda(@Param("contaId") UUID contaId, @Param("ids") Collection<UUID> ids);
 
     /** UC07: produtos ativos por categoria; cada linha é [categoriaId, quantidade]. */
     @Query("""
