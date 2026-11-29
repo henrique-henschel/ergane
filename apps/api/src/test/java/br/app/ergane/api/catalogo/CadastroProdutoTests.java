@@ -78,6 +78,7 @@ class CadastroProdutoTests {
                 .andExpect(jsonPath("$.categoriaId").value(nullValue()))
                 .andExpect(jsonPath("$.validade").value(nullValue()))
                 .andExpect(jsonPath("$.arquivadoEm").value(nullValue()))
+                .andExpect(jsonPath("$.quantidade.situacao").value("SEM_ACOMPANHAMENTO"))
                 .andExpect(jsonPath("$.versao").value(0))
                 .andReturn().getResponse().getContentAsString();
         UUID id = UUID.fromString(json.readTree(corpo).get("id").stringValue());

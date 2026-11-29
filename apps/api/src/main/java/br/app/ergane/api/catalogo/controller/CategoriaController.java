@@ -2,7 +2,7 @@ package br.app.ergane.api.catalogo.controller;
 
 import br.app.ergane.api.catalogo.dto.CategoriaRequest;
 import br.app.ergane.api.catalogo.dto.CategoriaResponse;
-import br.app.ergane.api.catalogo.model.Categoria;
+import br.app.ergane.api.catalogo.dto.RenomearCategoriaRequest;
 import br.app.ergane.api.catalogo.service.CategoriaService;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
@@ -27,27 +27,25 @@ public class CategoriaController {
 
     @GetMapping
     public List<CategoriaResponse> listar() {
-        return categoriaService.listar().stream()
-                .map(CategoriaResponse::de)
-                .toList();
+        return categoriaService.listar();
     }
 
     @GetMapping("/{id}")
     public CategoriaResponse buscar(@PathVariable UUID id) {
-        return CategoriaResponse.de(categoriaService.buscar(id));
+        return categoriaService.detalhar(id);
     }
 
     @PostMapping
     @ApiResponse(responseCode = "201", description = "Categoria criada", useReturnTypeSchema = true)
     public ResponseEntity<CategoriaResponse> criar(@Valid @RequestBody CategoriaRequest request) {
-        Categoria categoria = categoriaService.criar(request.nome());
-        URI local = URI.create("/api/categorias/" + categoria.getId());
-        return ResponseEntity.created(local).body(CategoriaResponse.de(categoria));
+        CategoriaResponse categoria = categoriaService.criar(request.nome());
+        URI local = URI.create("/api/categorias/" + categoria.id());
+        return ResponseEntity.created(local).body(categoria);
     }
 
     @PutMapping("/{id}")
-    public CategoriaResponse renomear(@PathVariable UUID id, @Valid @RequestBody CategoriaRequest request) {
-        return CategoriaResponse.de(categoriaService.renomear(id, request.nome()));
+    public CategoriaResponse renomear(@PathVariable UUID id, @Valid @RequestBody RenomearCategoriaRequest request) {
+        return categoriaService.renomear(id, request.nome(), request.versao());
     }
 
     @DeleteMapping("/{id}")
