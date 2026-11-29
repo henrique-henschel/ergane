@@ -50,13 +50,8 @@ public class OperacaoIdempotente {
 
     }
 
-    public OperacaoIdempotente(UUID contaId, String chave, TipoOperacao tipo, String hashConteudo,
-                               EstadoOperacao estado, UUID resultadoId, String respostaCanonica) {
-        this.contaId = contaId;
-        this.chave = chave;
-        this.tipo = tipo;
-        this.hashConteudo = hashConteudo;
-        this.estado = estado;
+    public void concluir(UUID resultadoId, String respostaCanonica) {
+        this.estado = EstadoOperacao.CONCLUIDA;
         this.resultadoId = resultadoId;
         this.respostaCanonica = respostaCanonica;
     }
