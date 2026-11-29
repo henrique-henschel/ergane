@@ -1,6 +1,7 @@
 import * as Crypto from 'expo-crypto';
 
 import { formatarDataApi } from '../utils/data';
+import { montarConsultaProdutos } from '../utils/filtrosProdutos';
 
 /** Identificador da operação (RT03): reusar ao repetir o mesmo conteúdo; gerar outro se o conteúdo mudar. */
 export function novaChaveOperacao() {
@@ -18,6 +19,19 @@ export function cadastrarProduto(requisitar, dados, chaveOperacao) {
     corpo: dados,
     cabecalhos: { 'Idempotency-Key': chaveOperacao },
   });
+}
+
+/**
+ * UC04: uma página dos produtos ativos do negócio selecionado.
+ * Devolve { registros: ProdutoResponse[], pagina, tamanho, totalRegistros, totalPaginas }.
+ */
+export function listarProdutos(requisitar, filtros, pagina = 0) {
+  return requisitar(montarConsultaProdutos(filtros, pagina));
+}
+
+/** UC04: detalhe do produto (inclui arquivados); 404 se não for do negócio selecionado. */
+export function buscarProduto(requisitar, id) {
+  return requisitar(`/api/produtos/${encodeURIComponent(id)}`);
 }
 
 /** Converte o ProdutoResponse da API para o formato usado pelas telas de produtos (ex.: DetalhesProdutos). */
