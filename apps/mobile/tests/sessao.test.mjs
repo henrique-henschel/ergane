@@ -268,3 +268,61 @@ test('retorno ao app oculta a área protegida até confirmar acesso e abre a sel
   assert.equal(sessao.obterEstado().estado, 'escolher');
   assert.equal(sessao.obterEstado().revalidando, false);
 });
+
+test('requisita recursos do negócio com o token da sessão e renova após 401', async () => {
+  const tokens = [];
+  let renovacoes = 0;
+  const { sessao } = prepararSessao({
+    apiExtra: {
+      renovar: async () => ({ ...credenciais, accessToken: `acesso-${++renovacoes}` }),
+      requisitar: async (token, caminho, opcoes) => {
+        tokens.push(token);
+        if (token === 'acesso-1') throw Object.assign(new Error('Token expirado'), { status: 401 });
+        return { caminho, opcoes };
+      },
+    },
+  });
+  await sessao.iniciar();
+
+  const opcoes = { metodo: 'POST', corpo: { nome: 'Pastel' }, cabecalhos: { 'Idempotency-Key': 'chave-1' } };
+  const resposta = await sessao.requisitar('/api/produtos', opcoes);
+
+  assert.deepEqual(resposta, { caminho: '/api/produtos', opcoes });
+  assert.deepEqual(tokens, ['acesso-1', 'acesso-2']);
+  assert.equal(sessao.obterEstado().estado, 'autorizado');
+});
+
+test('refresh recusado durante uma requisição encerra a sessão local', async () => {
+  let revogada = false;
+  const { sessao, armazenamento } = prepararSessao({
+    apiExtra: {
+      renovar: async () => {
+        if (revogada) throw Object.assign(new Error('Sessão inválida'), { status: 401 });
+        return credenciais;
+      },
+      requisitar: async () => { throw Object.assign(new Error('Token inválido'), { status: 401 }); },
+    },
+  });
+  await sessao.iniciar();
+  revogada = true;
+
+  await assert.rejects(sessao.requisitar('/api/categorias'), { status: 401 });
+  assert.equal(sessao.obterEstado().estado, 'visitante');
+  assert.equal(await armazenamento.modo(), null);
+});
+
+test('sem negócio selecionado a requisição é recusada sem chamar a API', async () => {
+  let chamadas = 0;
+  const { sessao } = prepararSessao({
+    apiExtra: {
+      contaAtual: async () => ({ contaId: null }),
+      listarContas: async () => [contaAutorizada, { ...contaAutorizada, contaId: 'conta-2' }],
+      requisitar: async () => { chamadas += 1; },
+    },
+  });
+  await sessao.iniciar();
+
+  assert.equal(sessao.obterEstado().estado, 'escolher');
+  await assert.rejects(sessao.requisitar('/api/categorias'), { status: 401 });
+  assert.equal(chamadas, 0);
+});

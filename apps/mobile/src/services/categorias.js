@@ -1,6 +1,7 @@
-import { requisitarAutenticado } from './sessaoDev';
-
-/** UC07: categorias da conta selecionada, ordenadas por nome. */
-export function listarCategorias() {
-  return requisitarAutenticado('/api/categorias');
+/**
+ * UC07: categorias do negócio selecionado, ordenadas por nome.
+ * `requisitar` é o da sessão do UC01 (useSessao().requisitar).
+ */
+export function listarCategorias(requisitar) {
+  return requisitar('/api/categorias');
 }

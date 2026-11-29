@@ -1,6 +1,7 @@
 // UC03 — Cadastrar produto (Figma 3.3 · Novo / editar produto).
 // Obrigatórios: nome e preço. Opcionais: custo, categoria e "Mais detalhes" (diferenciador, descrição, validade).
 // O card "Controlar estoque" do Figma pertence ao UC08 (D03 pendente) e ainda não está nesta tela.
+// As chamadas usam a sessão do UC01: o produto é salvo no negócio selecionado pelo usuário logado.
 
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -24,6 +25,7 @@ import {
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 
+import { useSessao } from '../auth/ProvedorSessao';
 import { listarCategorias } from '../services/categorias';
 import { cadastrarProduto, novaChaveOperacao } from '../services/produtos';
 import { formatarEntradaData, paraDataApi } from '../utils/data';
@@ -64,6 +66,7 @@ export default function NovoProdutoScreen({ onVoltar, onProdutoSalvo }) {
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
   });
+  const { requisitar } = useSessao();
 
   const [formulario, setFormulario] = useState(FORMULARIO_VAZIO);
   const [erros, setErros] = useState({});
@@ -81,7 +84,7 @@ export default function NovoProdutoScreen({ onVoltar, onProdutoSalvo }) {
 
   useEffect(() => {
     let ativa = true;
-    listarCategorias()
+    listarCategorias(requisitar)
       .then((lista) => {
         if (ativa) {
           setCategorias({ estado: 'pronto', lista: lista || [] });
@@ -95,7 +98,7 @@ export default function NovoProdutoScreen({ onVoltar, onProdutoSalvo }) {
     return () => {
       ativa = false;
     };
-  }, [buscaCategorias]);
+  }, [buscaCategorias, requisitar]);
 
   function carregarCategorias() {
     setCategorias((atual) => ({ ...atual, estado: 'carregando' }));
@@ -144,7 +147,8 @@ export default function NovoProdutoScreen({ onVoltar, onProdutoSalvo }) {
   }
 
   function exibirErrosDaApi(erro) {
-    if (erro.rede) {
+    // Sem status = sem resposta do servidor (offline/timeout): repetir com a mesma chave é seguro
+    if (erro.status === undefined) {
       setErroGeral(`${erro.message} Seus dados foram mantidos.`);
       return;
     }
@@ -201,7 +205,7 @@ export default function NovoProdutoScreen({ onVoltar, onProdutoSalvo }) {
     setErroGeral(null);
 
     try {
-      const produto = await cadastrarProduto(dados, tentativa.current.chave);
+      const produto = await cadastrarProduto(requisitar, dados, tentativa.current.chave);
       tentativa.current = null;
       const categoria = categorias.lista.find((item) => item.id === produto.categoriaId);
       onProdutoSalvo?.(produto, categoria?.nome ?? null);

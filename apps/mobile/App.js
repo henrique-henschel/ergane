@@ -14,7 +14,7 @@ import TrocoScreen from './src/screens/venda/TrocoScreen';
 import NovoProdutoScreen from './src/screens/NovoProdutoScreen';
 
 import produtosIniciais from './src/mocks/produtos';
-import { paraProdutoDoCatalogo } from './src/services/produtos';
+import { paraProdutoDasTelas } from './src/services/produtos';
 
 
 export default function App() {
@@ -79,12 +79,10 @@ export default function App() {
     setTelaAtual('novoProduto');
   }
 
-  // Após salvar na API, exibe o produto criado. A lista ainda é mockada (UC04),
-  // então o produto também entra na lista local até a listagem vir da API.
+  // Após salvar na API, exibe os detalhes do produto real devolvido por ela.
+  // A lista de Produtos passa a trazer os produtos da API com o UC04.
   function concluirCadastroProduto(produtoApi, nomeCategoria) {
-    const produto = paraProdutoDoCatalogo(produtoApi, nomeCategoria);
-    setProdutos((atuais) => [produto, ...atuais.filter((item) => item.id !== produto.id)]);
-    setProdutoSelecionado(produto);
+    setProdutoSelecionado(paraProdutoDasTelas(produtoApi, nomeCategoria));
     setTelaAtual('detalheProduto');
   }
 
@@ -168,6 +166,11 @@ export default function App() {
 
     if (tela === 'vender') {
       setTelaAtual('vender');
+    }
+
+    // Aba "Análises" da tela Produtos: acesso às análises disponíveis (ex.: produtos que combinam, UC30)
+    if (tela === 'analises') {
+      setTelaAtual('entrada');
     }
   }
 

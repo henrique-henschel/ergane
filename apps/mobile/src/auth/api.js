@@ -10,7 +10,7 @@ const mensagens = {
 export function criarApi({ url, requisitar = fetch, permitirHttp = false }) {
   const base = url?.trim().replace(/\/+$/, '');
 
-  async function chamar(caminho, { metodo = 'GET', corpo, accessToken } = {}) {
+  async function chamar(caminho, { metodo = 'GET', corpo, accessToken, cabecalhos } = {}) {
     if (!/^https?:\/\/[^\s/@?#]+(?:\/[^\s?#]*)?$/.test(base ?? '')) {
       throw new Error('O endereço da API precisa ser configurado.');
     }
@@ -18,7 +18,7 @@ export function criarApi({ url, requisitar = fetch, permitirHttp = false }) {
       throw new Error('Configure um endereço HTTPS para acessar a Ergane.');
     }
 
-    const headers = { Accept: 'application/json, application/problem+json' };
+    const headers = { ...cabecalhos, Accept: 'application/json, application/problem+json' };
     if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
     if (corpo) headers['Content-Type'] = 'application/json';
 
@@ -73,5 +73,8 @@ export function criarApi({ url, requisitar = fetch, permitirHttp = false }) {
     selecionar: (accessToken, contaId) =>
       chamar('/api/sessoes/atual/conta', { metodo: 'PUT', corpo: { contaId }, accessToken }),
     revogar: (accessToken) => chamar('/api/sessoes/atual/revogar', { metodo: 'POST', accessToken }),
+    // Demais recursos da conta selecionada (produtos, categorias...); use via sessao.requisitar.
+    requisitar: (accessToken, caminho, { metodo, corpo, cabecalhos } = {}) =>
+      chamar(caminho, { metodo, corpo, cabecalhos, accessToken }),
   };
 }
