@@ -1,7 +1,6 @@
 package br.app.ergane.api.identidade.security;
 
 import jakarta.servlet.DispatcherType;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -19,25 +18,22 @@ import java.util.Set;
 @EnableWebSecurity
 public class ConfiguracaoSeguranca {
 
+    private static final Set<String> ROTAS_PUBLICAS = Set.of(
+            "/api/cadastros", "/api/sessoes", "/api/sessoes/renovacoes"
+    );
+    private static final Set<String> HEALTH_CHECKS = Set.of(
+            "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness"
+    );
+
     @Bean
     @Order(1)
-    public SecurityFilterChain rotasPublicas(HttpSecurity http,
-                                            @Value("${springdoc.api-docs.enabled:false}") boolean documentacaoAtiva)
-            throws Exception {
-        Set<String> publicas = Set.of("/api/cadastros", "/api/sessoes", "/api/sessoes/renovacoes");
+    public SecurityFilterChain rotasPublicas(HttpSecurity http) throws Exception {
         http.securityMatcher(request -> request.getDispatcherType() == DispatcherType.ERROR
-                        || ("POST".equals(request.getMethod()) && publicas.contains(request.getServletPath()))
-                        || (documentacaoAtiva && "GET".equals(request.getMethod())
-                                && rotaDocumentacao(request.getServletPath())))
+                        || ("POST".equals(request.getMethod()) && ROTAS_PUBLICAS.contains(request.getServletPath()))
+                        || ("GET".equals(request.getMethod()) && HEALTH_CHECKS.contains(request.getServletPath())))
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
         configurarStateless(http);
         return http.build();
-    }
-
-    private boolean rotaDocumentacao(String caminho) {
-        return caminho.equals("/swagger-ui.html") || caminho.startsWith("/swagger-ui/")
-                || caminho.equals("/v3/api-docs") || caminho.equals("/v3/api-docs.yaml")
-                || caminho.equals("/v3/api-docs/swagger-config");
     }
 
     @Bean

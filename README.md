@@ -256,6 +256,7 @@ Os documentos técnicos estão disponíveis no próprio repositório.
 | [Regras de negócio](docs/requisitos/regras-de-negocio.md)       | Regras que orientam as operações      |
 | [Documentação da API](apps/api/README.md)                       | Instalação e execução do backend      |
 | [Guia do Docker](docs/docker.md)                                | Comandos e manutenção do banco local  |
+| [Swagger privado](docs/swagger-privado.md)                     | Acesso e administração em staging    |
 | [Decisões arquiteturais](docs/adr/)                             | Registro de decisões técnicas         |
 
 A documentação orienta a implementação das funcionalidades e ajuda a manter a consistência entre as interfaces, a API e o banco de dados.
