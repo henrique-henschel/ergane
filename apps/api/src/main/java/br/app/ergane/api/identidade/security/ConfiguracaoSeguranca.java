@@ -1,6 +1,7 @@
 package br.app.ergane.api.identidade.security;
 
-import jakarta.servlet.DispatcherType;
+import java.util.Set;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,7 +13,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.NullSecurityContextRepository;
 
-import java.util.Set;
+import jakarta.servlet.DispatcherType;
 
 @Configuration
 @EnableWebSecurity
@@ -20,16 +21,38 @@ public class ConfiguracaoSeguranca {
 
     @Bean
     @Order(1)
-    public SecurityFilterChain rotasPublicas(HttpSecurity http,
-                                            @Value("${springdoc.api-docs.enabled:false}") boolean documentacaoAtiva)
-            throws Exception {
-        Set<String> publicas = Set.of("/api/cadastros", "/api/sessoes", "/api/sessoes/renovacoes");
-        http.securityMatcher(request -> request.getDispatcherType() == DispatcherType.ERROR
-                        || ("POST".equals(request.getMethod()) && publicas.contains(request.getServletPath()))
-                        || (documentacaoAtiva && "GET".equals(request.getMethod())
-                                && rotaDocumentacao(request.getServletPath())))
-                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
+    public SecurityFilterChain rotasPublicas(
+            HttpSecurity http,
+            @Value("${springdoc.api-docs.enabled:false}") boolean documentacaoAtiva
+    ) throws Exception {
+
+        Set<String> publicas = Set.of(
+                "/api/cadastros",
+                "/api/sessoes",
+                "/api/sessoes/renovacoes"
+        );
+
+        Set<String> healthChecks = Set.of(
+                "/actuator/health",
+                "/actuator/health/liveness",
+                "/actuator/health/readiness"
+        );
+
+        http.securityMatcher(request
+                -> request.getDispatcherType() == DispatcherType.ERROR
+                || ("GET".equals(request.getMethod())
+                && healthChecks.contains(request.getServletPath()))
+                || ("POST".equals(request.getMethod())
+                && publicas.contains(request.getServletPath()))
+                || (documentacaoAtiva
+                && "GET".equals(request.getMethod())
+                && rotaDocumentacao(request.getServletPath()))
+        ).authorizeHttpRequests(auth
+                -> auth.anyRequest().permitAll()
+        );
+
         configurarStateless(http);
+
         return http.build();
     }
 
@@ -42,8 +65,8 @@ public class ConfiguracaoSeguranca {
     @Bean
     @Order(2)
     public SecurityFilterChain rotasProtegidas(HttpSecurity http, DecodificadorJwt decoder,
-                                               AutenticacaoJwtConverter converter,
-                                               RespostaSeguranca resposta) throws Exception {
+            AutenticacaoJwtConverter converter,
+            RespostaSeguranca resposta) throws Exception {
         configurarStateless(http);
         http.authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
                 .exceptionHandling(erros -> erros.authenticationEntryPoint(resposta).accessDeniedHandler(resposta))
