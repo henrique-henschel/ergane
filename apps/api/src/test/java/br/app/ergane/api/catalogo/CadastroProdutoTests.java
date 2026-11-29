@@ -1,5 +1,6 @@
 package br.app.ergane.api.catalogo;
 
+import br.app.ergane.api.suporte.CenarioDeAcesso;
 import br.app.ergane.api.suporte.ChavesJwtDeTeste;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,7 +25,6 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -37,7 +37,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 class CadastroProdutoTests {
 
-    private static final String SENHA = "senha-de-teste";
     private static final String PRODUTOS = "/api/produtos";
 
     @Autowired
@@ -51,17 +50,17 @@ class CadastroProdutoTests {
     @Autowired
     private EntityManager entidades;
 
+    private CenarioDeAcesso cenario;
     private UUID usuarioId;
     private UUID contaId;
     private String token;
 
     @BeforeEach
     void prepararContaSelecionada() throws Exception {
-        usuarioId = usuario("ana");
-        contaId = conta("Padaria");
-        vincular(usuarioId, contaId);
-        token = login(usuarioId);
-        selecionar(token, contaId);
+        cenario = new CenarioDeAcesso(mvc, banco, senhas, json);
+        usuarioId = cenario.usuario("ana");
+        contaId = cenario.conta("Padaria");
+        token = cenario.tokenComContaSelecionada(usuarioId, contaId);
     }
 
     @Test
@@ -135,9 +134,9 @@ class CadastroProdutoTests {
 
     @Test
     void associaSomenteCategoriaDaPropriaConta() throws Exception {
-        UUID paes = categoria(contaId, "Pães");
-        UUID outraConta = conta("Mercearia");
-        UUID cereais = categoria(outraConta, "Cereais");
+        UUID paes = cenario.categoria(contaId, "Pães");
+        UUID outraConta = cenario.conta("Mercearia");
+        UUID cereais = cenario.categoria(outraConta, "Cereais");
 
         cadastrar(token, novaChave(), """
                 {"nome":"Baguete","precoVenda":9.9,"categoriaId":"%s"}
@@ -219,11 +218,8 @@ class CadastroProdutoTests {
                 {"nome":"Café","precoVenda":5}
                 """).andExpect(status().isCreated()));
 
-        UUID bruno = usuario("bruno");
-        UUID cafeteria = conta("Cafeteria");
-        vincular(bruno, cafeteria);
-        String tokenBruno = login(bruno);
-        selecionar(tokenBruno, cafeteria);
+        UUID cafeteria = cenario.conta("Cafeteria");
+        String tokenBruno = cenario.tokenComContaSelecionada(cenario.usuario("bruno"), cafeteria);
 
         consultar(tokenBruno, id).andExpect(status().isNotFound());
         cadastrar(tokenBruno, novaChave(), """
@@ -232,9 +228,9 @@ class CadastroProdutoTests {
 
         mvc.perform(get(PRODUTOS + "/{id}", id)).andExpect(status().isUnauthorized());
 
-        UUID carla = usuario("carla");
-        vincular(carla, cafeteria);
-        String tokenSemConta = login(carla);
+        UUID carla = cenario.usuario("carla");
+        cenario.vincular(carla, cafeteria);
+        String tokenSemConta = cenario.login(carla);
         cadastrar(tokenSemConta, novaChave(), """
                 {"nome":"Chá","precoVenda":4}
                 """).andExpect(status().isConflict());
@@ -242,8 +238,8 @@ class CadastroProdutoTests {
 
     @Test
     void naoExcluiCategoriaComProdutosAtivosOuArquivados() throws Exception {
-        UUID doces = categoria(contaId, "Doces");
-        UUID salgados = categoria(contaId, "Salgados");
+        UUID doces = cenario.categoria(contaId, "Doces");
+        UUID salgados = cenario.categoria(contaId, "Salgados");
         cadastrar(token, novaChave(), """
                 {"nome":"Beijinho","precoVenda":3.5,"categoriaId":"%s"}
                 """.formatted(doces)).andExpect(status().isCreated());
@@ -255,7 +251,7 @@ class CadastroProdutoTests {
 
         excluirCategoria(doces).andExpect(status().isConflict());
         excluirCategoria(salgados).andExpect(status().isConflict());
-        excluirCategoria(categoria(contaId, "Vazia")).andExpect(status().isNoContent());
+        excluirCategoria(cenario.categoria(contaId, "Vazia")).andExpect(status().isNoContent());
     }
 
     private ResultActions cadastrar(String token, String chave, String corpo) throws Exception {
@@ -286,53 +282,5 @@ class CadastroProdutoTests {
 
     private static String novaChave() {
         return UUID.randomUUID().toString();
-    }
-
-    private UUID usuario(String nome) {
-        UUID id = UUID.randomUUID();
-        banco.update("INSERT INTO usuarios (id, nome, email, senha_hash) VALUES (?, ?, ?, ?)",
-                id, nome, email(id), senhas.encode(SENHA));
-        return id;
-    }
-
-    private static String email(UUID usuarioId) {
-        return "produto-" + usuarioId + "@example.test";
-    }
-
-    private UUID conta(String nome) {
-        UUID id = UUID.randomUUID();
-        banco.update("INSERT INTO contas (id, nome) VALUES (?, ?)", id, nome);
-        return id;
-    }
-
-    private void vincular(UUID usuarioId, UUID contaId) {
-        banco.update("INSERT INTO acessos_negocio (id, usuario_id, conta_id, papel) VALUES (?, ?, ?, ?)",
-                UUID.randomUUID(), usuarioId, contaId, "FUNCIONARIO");
-    }
-
-    private UUID categoria(UUID contaId, String nome) {
-        UUID id = UUID.randomUUID();
-        banco.update("INSERT INTO categorias (id, conta_id, nome) VALUES (?, ?, ?)", id, contaId, nome);
-        return id;
-    }
-
-    private String login(UUID usuarioId) throws Exception {
-        String corpo = mvc.perform(post("/api/sessoes").servletPath("/api/sessoes")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"email":"%s","senha":"%s"}
-                                """.formatted(email(usuarioId), SENHA)))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return json.readTree(corpo).get("accessToken").stringValue();
-    }
-
-    private void selecionar(String token, UUID contaId) throws Exception {
-        mvc.perform(put("/api/sessoes/atual/conta").header("Authorization", "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"contaId":"%s"}
-                                """.formatted(contaId)))
-                .andExpect(status().isOk());
     }
 }
