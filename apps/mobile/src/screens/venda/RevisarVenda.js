@@ -1,258 +1,193 @@
-
-import { useState } from 'react';
-
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  ScrollView,
   SafeAreaView,
+  ScrollView,
   StyleSheet,
+  Text,
   TextInput,
+  TouchableOpacity,
+  View,
+  useColorScheme,
 } from 'react-native';
 
 import Header from '../../components/Header';
+import { espaco, medida, temaAtual, tipo } from '../../../theme';
+import { formatarCentavos, formatarEntradaDinheiro } from '../../utils/dinheiro';
 
-const formasPagamento = ['PIX', 'Crédito', 'Débito'];
-
-function formatarPreco(valor) {
-  return `R$ ${valor.toFixed(2).replace('.', ',')}`;
-}
+const formasPagamento = [
+  ['PIX', 'Pix'],
+  ['CARTAO_CREDITO', 'Crédito'],
+  ['CARTAO_DEBITO', 'Débito'],
+];
 
 export default function RevisarVenda({
-  produtos,
   carrinho,
+  totalCentavos,
+  formaPagamento,
+  onFormaPagamento,
+  valorEntregue,
+  onValorEntregue,
+  mensagem,
+  processando,
+  tentativaPendente,
+  revisaoDesatualizada,
+  onAtualizarRevisao,
+  onRemoverItem,
   onVoltar,
   onConfirmarVenda,
   onAbrirTroco,
 }) {
-  const [formaPagamento, setFormaPagamento] = useState('');
-  const [valorRecebido, setValorRecebido] = useState('');
+  const tema = temaAtual(useColorScheme());
+  const dinheiroAtivo = formaPagamento === 'DINHEIRO';
+  const quantidadeTotal = carrinho.reduce((total, item) => total + item.quantidade, 0);
+  const recebidoCentavos = Number(valorEntregue.replace(/\D/g, ''));
+  const diferencaTroco = recebidoCentavos - totalCentavos;
+  const bloqueiaEdicao = processando || tentativaPendente;
+  const bloqueiaConfirmacao = processando || (!revisaoDesatualizada &&
+    (!quantidadeTotal || carrinho.some(({ produto }) => produto.indisponivel)));
 
-  const dinheiroAtivo = formaPagamento === 'Dinheiro';
-
-  // Relaciona os produtos do catálogo aos itens do carrinho.
-  const itensVenda = carrinho
-    .map((item) => {
-      const produto = produtos.find(
-        (p) => p.id === item.produtoId
-      );
-
-      if (!produto) {
-        return null;
-      }
-
-      return {
-        ...produto,
-        quantidade: item.quantidade,
-      };
-    })
-    .filter((item) => item !== null);
-
-  // Calcula o valor total da venda.
-  const valorTotal = itensVenda.reduce(
-    (total, item) => total + item.preco * item.quantidade,
-    0
-  );
-
-  // Calcula a quantidade total de unidades.
-  const quantidadeTotal = itensVenda.reduce(
-    (total, item) => total + item.quantidade,
-    0
-  );
-
-  // Converte o valor digitado para número.
-  const valorNumerico = Number(valorRecebido.replace(',', '.')) || 0;
-
-  // Calcula o troco, sem permitir valores negativos.
-  const valorTroco = Math.max(
-    valorNumerico - valorTotal,
-    0
-  );
-
-  // Ativa ou desativa o recebimento em dinheiro.
-  function alternarDinheiro() {
-    if (dinheiroAtivo) {
-      setFormaPagamento('');
-      setValorRecebido('');
-    } else {
-      setFormaPagamento('Dinheiro');
-    }
+  function alternarForma(forma) {
+    const novaForma = formaPagamento === forma ? null : forma;
+    onFormaPagamento(novaForma);
+    if (novaForma !== 'DINHEIRO') onValorEntregue('');
   }
 
-  function formatarEntradaDinheiro(valor) {
-    const numeros = valor.replace(/\D/g, '');
-
-    if (!numeros) {
-      return '';
-    }
-
-    const centavos = Number(numeros);
-
-    return (centavos / 100).toFixed(2).replace('.', ',');
-  }
+  let rotuloConfirmar = 'Confirmar venda';
+  if (processando) rotuloConfirmar = 'Aguarde…';
+  else if (revisaoDesatualizada) rotuloConfirmar = 'Atualizar produtos';
+  else if (tentativaPendente) rotuloConfirmar = 'Verificar registro';
 
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView
         contentContainerStyle={styles.conteudo}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
-        <Header onVoltar={onVoltar} modoVoltar={true} />
+        <Header onVoltar={bloqueiaEdicao ? undefined : onVoltar} modoVoltar />
 
         <Text style={styles.titulo}>Revisar venda</Text>
+        <Text style={styles.subtitulo}>Confira os {quantidadeTotal} itens antes de registrar.</Text>
 
-        <Text style={styles.subtitulo}>
-          Confira os {quantidadeTotal} itens antes de registrar.
-        </Text>
+        {mensagem && (
+          <Text
+            accessibilityRole={mensagem.erro ? 'alert' : undefined}
+            accessibilityLiveRegion="polite"
+            style={[styles.mensagem, tipo.apoio, { color: mensagem.erro ? tema.textoErro : tema.link }]}
+          >
+            {mensagem.texto}
+          </Text>
+        )}
 
-        {/* Produtos da venda */}
         <View style={styles.listaProdutos}>
-          {itensVenda.map((item) => (
-            <View key={item.id} style={styles.cardProduto}>
-              <Text style={styles.nomeProduto}>
-                {item.nome}
-              </Text>
-
+          {carrinho.map(({ produto, quantidade, precoAnterior }) => (
+            <View key={produto.id} style={styles.cardProduto}>
+              <Text style={styles.nomeProduto}>{produto.nome}</Text>
               <Text style={styles.precoProduto}>
-                {item.quantidade} x {formatarPreco(item.preco)}
+                {quantidade} × {formatarCentavos(produto.precoCentavos)} = {
+                  formatarCentavos(produto.precoCentavos * quantidade)
+                }
               </Text>
+              {precoAnterior != null && precoAnterior !== produto.precoCentavos && (
+                <Text style={styles.precoProduto}>Preço anterior {formatarCentavos(precoAnterior)}</Text>
+              )}
+              {produto.indisponivel && (
+                <Text style={[tipo.apoio, { color: tema.textoErro }]}>Produto indisponível</Text>
+              )}
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Remover ${produto.nome}`}
+                accessibilityState={{ disabled: bloqueiaEdicao }}
+                disabled={bloqueiaEdicao}
+                onPress={() => onRemoverItem(produto.id)}
+                style={styles.removerItem}
+              >
+                <Text style={styles.precoProduto}>Remover</Text>
+              </TouchableOpacity>
             </View>
           ))}
         </View>
 
-        {/* Total da venda */}
         <View style={styles.cardTotal}>
-          <Text style={styles.rotuloTotal}>
-            Total da venda
-          </Text>
-
-          <Text style={styles.valorTotal}>
-            {formatarPreco(valorTotal)}
-          </Text>
-
-          <Text style={styles.descricaoTotal}>
-            {quantidadeTotal} unidades na venda
-          </Text>
+          <Text style={styles.rotuloTotal}>Total da venda</Text>
+          <Text style={styles.valorTotal}>{formatarCentavos(totalCentavos)}</Text>
+          <Text style={styles.descricaoTotal}>{quantidadeTotal} unidades na venda</Text>
         </View>
 
-        {/* Recebimento */}
         <View style={styles.cardRecebimento}>
-          <Text style={styles.tituloRecebimento}>
-            Recebimento
-          </Text>
-
-          <Text style={styles.subtituloRecebimento}>
-            Selecione a forma de pagamento.
-          </Text>
+          <Text style={styles.tituloRecebimento}>Forma de pagamento</Text>
+          <Text style={styles.subtituloRecebimento}>Informação opcional da venda.</Text>
 
           <View style={styles.opcoesPagamento}>
-            {formasPagamento.map((forma) => {
+            {formasPagamento.map(([forma, rotulo]) => {
               const selecionada = formaPagamento === forma;
-
               return (
                 <TouchableOpacity
                   key={forma}
-                  style={[
-                    styles.opcaoPagamento,
-                    selecionada && styles.opcaoSelecionada,
-                  ]}
-                  onPress={() => {
-                    setFormaPagamento(forma);
-                    setValorRecebido('');
-                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: bloqueiaEdicao, selected: selecionada }}
+                  disabled={bloqueiaEdicao}
+                  style={[styles.opcaoPagamento, selecionada && styles.opcaoSelecionada]}
+                  onPress={() => alternarForma(forma)}
                 >
-                  <Text
-                    style={[
-                      styles.textoOpcao,
-                      selecionada && styles.textoOpcaoSelecionada,
-                    ]}
-                  >
-                    {forma}
-                  </Text>
+                  <Text style={[styles.textoOpcao, selecionada && styles.textoOpcaoSelecionada]}>{rotulo}</Text>
                 </TouchableOpacity>
               );
             })}
           </View>
 
-          {/* Separação visual do dinheiro */}
           <View style={styles.separadorDinheiro} />
-
-          {/* Recebimento em dinheiro */}
           <TouchableOpacity
-            style={[
-              styles.opcaoDinheiro,
-              dinheiroAtivo && styles.opcaoDinheiroAtiva,
-            ]}
-            onPress={alternarDinheiro}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: bloqueiaEdicao, selected: dinheiroAtivo }}
+            disabled={bloqueiaEdicao}
+            style={[styles.opcaoDinheiro, dinheiroAtivo && styles.opcaoDinheiroAtiva]}
+            onPress={() => alternarForma('DINHEIRO')}
           >
-            <Text
-              style={[
-                styles.textoDinheiro,
-                dinheiroAtivo && styles.textoDinheiroAtivo,
-              ]}
-            >
-              Dinheiro
-            </Text>
+            <Text style={[styles.textoDinheiro, dinheiroAtivo && styles.textoDinheiroAtivo]}>Dinheiro</Text>
           </TouchableOpacity>
 
-          {/* Valor recebido */}
-          <Text style={styles.rotuloCampo}>
-            Recebido
-          </Text>
-
+          <Text style={styles.rotuloCampo}>Valor entregue para calcular o troco</Text>
           <TextInput
-            style={[
-              styles.campoRecebido,
-              dinheiroAtivo && styles.campoRecebidoAtivo,
-            ]}
-            value={dinheiroAtivo ? `R$ ${valorRecebido || '0,00'}` : ''}
-            onChangeText={(texto) => {
-              setValorRecebido(formatarEntradaDinheiro(texto));
-            }}
+            accessibilityLabel="Valor entregue para calcular o troco"
+            style={[styles.campoRecebido, dinheiroAtivo && styles.campoRecebidoAtivo]}
+            value={dinheiroAtivo && valorEntregue ? `R$ ${valorEntregue}` : ''}
+            onChangeText={(texto) => onValorEntregue(formatarEntradaDinheiro(texto))}
             placeholder="R$ 0,00"
             placeholderTextColor="#A99EAC"
             keyboardType="numeric"
-            editable={dinheiroAtivo}
+            editable={dinheiroAtivo && !bloqueiaEdicao}
+            maxLength={17}
           />
 
-          {/* Troco */}
           <View style={styles.cabecalhoCampoTroco}>
-            <Text style={styles.rotuloCampoTroco}>
-              Troco
-            </Text>
-            {dinheiroAtivo && onAbrirTroco && (
-              <TouchableOpacity onPress={() => onAbrirTroco({ valorTotal })}>
+            <Text style={styles.rotuloCampoTroco}>Troco</Text>
+            {dinheiroAtivo && !bloqueiaEdicao && (
+              <TouchableOpacity accessibilityRole="button" onPress={onAbrirTroco}>
                 <Text style={styles.linkTroco}>Troco sem complicar ›</Text>
               </TouchableOpacity>
             )}
           </View>
-
-          <TouchableOpacity
-            style={styles.campoTroco}
-            onPress={() => {
-              if (dinheiroAtivo && onAbrirTroco) {
-                onAbrirTroco({ valorTotal });
-              }
-            }}
-            activeOpacity={dinheiroAtivo && onAbrirTroco ? 0.7 : 1}
-          >
+          <View style={styles.campoTroco}>
             <Text style={styles.valorTroco}>
-              {formatarPreco(dinheiroAtivo ? valorTroco : 0)}
+              {dinheiroAtivo && valorEntregue
+                ? diferencaTroco < 0
+                  ? `Falta ${formatarCentavos(-diferencaTroco)}`
+                  : formatarCentavos(diferencaTroco)
+                : '—'}
             </Text>
-          </TouchableOpacity>
+          </View>
         </View>
       </ScrollView>
 
-      {/* Botão de confirmação, sem funcionalidade nesta etapa */}
       <View style={styles.areaBotao}>
         <TouchableOpacity
-          style={styles.botaoConfirmar}
-          onPress={() => onConfirmarVenda({ valorTotal })}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: bloqueiaConfirmacao, busy: processando }}
+          disabled={bloqueiaConfirmacao}
+          style={[styles.botaoConfirmar, bloqueiaConfirmacao && styles.botaoDesativado]}
+          onPress={revisaoDesatualizada ? onAtualizarRevisao : onConfirmarVenda}
         >
-          <Text style={styles.textoBotaoConfirmar}>
-            Confirmar venda
-          </Text>
+          <Text style={styles.textoBotaoConfirmar}>{rotuloConfirmar}</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -281,6 +216,9 @@ const styles = StyleSheet.create({
     marginTop: 5,
     marginBottom: 18,
   },
+  mensagem: { marginBottom: espaco.x3 },
+  removerItem: { minHeight: medida.alvoMinimo, justifyContent: 'center', alignSelf: 'flex-start' },
+  botaoDesativado: { opacity: 0.5 },
   listaProdutos: {
     gap: 10,
   },

@@ -1,5 +1,6 @@
 package br.app.ergane.api.consistencia.service;
 
+import br.app.ergane.api.compartilhado.exception.OperacaoIdempotenteConflitanteException;
 import br.app.ergane.api.compartilhado.exception.RegraNegocioException;
 import br.app.ergane.api.compartilhado.security.ContextoConta;
 import br.app.ergane.api.consistencia.model.EstadoOperacao;
@@ -17,6 +18,8 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Garante um único efeito por chave de operação (RT03). Roda dentro da transação do comando:
@@ -45,23 +48,52 @@ public class OperacaoIdempotenteService {
         }
     }
 
-    /** Resultado de uma execução anterior com a mesma chave e conteúdo; vazio se a chave é nova. */
+    /** Recupera o resultado anterior ou reserva uma chave nova até o fim da transação. */
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<UUID> resultadoAnterior(TipoOperacao tipo, String chave, String hash) {
-        return repository.findByContaIdAndChave(contextoConta.getContaId(), chave)
-                .map(operacao -> {
-                    if (operacao.getTipo() != tipo || !operacao.getHashConteudo().equals(hash)) {
-                        throw new RegraNegocioException(
-                                "Erro! Este identificador de operação já foi usado com outros dados.");
-                    }
-                    return operacao.getResultadoId();
-                });
+        return reservarOuRecuperar(tipo, chave, hash).map(OperacaoIdempotente::getResultadoId);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void registrarConclusao(TipoOperacao tipo, String chave, String hash, UUID resultadoId) {
-        repository.save(new OperacaoIdempotente(contextoConta.getContaId(), chave, tipo, hash,
-                EstadoOperacao.CONCLUIDA, resultadoId, null));
+        buscar(tipo, chave, hash).concluir(resultadoId, null);
+    }
+
+    /** Executa um comando novo ou devolve a resposta armazenada originalmente. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public <T> T executar(TipoOperacao tipo, String chave, Object conteudo, Class<T> tipoResposta,
+                          Supplier<T> comando, Function<T, UUID> identificarResultado) {
+        String hash = calcularHash(conteudo);
+        Optional<OperacaoIdempotente> anterior = reservarOuRecuperar(tipo, chave, hash);
+        if (anterior.isPresent()) {
+            return json.readValue(anterior.get().getRespostaCanonica(), tipoResposta);
+        }
+
+        T resposta = comando.get();
+        buscar(tipo, chave, hash).concluir(identificarResultado.apply(resposta), json.writeValueAsString(resposta));
+        return resposta;
+    }
+
+    private Optional<OperacaoIdempotente> reservarOuRecuperar(TipoOperacao tipo, String chave, String hash) {
+        // O índice único faz a segunda transação aguardar o commit ou rollback da primeira.
+        if (repository.reservar(contextoConta.getContaId(), chave, tipo.name(), hash) == 1) {
+            return Optional.empty();
+        }
+
+        OperacaoIdempotente anterior = buscar(tipo, chave, hash);
+        if (anterior.getEstado() != EstadoOperacao.CONCLUIDA) {
+            throw new RegraNegocioException("Erro! Este identificador de operação ainda não tem um resultado.");
+        }
+        return Optional.of(anterior);
+    }
+
+    private OperacaoIdempotente buscar(TipoOperacao tipo, String chave, String hash) {
+        OperacaoIdempotente operacao = repository.findByContaIdAndChave(contextoConta.getContaId(), chave)
+                .orElseThrow(() -> new IllegalStateException("Operação idempotente não reservada."));
+        if (operacao.getTipo() != tipo || !operacao.getHashConteudo().equals(hash)) {
+            throw new OperacaoIdempotenteConflitanteException();
+        }
+        return operacao;
     }
 
 }

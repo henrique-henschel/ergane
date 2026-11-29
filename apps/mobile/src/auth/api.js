@@ -52,6 +52,7 @@ export function criarApi({ url, requisitar = fetch, permitirHttp = false }) {
         && dados.detail.trim();
       const erro = new Error(mensagem || mensagens[resposta.status] || 'O serviço está indisponível. Tente de novo.');
       erro.status = resposta.status;
+      if (typeof dados?.codigo === 'string') erro.codigo = dados.codigo;
       if (dados?.campos && typeof dados.campos === 'object') erro.campos = dados.campos;
       const espera = Number(resposta.headers.get('retry-after'));
       if (resposta.status === 429 && espera > 0) erro.tentarApos = espera;

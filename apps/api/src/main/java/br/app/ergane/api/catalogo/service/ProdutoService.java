@@ -28,6 +28,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -36,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -68,7 +70,7 @@ public class ProdutoService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Erro! Produto não encontrado."));
     }
 
-    /** UC06: novas seleções (encomenda, venda) só aceitam produto ativo da conta. */
+    /** UC06: novas seleções (ex.: encomenda) só aceitam produto ativo da conta. */
     @Transactional(readOnly = true)
     public Produto buscarAtivo(UUID id) {
         Produto produto = buscar(id);
@@ -76,6 +78,13 @@ public class ProdutoService {
             throw new RegraNegocioException("Erro! Produto arquivado não pode ser usado em novas operações.");
         }
         return produto;
+    }
+
+    /** Mantém os produtos estáveis até o fim da transação que registra a venda. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Map<UUID, Produto> buscarParaVenda(Set<UUID> ids) {
+        return produtoRepository.buscarParaVenda(contextoConta.getContaId(), ids).stream()
+                .collect(Collectors.toMap(Produto::getId, produto -> produto));
     }
 
     /** UC04: detalhe do produto com a situação da quantidade; arquivados também são consultáveis. */

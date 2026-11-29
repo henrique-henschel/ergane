@@ -114,8 +114,11 @@ class ArquivamentoProdutoTests {
                 .andExpect(status().isBadRequest());
         arquivar(alheio, 0, "op-3").andExpect(status().isNotFound());
 
-        assertThat(banco.queryForObject("SELECT count(*) FROM produtos WHERE arquivado_em IS NOT NULL",
-                Long.class)).isZero();
+        assertThat(banco.queryForObject(
+                "SELECT count(*) FROM produtos WHERE conta_id = ? AND arquivado_em IS NOT NULL",
+                Long.class, contaId)).isZero();
+        assertThat(banco.queryForObject("SELECT arquivado_em FROM produtos WHERE id = ?", Timestamp.class, alheio))
+                .isNull();
     }
 
     @Test
