@@ -289,6 +289,9 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
     detalharVenda(vendaId) {
       return comToken((token) => api.detalharVenda(token, vendaId));
     },
+    registrarRecebimento(dados) {
+      return comToken((token) => api.registrarRecebimento(token, dados));
+    },
     atualizar() {
       return executar('atualizar', () => registro ? sincronizar() : restaurar());
     },

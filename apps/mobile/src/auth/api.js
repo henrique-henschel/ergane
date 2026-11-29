@@ -86,5 +86,19 @@ export function criarApi({ url, requisitar = fetch, permitirHttp = false }) {
     },
     detalharVenda: (accessToken, vendaId) =>
       chamar(`/api/vendas/${encodeURIComponent(vendaId)}`, { accessToken }),
+
+    registrarRecebimento: (accessToken, dados) =>
+      chamar(
+        `/api/vendas/${encodeURIComponent(dados.vendaId)}/recebimentos`,
+        {
+          metodo: 'POST',
+          accessToken,
+          corpo: {
+            valor: dados.valor,
+            formaInformada: dados.formaInformada,
+            dataOcorrencia: dados.dataOcorrencia,
+          },
+        }
+      ),
   };
 }

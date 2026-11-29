@@ -167,6 +167,12 @@ export default function App() {
     setTelaAtual('detalheVenda');
   }
 
+  async function confirmarRecebimento(dados) {
+    await sessao.registrarRecebimento(dados);
+    setVendaSelecionada(null);
+    setTelaAtual('historicoVendas');
+  }
+
   function revisarVenda() {
     setTelaAtual('revisarVenda');
   }
@@ -216,6 +222,7 @@ export default function App() {
         <InformarRecebimento
           venda={vendaSelecionada}
           onVoltar={() => setTelaAtual('detalheVenda')}
+          onConfirmarRecebimento={confirmarRecebimento}
         />
       )}
 
