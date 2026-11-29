@@ -45,7 +45,7 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
     // Só uma operação pode usar e substituir o refresh token por vez.
     const pendente = fila.then(acao).finally(() => operacoes.delete(nome));
     operacoes.set(nome, pendente);
-    fila = pendente.catch(() => {});
+    fila = pendente.catch(() => { });
     return pendente;
   }
 
@@ -282,6 +282,12 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
         }
         await sincronizar();
       });
+    },
+    consultarVendas(filtros) {
+      return comToken((token) => api.listarVendas(token, filtros));
+    },
+    detalharVenda(vendaId) {
+      return comToken((token) => api.detalharVenda(token, vendaId));
     },
     atualizar() {
       return executar('atualizar', () => registro ? sincronizar() : restaurar());

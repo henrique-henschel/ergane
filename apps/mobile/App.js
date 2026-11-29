@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
+import { useSessao } from './src/auth/ProvedorSessao';
 
 import Produtos from './src/screens/gestao/Produtos';
 import DetalhesProdutos from './src/screens/gestao/DetalhesProdutos';
@@ -11,17 +12,22 @@ import EntradaScreen from './src/screens/EntradaScreen';
 import CombinacoesScreen from './src/screens/CombinacoesScreen';
 import VendaRegistradaScreen from './src/screens/venda/VendaRegistrada';
 import TrocoScreen from './src/screens/venda/TrocoScreen';
+import HistoricoVenda from './src/screens/venda/HistoricoVenda';
+import DetalheVenda from './src/screens/venda/DetalheVenda';
+import InformarRecebimento from './src/screens/venda/InformarRecebimento';
 
 import produtosIniciais from './src/mocks/produtos';
 
 
 export default function App() {
+  const sessao = useSessao();
   const [telaAtual, setTelaAtual] = useState('gestao');
   const [produtos, setProdutos] = useState(produtosIniciais);
   const [produtoSelecionado, setProdutoSelecionado] = useState(null);
   const [proximoRegistro, setProximoRegistro] = useState(1);
   const [vendaRegistrada, setVendaRegistrada] = useState(null);
-  
+  const [vendaSelecionada, setVendaSelecionada] = useState(null);
+
   const [filtros, setFiltros] = useState({
     nome: '',
     categoria: 'Todas',
@@ -103,9 +109,9 @@ export default function App() {
         return atual.map((item) =>
           item.produtoId === produto.id
             ? {
-                ...item,
-                quantidade: item.quantidade + 1,
-              }
+              ...item,
+              quantidade: item.quantidade + 1,
+            }
             : item
         );
       }
@@ -150,6 +156,15 @@ export default function App() {
     if (tela === 'vender') {
       setTelaAtual('vender');
     }
+
+    if (tela === 'historicoVendas' || tela === 'pedidos') {
+      setTelaAtual('historicoVendas');
+    }
+  }
+
+  function abrirDetalheVenda(venda) {
+    setVendaSelecionada(venda);
+    setTelaAtual('detalheVenda');
   }
 
   function revisarVenda() {
@@ -178,6 +193,31 @@ export default function App() {
       <StatusBar
         style={telaAtual === 'vendaRegistrada' ? 'light' : 'dark'}
       />
+
+      {telaAtual === 'historicoVendas' && (
+        <HistoricoVenda
+          consultarVendas={sessao.consultarVendas}
+          consultarDetalhe={sessao.detalharVenda}
+          onVoltar={() => setTelaAtual('gestao')}
+          onAbrirVenda={abrirDetalheVenda}
+          onNavegar={navegarPara}
+        />
+      )}
+
+      {telaAtual === 'detalheVenda' && vendaSelecionada && (
+        <DetalheVenda
+          venda={vendaSelecionada}
+          onVoltar={() => setTelaAtual('historicoVendas')}
+          onInformarRecebimento={() => setTelaAtual('informarRecebimento')}
+        />
+      )}
+
+      {telaAtual === 'informarRecebimento' && vendaSelecionada && (
+        <InformarRecebimento
+          venda={vendaSelecionada}
+          onVoltar={() => setTelaAtual('detalheVenda')}
+        />
+      )}
 
       {telaAtual === 'entrada' && (
         <EntradaScreen

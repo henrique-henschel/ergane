@@ -56,7 +56,12 @@ export function useOperacao() {
 
 export function Icone({ nome, cor, tamanho = medida.nav.icone }) {
   return (
-    <Svg width={tamanho} height={tamanho} viewBox="0 0 24 24" accessible={false}>
+    <Svg
+      width={tamanho}
+      height={tamanho}
+      viewBox="0 0 24 24"
+      accessible={Platform.OS === 'web' ? undefined : false}
+    >
       <Path
         d={ICONES_UI[nome] ?? ICONES_PRODUTO[nome]}
         fill="none"

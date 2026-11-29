@@ -14,9 +14,9 @@ const itens = [
     tela: 'inicio',
   },
   {
-    nome: 'Pedidos',
+    nome: 'Histórico',
     icone: require('../../assets/arquivo.png'),
-    tela: 'pedidos',
+    tela: 'historicoVendas',
   },
   {
     nome: 'Vender',
