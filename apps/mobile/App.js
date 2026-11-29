@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 
-import GestaoScreen from './src/screens/gestao/GestaoScreen';
+import Produtos from './src/screens/gestao/Produtos';
+import DetalhesProdutos from './src/screens/gestao/DetalhesProdutos';
 import CatalogoScreen from './src/screens/gestao/estoque/CatalogoScreen';
 import DetalhesScreen from './src/screens/gestao/estoque/DetalhesScreen';
 import Vender from './src/screens/venda/Vender';
@@ -71,20 +72,40 @@ export default function App() {
     setTelaAtual('detalhes');
   }
 
-  // UC03: ponto de entrada do cadastro. Para ligar um botão (ex.: "Novo produto" no Catálogo),
-  // basta repassar `() => abrirNovoProduto('catalogo')` à tela; "Voltar" retorna para a origem.
+  // UC03: ponto de entrada do cadastro. Para ligar um botão (ex.: "Novo produto" em Produtos),
+  // basta repassar `() => abrirNovoProduto('gestao')` à tela; "Voltar" retorna para a origem.
   function abrirNovoProduto(origem = telaAtual) {
     setOrigemNovoProduto(origem);
     setTelaAtual('novoProduto');
   }
 
-  // Após salvar na API, exibe o produto criado. O catálogo ainda é mockado (UC04),
+  // Após salvar na API, exibe o produto criado. A lista ainda é mockada (UC04),
   // então o produto também entra na lista local até a listagem vir da API.
   function concluirCadastroProduto(produtoApi, nomeCategoria) {
     const produto = paraProdutoDoCatalogo(produtoApi, nomeCategoria);
     setProdutos((atuais) => [produto, ...atuais.filter((item) => item.id !== produto.id)]);
     setProdutoSelecionado(produto);
-    setTelaAtual('detalhes');
+    setTelaAtual('detalheProduto');
+  }
+
+  function abrirDetalheProduto(produto) {
+    setProdutoSelecionado(produto);
+    setTelaAtual('detalheProduto');
+  }
+
+  function atualizarEstoqueProduto(produtoId, novaQuantidade) {
+    setProdutos((atual) =>
+      atual.map((item) =>
+        item.id === produtoId
+          ? { ...item, controlaEstoque: true, quantidade: novaQuantidade }
+          : item
+      )
+    );
+    setProdutoSelecionado((atual) =>
+      atual && atual.id === produtoId
+        ? { ...atual, controlaEstoque: true, quantidade: novaQuantidade }
+        : atual
+    );
   }
 
   function voltarInicio() {
@@ -141,7 +162,7 @@ export default function App() {
   }
 
   function navegarPara(tela) {
-    if (tela === 'gestao') {
+    if (tela === 'gestao' || tela === 'produtos') {
       setTelaAtual('gestao');
     }
 
@@ -187,12 +208,19 @@ export default function App() {
       )}
 
       {telaAtual === 'gestao' && (
-        <GestaoScreen
+        <Produtos
+          produtos={produtos}
           onAbrirCatalogo={abrirCatalogo}
-          onAbrirMetas={abrirMetas}
-          onAbrirTroco={abrirTroco}
-          onVoltarInicio={voltarInicio}
+          onSelecionarProduto={abrirDetalheProduto}
           onNavegar={navegarPara}
+        />
+      )}
+
+      {telaAtual === 'detalheProduto' && produtoSelecionado && (
+        <DetalhesProdutos
+          produto={produtoSelecionado}
+          onVoltar={() => setTelaAtual('gestao')}
+          onAjustarEstoque={atualizarEstoqueProduto}
         />
       )}
 

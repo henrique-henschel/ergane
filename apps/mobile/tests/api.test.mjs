@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { criarApi } from '../src/auth/api.js';
+
+test('envia os métodos, caminhos e credenciais previstos pelo contrato UC01', async () => {
+  const chamadas = [];
+  const api = criarApi({
+    url: 'https://ergane.example/',
+    requisitar: async (url, opcoes) => {
+      chamadas.push([
+        new URL(url).pathname,
+        opcoes.method ?? 'GET',
+        new Headers(opcoes.headers).get('Authorization'),
+        opcoes.body ? JSON.parse(opcoes.body) : null,
+      ]);
+      return Response.json({ contaId: 'conta-1' });
+    },
+  });
+
+  const credenciais = { email: 'teste@example.com', senha: 'senha-ficticia' };
+  const cadastro = { ...credenciais, nome: 'Pessoa Teste', nomeConta: 'Loja Teste' };
+  await api.cadastrar(cadastro);
+  await api.entrar(credenciais);
+  await api.renovar('refresh-ficticio');
+  await api.listarContas('acesso-ficticio');
+  await api.contaAtual('acesso-ficticio');
+  assert.deepEqual(await api.selecionar('acesso-ficticio', 'conta-1'), { contaId: 'conta-1' });
+  await api.revogar('acesso-ficticio');
+
+  assert.deepEqual(chamadas, [
+    ['/api/cadastros', 'POST', null, cadastro],
+    ['/api/sessoes', 'POST', null, credenciais],
+    ['/api/sessoes/renovacoes', 'POST', null, { refreshToken: 'refresh-ficticio' }],
+    ['/api/contas', 'GET', 'Bearer acesso-ficticio', null],
+    ['/api/sessoes/atual/conta', 'GET', 'Bearer acesso-ficticio', null],
+    ['/api/sessoes/atual/conta', 'PUT', 'Bearer acesso-ficticio', { contaId: 'conta-1' }],
+    ['/api/sessoes/atual/revogar', 'POST', 'Bearer acesso-ficticio', null],
+  ]);
+});
+
+test('preserva o status e os campos de validação de ProblemDetail', async () => {
+  const campos = { email: 'Informe um email válido.' };
+  const api = criarApi({
+    url: 'https://ergane.example',
+    requisitar: async () => Response.json({ status: 400, campos }, { status: 400 }),
+  });
+
+  await assert.rejects(api.cadastrar({}), { status: 400, campos });
+});
+
+test('lê o tempo de espera retornado com o bloqueio temporário de login', async () => {
+  const api = criarApi({
+    url: 'https://ergane.example',
+    requisitar: async () => Response.json({ status: 429 }, {
+      status: 429,
+      headers: { 'Retry-After': '30' },
+    }),
+  });
+
+  await assert.rejects(api.entrar({}), { status: 429, tentarApos: 30 });
+});
+
+test('mensagem de conexão orienta a retentativa sem expor o erro bruto', async () => {
+  const api = criarApi({
+    url: 'https://ergane.example',
+    requisitar: async () => { throw new Error('dados internos do transporte'); },
+  });
+
+  await assert.rejects(api.listarContas('acesso-ficticio'), {
+    message: 'Não foi possível conectar. Verifique sua internet e tente de novo.',
+  });
+});
