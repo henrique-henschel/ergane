@@ -19,7 +19,9 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 
 import AjustarEstoque from './AjustarEstoque';
+import { marca } from '../../../theme';
 import { useSessao } from '../../auth/ProvedorSessao';
+import { criarUseEstilos, useTema } from '../../hooks/useTema';
 import { ajustarQuantidadeProduto, arquivarProduto, buscarProduto, novaChaveOperacao } from '../../services/produtos';
 import { formatarPreco } from '../../utils/dinheiro';
 import {
@@ -30,13 +32,14 @@ import {
   textoOuNaoInformado,
 } from '../../utils/produtoExibicao';
 
+// Tipo do desenho → paleta da categoria em tema.categoria (tokens.md · "Categorias de produto")
 const PALETA_HERO = {
-  pastel: { fundo: '#FBE8CC', cor: '#9A5B13' },
-  coxinha: { fundo: '#FBE8CC', cor: '#9A5B13' },
-  talheres: { fundo: '#FBE8CC', cor: '#9A5B13' },
-  bebida: { fundo: '#E0ECFE', cor: '#2E66B8' },
-  doce: { fundo: '#FCE7F3', cor: '#A8385D' },
-  neutro: { fundo: '#EDEDEA', cor: '#5E5E5A' },
+  pastel: 'salgados',
+  coxinha: 'salgados',
+  talheres: 'salgados',
+  bebida: 'bebidas',
+  doce: 'doces',
+  neutro: 'outros',
 };
 
 function obterTipoIcone(produto) {
@@ -68,7 +71,7 @@ function obterTipoIcone(produto) {
   return 'neutro';
 }
 
-function IconeVoltar({ cor = '#171716' }) {
+function IconeVoltar({ cor }) {
   return (
     <View
       style={{
@@ -84,7 +87,7 @@ function IconeVoltar({ cor = '#171716' }) {
   );
 }
 
-function IconeEditar({ cor = '#171716' }) {
+function IconeEditar({ cor }) {
   return (
     <View style={{ width: 17, height: 17, alignItems: 'center', justifyContent: 'center' }}>
       <View
@@ -118,7 +121,7 @@ function IconeEditar({ cor = '#171716' }) {
   );
 }
 
-function IconeInfo({ cor = '#5B428A' }) {
+function IconeInfo({ cor }) {
   return (
     <View
       style={{
@@ -270,6 +273,8 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
     PlusJakartaSans_700Bold,
   });
   const { requisitar } = useSessao();
+  const tema = useTema();
+  const styles = useEstilos();
 
   const [produto, setProduto] = useState(produtoInicial);
   const [carregando, setCarregando] = useState(true);
@@ -315,7 +320,8 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
   const fontBold = fontesCarregadas ? 'PlusJakartaSans_700Bold' : undefined;
 
   const tipoIcone = obterTipoIcone(produto);
-  const paleta = PALETA_HERO[tipoIcone] || PALETA_HERO.neutro;
+  const [fundoHero, corHero] = tema.categoria[PALETA_HERO[tipoIcone] || 'outros'];
+  const paleta = { fundo: fundoHero, cor: corHero };
   const categoriaExibicao = produto.categoria || (produto.categoriaId ? 'Categoria' : 'Sem categoria');
 
   const estoque = estadoEstoque(produto.quantidade);
@@ -324,15 +330,15 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
   const estoqueEmAlerta = estoque.tipo === 'semEstoque' || estoque.tipo === 'baixo';
 
   let badgeTexto = 'Sem controle';
-  let badgeCor = '#5E5E5A';
+  let badgeCor = tema.tintaSuave;
   if (estoque.tipo === 'desconhecido') {
     badgeTexto = 'Saldo desconhecido';
   } else if (estoque.tipo === 'semEstoque') {
     badgeTexto = 'Sem estoque';
-    badgeCor = '#C43232';
+    badgeCor = tema.textoErro;
   } else if (possuiSaldo) {
     badgeTexto = `Restam ${formatarSaldo(estoque.saldo)}`;
-    badgeCor = estoqueEmAlerta ? '#C43232' : '#174E3B';
+    badgeCor = estoqueEmAlerta ? tema.textoErro : tema.link;
   }
 
   let rodapeEstoque = 'Ajustar · sem controle ativo';
@@ -389,7 +395,7 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
             accessibilityRole="button"
             accessibilityLabel="Voltar"
           >
-            <IconeVoltar cor="#171716" />
+            <IconeVoltar cor={tema.tinta} />
           </TouchableOpacity>
 
           {/* UC05: edita a versão mais recente carregada (arquivado também, ex.: trocar categoria) */}
@@ -401,7 +407,7 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
               accessibilityRole="button"
               accessibilityLabel="Editar produto"
             >
-              <IconeEditar cor="#171716" />
+              <IconeEditar cor={tema.tinta} />
             </TouchableOpacity>
           ) : null}
         </View>
@@ -560,7 +566,7 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
 
         {/* Aviso informativo inferior */}
         <View style={styles.cardAviso}>
-          <IconeInfo cor="#5B428A" />
+          <IconeInfo cor={tema.info[1]} />
           <Text style={[styles.cardAvisoTexto, fontMedium ? { fontFamily: fontMedium } : null]}>
             Mudar o preço vale para as próximas vendas. As vendas já registradas guardam o preço da época.
           </Text>
@@ -592,6 +598,8 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
 // UC06: sem protótipo no Figma; segue a confirmação em dois passos de "Excluir categoria" (CategoriaFormulario)
 function CartaoArquivar({ produto, onArquivado, fontes }) {
   const { requisitar } = useSessao();
+  const tema = useTema();
+  const styles = useEstilos();
   const [confirmando, setConfirmando] = useState(false);
   const [arquivando, setArquivando] = useState(false);
   const [erro, setErro] = useState(null);
@@ -665,7 +673,7 @@ function CartaoArquivar({ produto, onArquivado, fontes }) {
               accessibilityRole="button"
               accessibilityState={{ disabled: arquivando, busy: arquivando }}
             >
-              {arquivando ? <ActivityIndicator color="#FFFFFF" style={styles.indicador} /> : null}
+              {arquivando ? <ActivityIndicator color={tema.erro[0]} style={styles.indicador} /> : null}
               <Text style={[styles.botaoPerigoTexto, textoSemiBold]}>
                 {arquivando ? 'Arquivando…' : 'Arquivar'}
               </Text>
@@ -691,10 +699,12 @@ function CartaoArquivar({ produto, onArquivado, fontes }) {
   );
 }
 
-const styles = StyleSheet.create({
+// Cores do V4 (ProdutoDetalhe.png / EscuroProdutoDetalhe.png): cards em superfície sem sombra,
+// "Preço − custo" em lavanda nos dois temas, aviso em "info", alertas no par semântico de erro.
+const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F6F5F0',
+    backgroundColor: tema.fundo,
   },
   conteudo: {
     paddingHorizontal: 18,
@@ -711,14 +721,9 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000000',
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
   },
   heroCard: {
     height: 186,
@@ -732,7 +737,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 14,
     left: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 999,
@@ -754,17 +759,17 @@ const styles = StyleSheet.create({
   titulo: {
     fontSize: 27,
     fontWeight: '700',
-    color: '#171716',
+    color: tema.tinta,
     letterSpacing: -0.5,
   },
   subtitulo: {
     fontSize: 15,
-    color: '#7A7A75',
+    color: tema.tintaSuave,
     marginTop: 4,
     marginBottom: 20,
   },
   subtituloPreco: {
-    color: '#171716',
+    color: tema.tinta,
     fontWeight: '600',
   },
   metricasLinha: {
@@ -774,19 +779,14 @@ const styles = StyleSheet.create({
   },
   cardMetrica: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     borderRadius: 22,
     padding: 16,
-    shadowColor: '#000000',
-    shadowOpacity: 0.03,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
   },
   metricaRotulo: {
     fontSize: 12.5,
     fontWeight: '500',
-    color: '#7A7A75',
+    color: tema.tintaSuave,
   },
   metricaValorLinha: {
     flexDirection: 'row',
@@ -798,28 +798,28 @@ const styles = StyleSheet.create({
   metricaNumero: {
     fontSize: 31,
     fontWeight: '700',
-    color: '#171716',
+    color: tema.tinta,
     letterSpacing: -0.6,
   },
   metricaNumeroAlerta: {
-    color: '#C43232',
+    color: tema.textoErro,
   },
   metricaUnidade: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#171716',
+    color: tema.tinta,
   },
   metricaAcaoVerde: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#174E3B',
+    color: tema.link,
   },
   metricaRodapeCinza: {
     fontSize: 12,
-    color: '#7A7A75',
+    color: tema.tintaSuave,
   },
   cardMargem: {
-    backgroundColor: '#CBB6F2',
+    backgroundColor: marca.lavanda,
     borderRadius: 24,
     padding: 18,
     marginBottom: 14,
@@ -827,22 +827,22 @@ const styles = StyleSheet.create({
   cardMargemRotulo: {
     fontSize: 12.5,
     fontWeight: '600',
-    color: '#342250',
+    color: marca.lavandaTexto,
   },
   cardMargemValor: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#180E29',
+    color: marca.lavandaTexto,
     marginTop: 6,
     marginBottom: 6,
   },
   cardMargemDescricao: {
     fontSize: 12.5,
     lineHeight: 18,
-    color: '#3C285C',
+    color: marca.lavandaTexto,
   },
   cardErro: {
-    backgroundColor: '#FDECEC',
+    backgroundColor: tema.erro[0],
     borderRadius: 20,
     padding: 16,
     marginBottom: 14,
@@ -853,31 +853,26 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     fontWeight: '500',
-    color: '#8A1F1F',
+    color: tema.erro[1],
   },
   botaoTentar: {
     minHeight: 36,
     paddingHorizontal: 16,
     borderRadius: 999,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     justifyContent: 'center',
   },
   botaoTentarTexto: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#171716',
+    color: tema.tinta,
   },
   cardInformacoes: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     borderRadius: 22,
     paddingHorizontal: 16,
     paddingVertical: 4,
     marginBottom: 14,
-    shadowColor: '#000000',
-    shadowOpacity: 0.03,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
   },
   informacaoLinha: {
     flexDirection: 'row',
@@ -888,26 +883,26 @@ const styles = StyleSheet.create({
   },
   informacaoDivisor: {
     borderTopWidth: 1,
-    borderTopColor: '#F2F1EC',
+    borderTopColor: tema.linha,
   },
   informacaoRotulo: {
     fontSize: 13,
     fontWeight: '500',
-    color: '#7A7A75',
+    color: tema.tintaSuave,
   },
   informacaoValor: {
     flex: 1,
     textAlign: 'right',
     fontSize: 13,
     fontWeight: '600',
-    color: '#171716',
+    color: tema.tinta,
   },
   informacaoAusente: {
-    color: '#9A9A95',
+    color: tema.tintaFraca,
     fontWeight: '500',
   },
   cardAviso: {
-    backgroundColor: '#F2ECFA',
+    backgroundColor: tema.info[0],
     borderRadius: 20,
     padding: 16,
     flexDirection: 'row',
@@ -919,11 +914,11 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 18,
     fontWeight: '500',
-    color: '#4F3A75',
+    color: tema.info[1],
   },
   // Mesmos estilos do card "Excluir categoria" (CategoriaFormulario)
   cardArquivar: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     borderRadius: 20,
     padding: 16,
     gap: 10,
@@ -932,12 +927,12 @@ const styles = StyleSheet.create({
   tituloArquivar: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#141414',
+    color: tema.tinta,
   },
   textoArquivar: {
     fontSize: 12,
     lineHeight: 18,
-    color: '#6E6E6E',
+    color: tema.tintaSuave,
   },
   linhaConfirmacao: {
     flexDirection: 'row',
@@ -949,7 +944,7 @@ const styles = StyleSheet.create({
   botaoSecundario: {
     minHeight: 44,
     borderRadius: 22,
-    backgroundColor: '#F2F1EC',
+    backgroundColor: tema.elevada,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 18,
@@ -957,23 +952,23 @@ const styles = StyleSheet.create({
   botaoSecundarioTexto: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#141414',
+    color: tema.tinta,
   },
   textoPerigo: {
-    color: '#B3261E',
+    color: tema.textoErro,
   },
   botaoPerigo: {
     flexDirection: 'row',
     minHeight: 44,
     borderRadius: 22,
-    backgroundColor: '#B3261E',
+    backgroundColor: tema.erro[1],
     alignItems: 'center',
     justifyContent: 'center',
   },
   botaoPerigoTexto: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: tema.erro[0],
   },
   botaoOcupado: {
     opacity: 0.7,
@@ -981,4 +976,4 @@ const styles = StyleSheet.create({
   indicador: {
     marginRight: 10,
   },
-});
+}));
