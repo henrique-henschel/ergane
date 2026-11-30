@@ -40,6 +40,12 @@ class ModelosIaTests {
     }
 
     @Test
+    void carregaPromptDeSistemaDaErganeAi() {
+        String instrucoes = new ModelosIa(new MockEnvironment()).instrucoes().text();
+        assertThat(instrucoes).startsWith("Você é a Ergane AI").contains("Não peça senhas");
+    }
+
+    @Test
     void adaptadorAnthropicEntregaFragmentoEnquantoRespostaHttpContinuaAberta() throws Exception {
         String inicio = evento("message_start", """
                 {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant",
@@ -103,13 +109,10 @@ class ModelosIaTests {
             Thread.startVirtualThread(() -> {
                 try {
                     modelo.chat("Olá", new StreamingChatResponseHandler() {
-                        @Override
-                        public void onPartialResponse(String texto) {
-                            primeiroFragmento.complete(texto);
-                        }
-
+                        // ConversaIa depende desta variante: o contexto traz o handle de cancelamento.
                         @Override
                         public void onPartialResponse(PartialResponse trecho, PartialResponseContext contexto) {
+                            assertThat(contexto.streamingHandle()).isNotNull();
                             primeiroFragmento.complete(trecho.text());
                         }
 

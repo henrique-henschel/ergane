@@ -1,18 +1,25 @@
 package br.app.ergane.api.inteligencia.websocket;
 
+import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.model.anthropic.AnthropicStreamingChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.googleai.GoogleAiGeminiStreamingChatModel;
 import org.springframework.core.env.Environment;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Locale;
 
 @Component
 class ModelosIa {
     private static final Duration TIMEOUT = Duration.ofSeconds(45);
+    private static final String PROMPT = "prompts/ergane-ai.md";
     private final StreamingChatModel modelo;
+    private final SystemMessage instrucoes = carregarInstrucoes();
 
     ModelosIa(Environment ambiente) {
         String provedor = ambiente.getProperty("ergane.ia.provedor", "desativado").strip().toLowerCase(Locale.ROOT);
@@ -36,5 +43,17 @@ class ModelosIa {
 
     StreamingChatModel obter() {
         return modelo;
+    }
+
+    SystemMessage instrucoes() {
+        return instrucoes;
+    }
+
+    private static SystemMessage carregarInstrucoes() {
+        try {
+            return SystemMessage.from(new ClassPathResource(PROMPT).getContentAsString(StandardCharsets.UTF_8).strip());
+        } catch (IOException ex) {
+            throw new UncheckedIOException("Prompt da Ergane AI não encontrado: " + PROMPT, ex);
+        }
     }
 }
