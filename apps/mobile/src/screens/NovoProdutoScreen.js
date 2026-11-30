@@ -7,9 +7,9 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -17,6 +17,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   useFonts,
@@ -28,6 +29,7 @@ import {
 
 import { useSessao } from '../auth/ProvedorSessao';
 import { criarUseEstilos, useTema } from '../hooks/useTema';
+import { useProtegerFormulario } from '../hooks/useProtegerFormulario';
 import { listarCategorias } from '../services/categorias';
 import { cadastrarProduto, editarProduto, novaChaveOperacao } from '../services/produtos';
 import { formatarEntradaData, paraDataApi } from '../utils/data';
@@ -74,12 +76,17 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
   const styles = useEstilos();
   const CORES = useCores();
 
-  const [formulario, setFormulario] = useState(() =>
+  const [formularioInicial] = useState(() =>
     editando ? paraFormularioProduto(produtoEmEdicao) : FORMULARIO_VAZIO
   );
+  const [formulario, setFormulario] = useState(formularioInicial);
   const [erros, setErros] = useState({});
   const [erroGeral, setErroGeral] = useState(null);
   const [salvando, setSalvando] = useState(false);
+  const liberarSaida = useProtegerFormulario({
+    alterado: Object.keys(FORMULARIO_VAZIO).some((campo) => formulario[campo] !== formularioInicial[campo]),
+    ocupado: salvando,
+  });
   // Na edição, "Mais detalhes" já abre se algum desses campos estiver preenchido
   const [maisDetalhes, setMaisDetalhes] = useState(() =>
     CAMPOS_MAIS_DETALHES.some((campo) => editando && produtoEmEdicao[campo])
@@ -219,6 +226,7 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
     }
 
     enviando.current = true;
+    Keyboard.dismiss();
     setSalvando(true);
     setErros({});
     setErroGeral(null);
@@ -230,6 +238,7 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
         : await cadastrarProduto(requisitar, dados, tentativa.current.chave);
       tentativa.current = null;
       const categoria = categorias.lista.find((item) => item.id === produto.categoriaId);
+      if (onProdutoSalvo) liberarSaida();
       onProdutoSalvo?.(produto, categoria?.nome ?? null);
     } catch (erro) {
       exibirErrosDaApi(erro);
@@ -241,7 +250,7 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
 
   if (!fontesCarregadas) {
     return (
-      <SafeAreaView style={[styles.container, styles.centralizado]}>
+      <SafeAreaView edges={['bottom']} style={[styles.container, styles.centralizado]}>
         <ActivityIndicator color={CORES.texto} />
       </SafeAreaView>
     );
@@ -252,7 +261,7 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
   const { icone, palavra } = sugerirIcone(formulario.nome);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['bottom']} style={styles.container}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -260,12 +269,15 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
         <ScrollView
           contentContainerStyle={styles.conteudo}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.cabecalho}>
             <TouchableOpacity
               style={styles.botaoVoltar}
               onPress={onVoltar}
+              disabled={salvando}
+              accessibilityState={{ disabled: salvando }}
               accessibilityRole="button"
               accessibilityLabel="Voltar"
             >

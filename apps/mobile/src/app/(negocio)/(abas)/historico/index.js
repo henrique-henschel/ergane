@@ -4,11 +4,13 @@ import HistoricoVenda from '../../../../screens/venda/HistoricoVenda';
 
 function navegarPara(aba) {
   if (aba === 'historicoVendas') {
-    router.dismissTo('/historico');
+    return;
   } else if (aba === 'produtos' || aba === 'inicio') {
     router.dismissTo('/produtos');
   } else if (aba === 'vender') {
     router.dismissTo('/vender');
+  } else if (aba === 'ajustes') {
+    router.navigate('/ajustes');
   }
 }
 

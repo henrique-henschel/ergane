@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
     FlatList,
     Modal,
+    Pressable,
     SafeAreaView,
     ScrollView,
     Share,
@@ -12,6 +13,8 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+import { useMovimentoReduzido } from '../../hooks/useMovimentoReduzido';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BarraNavegacaoFlutuante } from '../gestao/Produtos';
 
 const periodos = [
@@ -108,6 +111,10 @@ export default function VendasIntegrada({
     const [recarregar, setRecarregar] = useState(0);
     const [detalhe, setDetalhe] = useState(null);
     const [carregandoDetalhe, setCarregandoDetalhe] = useState(false);
+    const consultaDetalheAtual = useRef(null);
+    const { bottom } = useSafeAreaInsets();
+    const movimentoReduzido = useMovimentoReduzido();
+    const animacaoModal = movimentoReduzido ? 'none' : 'slide';
 
     const { de, ate } = periodoOrigem ?? {};
     const periodo = useMemo(() => periodoAtivo === 'origem' ? { de, ate } : obterPeriodo(periodoAtivo), [periodoAtivo, de, ate]);
@@ -128,6 +135,8 @@ export default function VendasIntegrada({
     useEffect(() => {
         onPersistirEstado?.({ periodoAtivo, situacao, pagamento, pagina });
     }, [onPersistirEstado, periodoAtivo, situacao, pagamento, pagina]);
+
+    useEffect(() => () => { consultaDetalheAtual.current = null; }, []);
 
     useEffect(() => {
         let ativo = true;
@@ -175,16 +184,26 @@ export default function VendasIntegrada({
             return;
         }
 
+        const consulta = {};
+        consultaDetalheAtual.current = consulta;
         setDetalhe(null);
         setCarregandoDetalhe(true);
         try {
             const dados = await consultarDetalhe(venda.id);
-            setDetalhe(dados);
+            if (consultaDetalheAtual.current === consulta) setDetalhe(dados);
         } catch (falha) {
-            Alert.alert('Não foi possível abrir a venda', falha.message);
+            if (consultaDetalheAtual.current === consulta) {
+                Alert.alert('Não foi possível abrir a venda', falha.message);
+            }
         } finally {
-            setCarregandoDetalhe(false);
+            if (consultaDetalheAtual.current === consulta) setCarregandoDetalhe(false);
         }
+    }
+
+    function fecharDetalhe() {
+        consultaDetalheAtual.current = null;
+        setCarregandoDetalhe(false);
+        setDetalhe(null);
     }
 
     async function exportarPagina() {
@@ -448,7 +467,7 @@ export default function VendasIntegrada({
 
     return (
         <SafeAreaView style={styles.container}>
-            {erro ? <Text style={styles.faixaErro}>{erro}</Text> : null}
+            {erro ? <Text accessibilityLiveRegion="polite" style={styles.faixaErro}>{erro}</Text> : null}
             <FlatList
                 data={registros}
                 keyExtractor={(item) => String(item.id)}
@@ -462,7 +481,7 @@ export default function VendasIntegrada({
                         </Text>
                     </View>
                 }
-                contentContainerStyle={styles.conteudo}
+                contentContainerStyle={[styles.conteudo, { paddingBottom: 112 + bottom }]}
                 showsVerticalScrollIndicator={false}
                 refreshing={carregando}
                 onRefresh={() => setRecarregar((valor) => valor + 1)}
@@ -471,13 +490,14 @@ export default function VendasIntegrada({
             <Modal
                 visible={filtrosAbertos}
                 transparent
-                animationType="slide"
+                animationType={animacaoModal}
                 onRequestClose={() => setFiltrosAbertos(false)}>
                 <View style={styles.fundoModal}>
-                    <View style={styles.modal}>
+                    <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={() => setFiltrosAbertos(false)} />
+                    <ScrollView style={styles.rolagemModal} contentContainerStyle={styles.modal} accessibilityViewIsModal>
                         <View style={styles.cabecalhoModal}>
-                            <Text style={styles.tituloModal}>Filtrar vendas</Text>
-                            <TouchableOpacity onPress={() => setFiltrosAbertos(false)}>
+                            <Text accessibilityRole="header" style={styles.tituloModal}>Filtrar vendas</Text>
+                            <TouchableOpacity accessibilityRole="button" style={styles.alvoFechar} onPress={() => setFiltrosAbertos(false)}>
                                 <Text style={styles.fecharModal}>Fechar</Text>
                             </TouchableOpacity>
                         </View>
@@ -494,28 +514,30 @@ export default function VendasIntegrada({
                             setPagamentoRascunho
                         )}
                         <TouchableOpacity
+                            accessibilityRole="button"
                             style={styles.botaoAplicar}
                             onPress={aplicarFiltros}>
                             <Text style={styles.textoBotaoAplicar}>Aplicar filtros</Text>
                         </TouchableOpacity>
-                    </View>
+                    </ScrollView>
                 </View>
             </Modal>
 
             <Modal
                 visible={carregandoDetalhe || Boolean(detalhe)}
                 transparent
-                animationType="slide"
-                onRequestClose={() => setDetalhe(null)}>
+                animationType={animacaoModal}
+                onRequestClose={fecharDetalhe}>
                 <View style={styles.fundoModal}>
-                    <View style={styles.modal}>
+                    <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={fecharDetalhe} />
+                    <ScrollView style={styles.rolagemModal} contentContainerStyle={styles.modal} accessibilityViewIsModal>
                         <View style={styles.cabecalhoModal}>
-                            <Text style={styles.tituloModal}>
+                            <Text accessibilityRole="header" style={styles.tituloModal}>
                                 {detalhe
                                     ? `Venda #${idCurto(detalhe.id)}`
                                     : 'Carregando venda…'}
                             </Text>
-                            <TouchableOpacity onPress={() => setDetalhe(null)}>
+                            <TouchableOpacity accessibilityRole="button" style={styles.alvoFechar} onPress={fecharDetalhe}>
                                 <Text style={styles.fecharModal}>Fechar</Text>
                             </TouchableOpacity>
                         </View>
@@ -548,7 +570,7 @@ export default function VendasIntegrada({
                                 </Text>
                             </View>
                         ) : null}
-                    </View>
+                    </ScrollView>
                 </View>
             </Modal>
             <BarraNavegacaoFlutuante abaAtiva="historicoVendas" onNavegar={onNavegar} />
@@ -757,7 +779,9 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
     },
-    tituloModal: { color: '#111216', fontSize: 19, fontWeight: '700' },
+    rolagemModal: { flexGrow: 0, flexShrink: 1, borderRadius: 26 },
+    tituloModal: { flexShrink: 1, color: '#111216', fontSize: 19, fontWeight: '700' },
+    alvoFechar: { minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center' },
     fecharModal: { color: '#737577', fontSize: 14 },
     rotuloFiltro: {
         marginBottom: 9,

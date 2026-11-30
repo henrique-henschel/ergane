@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useIsFocused } from 'expo-router';
 import { Keyboard, StyleSheet, View } from 'react-native';
 
 import { espaco, grade } from '../../../theme';
+import { useProtegerFormulario } from '../../hooks/useProtegerFormulario';
 import {
   Botao,
   Campo,
@@ -58,11 +60,17 @@ function useFormulario(iniciais, errosIniciais) {
     return operacao.executar(() => acao(valores));
   }
 
-  return { ...operacao, campo, enviar };
+  return {
+    ...operacao,
+    campo,
+    enviar,
+    alterado: Object.keys(iniciais).some((nome) => valores[nome] !== iniciais[nome]),
+  };
 }
 
 export function Entrar({ onVoltar, onEntrar, onBiometria, mensagem }) {
   const form = useFormulario({ email: '', senha: '' });
+  const senhaRef = useRef(null);
 
   function enviar() {
     form.enviar(
@@ -92,9 +100,11 @@ export function Entrar({ onVoltar, onEntrar, onBiometria, mensagem }) {
       <Titulo titulo="Que bom te ver" subtitulo="Entre com o e-mail da sua conta." />
       <View style={styles.formulario}>
         {mensagem && <Nota>{mensagem}</Nota>}
-        <Campo rotulo="E-mail" {...propsEmail} {...form.campo('email')} />
+        <Campo rotulo="E-mail" {...propsEmail} {...form.campo('email')}
+          returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => senhaRef.current?.focus()} />
         <Campo
           rotulo="Senha"
+          inputRef={senhaRef}
           senha
           autoComplete="current-password"
           returnKeyType="go"
@@ -109,11 +119,15 @@ export function Entrar({ onVoltar, onEntrar, onBiometria, mensagem }) {
 }
 
 export function CriarConta({ onVoltar, onContinuar, dados, errosIniciais }) {
+  const emailRef = useRef(null);
+  const senhaRef = useRef(null);
   const form = useFormulario({
     nome: dados?.nome ?? '',
     email: dados?.email ?? '',
     senha: dados?.senha ?? '',
   }, errosIniciais);
+  const emFoco = useIsFocused();
+  useProtegerFormulario({ alterado: emFoco && form.alterado, ocupado: false });
 
   function enviar() {
     form.enviar(
@@ -138,10 +152,13 @@ export function CriarConta({ onVoltar, onContinuar, dados, errosIniciais }) {
       <EtapasCadastro etapa={1} />
       <Titulo titulo="Vamos criar sua conta" subtitulo="Leva menos de um minuto." />
       <View style={styles.formulario}>
-        <Campo rotulo="Seu nome" autoComplete="name" autoCapitalize="words" {...form.campo('nome')} />
-        <Campo rotulo="E-mail" {...propsEmail} {...form.campo('email')} />
+        <Campo rotulo="Seu nome" autoComplete="name" autoCapitalize="words" {...form.campo('nome')}
+          returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => emailRef.current?.focus()} />
+        <Campo rotulo="E-mail" inputRef={emailRef} {...propsEmail} {...form.campo('email')}
+          returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => senhaRef.current?.focus()} />
         <Campo
           rotulo="Crie uma senha"
+          inputRef={senhaRef}
           senha
           autoComplete="new-password"
           placeholder="Mínimo de 8 caracteres"
@@ -158,6 +175,7 @@ export function CriarConta({ onVoltar, onContinuar, dados, errosIniciais }) {
 
 export function CriarNegocio({ onVoltar, onCriar, nomeInicial }) {
   const form = useFormulario({ nomeConta: nomeInicial ?? '' });
+  const liberarSaida = useProtegerFormulario({ alterado: form.alterado, ocupado: form.carregando });
 
   function enviar() {
     form.enviar(
@@ -166,7 +184,7 @@ export function CriarNegocio({ onVoltar, onCriar, nomeInicial }) {
           ? 'Informe um nome de até 100 caracteres.'
           : undefined,
       }),
-      ({ nomeConta }) => onCriar(nomeConta.trim()),
+      ({ nomeConta }) => onCriar(nomeConta.trim(), liberarSaida),
     );
   }
 
