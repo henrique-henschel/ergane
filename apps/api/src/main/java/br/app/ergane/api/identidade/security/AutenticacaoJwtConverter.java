@@ -31,7 +31,9 @@ public class AutenticacaoJwtConverter implements Converter<Jwt, AbstractAuthenti
         try {
             UsuarioAutenticado usuario = validacaoSessaoService.validar(UUID.fromString(jwt.getSubject()),
                     UUID.fromString(jwt.getClaimAsString("sid")), UUID.fromString(jwt.getId()));
-            return UsernamePasswordAuthenticationToken.authenticated(usuario, null, List.of());
+            var autenticacao = UsernamePasswordAuthenticationToken.authenticated(usuario, null, List.of());
+            autenticacao.setDetails(jwt.getExpiresAt());
+            return autenticacao;
         } catch (FalhaAutenticacaoException | IllegalArgumentException | NullPointerException ex) {
             throw new OAuth2AuthenticationException(new OAuth2Error("invalid_token"), "Credencial inválida.");
         } catch (DataAccessException | TransactionException ex) {
