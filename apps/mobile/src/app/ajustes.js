@@ -6,19 +6,21 @@ import { useSessao } from '../auth/ProvedorSessao';
 import Ajustes, { DetalheAjuste } from '../screens/ajustes/Ajustes';
 
 function navegar(destino) {
-  if (destino === 'ajustes') return;
-  if (destino === 'vender') {
-    router.dismissTo('/vender');
-    return;
-  }
-  if (destino === 'produtos' || destino === 'inicio') router.dismissTo('/produtos');
+  if (destino === 'inicio' || destino === 'produtos') router.dismissTo('/' + destino);
+  else if (destino !== 'ajustes') router.push('/' + destino);
 }
 
 function AjustesDoNegocio({ sessao }) {
   const { tela, detalhe, tema } = useAjustes(sessao, navegar);
   return (
     <>
-      <Ajustes {...tela} />
+      <Ajustes {...tela} acoes={{
+        ...tela.acoes,
+        desenvolvedor: () => navegar('desenvolvedor'),
+        trocarNegocio: sessao.contas.length > 1 ? () => navegar('trocar-negocio') : undefined,
+        avanca: () => navegar('avanca'),
+        sincronizacao: () => navegar('sincronizacao'),
+      }} />
       {detalhe && <DetalheAjuste tema={tema} {...detalhe} />}
     </>
   );

@@ -140,7 +140,7 @@ export default function Alertas() {
         <View style={styles.cabecalho}>
           <Pressable accessibilityRole="button" accessibilityLabel="Voltar"
             style={[styles.botaoIcone, { backgroundColor: tema.superficie }]}
-            onPress={() => router.canGoBack() ? router.back() : router.replace('/produtos')}>
+            onPress={() => router.canGoBack() ? router.back() : router.replace('/inicio')}>
             <MaterialCommunityIcons name="chevron-left" size={medida.nav.icone} color={tema.tinta} />
           </Pressable>
           <Text accessibilityRole="header" style={[tipo.secao, styles.titulo, { color: tema.tinta }]}>Avisos</Text>

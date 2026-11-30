@@ -11,11 +11,11 @@ export default function RotaTrocarNegocio() {
       contas={contas}
       onSelecionar={async (contaId) => {
         await selecionar(contaId);
-        router.dismissTo('/produtos');
+        router.dismissTo('/inicio');
       }}
       onAtualizar={atualizar}
       onSair={sair}
-      onVoltar={() => router.dismissTo('/produtos')}
+      onVoltar={() => router.dismissTo('/ajustes')}
     />
   );
 }

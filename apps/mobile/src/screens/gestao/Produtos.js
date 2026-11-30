@@ -2,33 +2,25 @@ import { useEffect, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ActivityIndicator,
-  Platform,
-  SafeAreaView,
   ScrollView,
   RefreshControl,
-  StatusBar,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import {
-  useFonts,
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-} from '@expo-google-fonts/plus-jakarta-sans';
 
-import { SELOS, grade, sombra } from '../../../theme';
+import { SELOS, espaco, grade, medida, numero, raio, tipo } from '../../../theme';
+import BarraNavegacao from '../../components/BarraNavegacao';
 import { useSessao } from '../../auth/ProvedorSessao';
 import { criarUseEstilos, useTema } from '../../hooks/useTema';
 import { listarCategorias } from '../../services/categorias';
 import { listarProdutos } from '../../services/produtos';
 import { FILTROS_PRODUTOS_INICIAIS, filtrosProdutosAtivos } from '../../utils/filtrosProdutos';
 import { estadoEstoque, paraProdutoDasTelas } from '../../utils/produtoExibicao';
-import { formatarPreco } from '../../utils/dinheiro';
+import { formatarCentavos, paraCentavos } from '../../utils/dinheiro';
+import { Icone } from '../acesso/componentes';
 
 // UC04: filtro pela situação da quantidade (D03 pendente: só descreve o estado registrado)
 const OPCOES_ESTOQUE = [
@@ -104,42 +96,6 @@ function IconeEtiqueta({ cor }) {
         }}
       >
         <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: cor }} />
-      </View>
-    </View>
-  );
-}
-
-function IconeCaixa({ cor, tamanho = 16 }) {
-  const largura = tamanho;
-  const altura = tamanho * 0.92;
-  return (
-    <View style={{ width: largura, height: altura, alignItems: 'center', justifyContent: 'center' }}>
-      <View
-        style={{
-          width: largura - 2,
-          height: altura - 2,
-          borderWidth: 1.6,
-          borderColor: cor,
-          borderRadius: 3.5,
-          overflow: 'hidden',
-          alignItems: 'center',
-        }}
-      >
-        <View
-          style={{
-            width: '100%',
-            height: 1.4,
-            backgroundColor: cor,
-            marginTop: Math.round(altura * 0.28),
-          }}
-        />
-        <View
-          style={{
-            width: 1.4,
-            height: Math.round(altura * 0.52),
-            backgroundColor: cor,
-          }}
-        />
       </View>
     </View>
   );
@@ -319,113 +275,6 @@ function IconeProduto({ tipo }) {
   );
 }
 
-function IconeNavInicio({ cor }) {
-  return (
-    <View style={{ width: 20, height: 19, alignItems: 'center', justifyContent: 'flex-end' }}>
-      <View
-        style={{
-          width: 11,
-          height: 11,
-          borderTopWidth: 1.7,
-          borderLeftWidth: 1.7,
-          borderColor: cor,
-          transform: [{ rotate: '45deg' }],
-          marginBottom: -6,
-        }}
-      />
-      <View
-        style={{
-          width: 13,
-          height: 10,
-          borderLeftWidth: 1.7,
-          borderRightWidth: 1.7,
-          borderBottomWidth: 1.7,
-          borderColor: cor,
-          borderBottomLeftRadius: 2,
-          borderBottomRightRadius: 2,
-          alignItems: 'center',
-          justifyContent: 'flex-end',
-        }}
-      >
-        <View
-          style={{
-            width: 4.5,
-            height: 5,
-            borderTopWidth: 1.5,
-            borderLeftWidth: 1.5,
-            borderRightWidth: 1.5,
-            borderColor: cor,
-            borderTopLeftRadius: 1.5,
-            borderTopRightRadius: 1.5,
-          }}
-        />
-      </View>
-    </View>
-  );
-}
-
-function IconeNavVender({ cor }) {
-  return (
-    <View
-      style={{
-        width: 19,
-        height: 19,
-        borderRadius: 9.5,
-        borderWidth: 1.6,
-        borderColor: cor,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <IconeMais cor={cor} tamanho={8} />
-    </View>
-  );
-}
-
-function IconeNavAnalises({ cor }) {
-  return (
-    <View style={{ width: 18, height: 17, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 3 }}>
-      <View style={{ width: 2, height: 7, backgroundColor: cor, borderRadius: 1 }} />
-      <View style={{ width: 2, height: 14, backgroundColor: cor, borderRadius: 1 }} />
-      <View style={{ width: 2, height: 10, backgroundColor: cor, borderRadius: 1 }} />
-    </View>
-  );
-}
-
-// `fundo` preenche os botões dos controles deslizantes com a cor de trás do ícone.
-function IconeNavAjustes({ cor, fundo }) {
-  return (
-    <View style={{ width: 18, height: 16, justifyContent: 'center', gap: 5 }}>
-      <View style={{ height: 1.6, width: 16, backgroundColor: cor, borderRadius: 1, justifyContent: 'center' }}>
-        <View
-          style={{
-            width: 5,
-            height: 5,
-            borderRadius: 2.5,
-            backgroundColor: fundo,
-            borderWidth: 1.5,
-            borderColor: cor,
-            marginLeft: 3,
-          }}
-        />
-      </View>
-      <View style={{ height: 1.6, width: 16, backgroundColor: cor, borderRadius: 1, justifyContent: 'center' }}>
-        <View
-          style={{
-            width: 5,
-            height: 5,
-            borderRadius: 2.5,
-            backgroundColor: fundo,
-            borderWidth: 1.5,
-            borderColor: cor,
-            marginLeft: 9,
-          }}
-        />
-      </View>
-    </View>
-  );
-}
-
 function IconeVoltar({ cor }) {
   return (
     <View
@@ -443,13 +292,13 @@ function IconeVoltar({ cor }) {
 }
 
 // UC04: estado vazio do catálogo (negócio ainda sem produtos), conforme o protótipo
-function CatalogoVazio({ onVoltar, onCadastrar, onNavegar, atualizacao, fontRegular, fontMedium, fontSemiBold, fontBold }) {
+function CatalogoVazio({ onVoltar, onCadastrar, atualizacao }) {
   const { bottom } = useSafeAreaInsets();
   const tema = useTema();
   const styles = useEstilos();
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={[styles.vazioConteudo, { paddingBottom: grade.rodapeComNav + bottom }]}
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={[styles.vazioConteudo, { paddingBottom: Math.max(bottom, espaco.x6) }]}
         showsVerticalScrollIndicator={false} refreshControl={atualizacao}>
         <View style={styles.vazioTopo}>
           {onVoltar ? (
@@ -467,7 +316,7 @@ function CatalogoVazio({ onVoltar, onCadastrar, onNavegar, atualizacao, fontRegu
           )}
           <Text
             accessibilityRole="header"
-            style={[styles.vazioTituloTopo, fontSemiBold ? { fontFamily: fontSemiBold } : null]}
+            style={styles.vazioTituloTopo}
           >
             Produtos
           </Text>
@@ -492,10 +341,10 @@ function CatalogoVazio({ onVoltar, onCadastrar, onNavegar, atualizacao, fontRegu
           </View>
         </View>
 
-        <Text style={[styles.vazioTitulo, fontBold ? { fontFamily: fontBold } : null]}>
+        <Text style={styles.vazioTitulo}>
           Seu catálogo começa aqui
         </Text>
-        <Text style={[styles.vazioTexto, fontRegular ? { fontFamily: fontRegular } : null]}>
+        <Text style={styles.vazioTexto}>
           Cadastre o que você vende para registrar vendas com um toque e acompanhar o estoque.
         </Text>
 
@@ -508,66 +357,11 @@ function CatalogoVazio({ onVoltar, onCadastrar, onNavegar, atualizacao, fontRegu
           accessibilityRole="button"
         >
           <IconeMais cor={tema.ctaIcone} tamanho={12} />
-          <Text style={[styles.vazioTextoCadastrar, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+          <Text style={styles.vazioTextoCadastrar}>
             Cadastrar primeiro produto
           </Text>
         </TouchableOpacity>
       </ScrollView>
-      <BarraNavegacaoFlutuante onNavegar={onNavegar} fontMedium={fontMedium} fontSemiBold={fontSemiBold} />
-    </SafeAreaView>
-  );
-}
-
-export function BarraNavegacaoFlutuante({ abaAtiva = 'produtos', onNavegar, fontMedium, fontSemiBold }) {
-  const { bottom } = useSafeAreaInsets();
-  const tema = useTema();
-  const styles = useEstilos();
-  const abas = [
-    { id: 'inicio', rotulo: 'Início' },
-    { id: 'vender', rotulo: 'Vender' },
-    { id: 'produtos', rotulo: 'Produtos' },
-    { id: 'historicoVendas', rotulo: 'Histórico' },
-    { id: 'ajustes', rotulo: 'Ajustes' },
-  ];
-
-  function renderIcone(id, ativo) {
-    const cor = ativo ? tema.destaqueTexto : tema.navInativo;
-    if (id === 'inicio') return <IconeNavInicio cor={cor} />;
-    if (id === 'vender') return <IconeNavVender cor={cor} />;
-    if (id === 'produtos') return <IconeCaixa cor={cor} tamanho={18} />;
-    if (id === 'historicoVendas') return <IconeNavAnalises cor={cor} />;
-    return <IconeNavAjustes cor={cor} fundo={ativo ? tema.destaque : tema.superficie} />;
-  }
-
-  return (
-    <View style={[styles.dockContainer, { bottom: Math.max(16, bottom) }]} pointerEvents="box-none">
-      <View style={styles.dock}>
-        {abas.map((aba) => {
-          const ativo = abaAtiva === aba.id;
-          return (
-            <TouchableOpacity
-              key={aba.id}
-              activeOpacity={0.8}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: ativo }}
-              style={[styles.dockItem, ativo && styles.dockItemAtivo]}
-              onPress={() => onNavegar && onNavegar(aba.id)}
-            >
-              {renderIcone(aba.id, ativo)}
-              <Text
-                style={[
-                  styles.dockTexto,
-                  fontMedium ? { fontFamily: fontMedium } : null,
-                  ativo && styles.dockTextoAtivo,
-                  ativo && fontSemiBold ? { fontFamily: fontSemiBold } : null,
-                ]}
-              >
-                {aba.rotulo}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
     </View>
   );
 }
@@ -579,20 +373,14 @@ export default function Produtos({
   onNovoProduto,
   onAbrirCategorias,
   onVoltarVazio,
-  onNavegar,
 }) {
-  const [fontesCarregadas] = useFonts({
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-  });
   const { requisitar } = useSessao();
   const tema = useTema();
   const styles = useEstilos();
 
   const { bottom } = useSafeAreaInsets();
   const [busca, setBusca] = useState(filtros.nome);
+  const [selecionandoEstoque, definirSelecionandoEstoque] = useState(false);
   const [categorias, setCategorias] = useState([]);
   const [tentativa, setTentativa] = useState(0);
   const [atualizando, setAtualizando] = useState(false);
@@ -608,10 +396,6 @@ export default function Produtos({
   const [carregandoMais, setCarregandoMais] = useState(false);
   const [erroMais, setErroMais] = useState(null);
 
-  const fontRegular = fontesCarregadas ? 'PlusJakartaSans_400Regular' : undefined;
-  const fontMedium = fontesCarregadas ? 'PlusJakartaSans_500Medium' : undefined;
-  const fontSemiBold = fontesCarregadas ? 'PlusJakartaSans_600SemiBold' : undefined;
-  const fontBold = fontesCarregadas ? 'PlusJakartaSans_700Bold' : undefined;
 
   // O App mescla com os filtros atuais (evita sobrescrever uma mudança feita durante a espera da busca)
   function alterarFiltros(novos) {
@@ -741,11 +525,6 @@ export default function Produtos({
         atualizacao={atualizacao}
         onVoltar={onVoltarVazio}
         onCadastrar={onNovoProduto}
-        onNavegar={onNavegar}
-        fontRegular={fontRegular}
-        fontMedium={fontMedium}
-        fontSemiBold={fontSemiBold}
-        fontBold={fontBold}
       />
     );
   }
@@ -777,7 +556,7 @@ export default function Produtos({
         <View style={styles.estadoVazio}>
           <Text
             accessibilityLiveRegion="polite"
-            style={[styles.estadoVazioTexto, fontRegular ? { fontFamily: fontRegular } : null]}
+            style={styles.estadoVazioTexto}
           >
             {lista.erro || 'Não foi possível carregar os produtos.'}
           </Text>
@@ -787,7 +566,7 @@ export default function Produtos({
             onPress={() => setTentativa((atual) => atual + 1)}
             accessibilityRole="button"
           >
-            <Text style={[styles.textoBotaoEstado, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+            <Text style={styles.textoBotaoEstado}>
               Tentar de novo
             </Text>
           </TouchableOpacity>
@@ -798,7 +577,7 @@ export default function Produtos({
     if (produtos.length === 0) {
       return (
         <View style={styles.estadoVazio}>
-          <Text style={[styles.estadoVazioTexto, fontRegular ? { fontFamily: fontRegular } : null]}>
+          <Text style={styles.estadoVazioTexto}>
             Nenhum produto encontrado.
           </Text>
           <TouchableOpacity
@@ -807,7 +586,7 @@ export default function Produtos({
             onPress={limparFiltros}
             accessibilityRole="button"
           >
-            <Text style={[styles.textoBotaoEstado, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+            <Text style={styles.textoBotaoEstado}>
               Limpar filtros
             </Text>
           </TouchableOpacity>
@@ -816,6 +595,7 @@ export default function Produtos({
     }
 
     return produtos.map((produto, index) => {
+      const preco = paraCentavos(produto.preco);
       const estoque = estadoEstoque(produto.quantidade);
       const ehUltimo = index === produtos.length - 1;
       // Sem a lista de categorias (falha ao carregar), não afirmar "Sem categoria" para quem tem uma
@@ -826,7 +606,7 @@ export default function Produtos({
           <TouchableOpacity
             activeOpacity={0.75}
             style={styles.linhaProduto}
-            onPress={() => onSelecionarProduto && onSelecionarProduto(produto)}
+            onPress={() => onSelecionarProduto?.(produto, selecionandoEstoque)}
             accessibilityRole="button"
           >
             <IconeProduto tipo={obterTipoIcone(produto)} />
@@ -834,7 +614,7 @@ export default function Produtos({
             <View style={styles.infoProduto}>
               <Text
                 numberOfLines={1}
-                style={[styles.nomeProduto, fontSemiBold ? { fontFamily: fontSemiBold } : null]}
+                style={styles.nomeProduto}
               >
                 {produto.nomeExibicao}
               </Text>
@@ -843,10 +623,7 @@ export default function Produtos({
                 {estoque.tipo === 'baixo' && (
                   <View style={styles.badgeEstoqueBaixo}>
                     <Text
-                      style={[
-                        styles.textoBadgeEstoqueBaixo,
-                        fontSemiBold ? { fontFamily: fontSemiBold } : null,
-                      ]}
+                      numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.textoBadgeEstoqueBaixo}
                     >
                       Estoque baixo
                     </Text>
@@ -856,10 +633,7 @@ export default function Produtos({
                 {estoque.tipo === 'semEstoque' && (
                   <View style={styles.badgeSemEstoque}>
                     <Text
-                      style={[
-                        styles.textoBadgeSemEstoque,
-                        fontSemiBold ? { fontFamily: fontSemiBold } : null,
-                      ]}
+                      numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.textoBadgeSemEstoque}
                     >
                       Sem estoque
                     </Text>
@@ -868,15 +642,15 @@ export default function Produtos({
 
                 <Text
                   numberOfLines={1}
-                  style={[styles.subinfoTexto, fontRegular ? { fontFamily: fontRegular } : null]}
+                  style={styles.subinfoTexto}
                 >
                   {estoque.tipo === 'semEstoque' ? nomeCategoria : `${nomeCategoria} · ${estoque.texto}`}
                 </Text>
               </View>
             </View>
 
-            <Text style={[styles.precoProduto, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
-              {formatarPreco(produto.preco)}
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.precoProduto}>
+              {preco === null ? "—" : formatarCentavos(preco)}
             </Text>
           </TouchableOpacity>
 
@@ -887,9 +661,9 @@ export default function Produtos({
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <ScrollView
-        contentContainerStyle={[styles.conteudo, { paddingBottom: 112 + bottom }]}
+        contentContainerStyle={[styles.conteudo, { paddingBottom: Math.max(grade.rodapeComNav, bottom + medida.nav.altura + espaco.x8) }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -899,7 +673,10 @@ export default function Produtos({
         <View style={styles.cabecalho}>
           <Text
             accessibilityRole="header"
-            style={[styles.titulo, fontBold ? { fontFamily: fontBold } : null]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            style={styles.titulo}
           >
             Produtos
           </Text>
@@ -911,7 +688,7 @@ export default function Produtos({
             accessibilityRole="button"
           >
             <IconeMais cor={tema.ctaTexto} tamanho={11} />
-            <Text style={[styles.textoBotaoNovoProduto, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.textoBotaoNovoProduto}>
               Novo produto
             </Text>
           </TouchableOpacity>
@@ -926,8 +703,21 @@ export default function Produtos({
             accessibilityRole="button"
           >
             <IconeEtiqueta cor={tema.tinta} />
-            <Text style={[styles.textoBotaoAcao, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.textoBotaoAcao}>
               Categorias
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            style={[styles.botaoAcaoSecundaria, selecionandoEstoque && { backgroundColor: tema.destaque }]}
+            onPress={() => definirSelecionandoEstoque((selecionando) => !selecionando)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: selecionandoEstoque }}
+          >
+            <Icone nome="box" tamanho={tipo.selo.lineHeight} cor={selecionandoEstoque ? tema.destaqueTexto : tema.tinta} />
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.3}
+              style={[styles.textoBotaoAcao, selecionandoEstoque && { color: tema.destaqueTexto }]}>
+              Ajustar estoque
             </Text>
           </TouchableOpacity>
         </View>
@@ -936,7 +726,7 @@ export default function Produtos({
         <View style={styles.buscaContainer}>
           <IconeLupa cor={tema.tintaFraca} />
           <TextInput
-            style={[styles.buscaInput, fontRegular ? { fontFamily: fontRegular } : null]}
+            style={styles.buscaInput}
             placeholder="Buscar por nome"
             placeholderTextColor={tema.placeholder}
             value={busca}
@@ -967,14 +757,7 @@ export default function Produtos({
                 accessibilityRole="button"
                 accessibilityState={{ selected: ativo }}
               >
-                <Text
-                  style={[
-                    styles.chipTexto,
-                    fontMedium ? { fontFamily: fontMedium } : null,
-                    ativo && styles.chipTextoAtivo,
-                    ativo && fontSemiBold ? { fontFamily: fontSemiBold } : null,
-                  ]}
-                >
+                <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.chipTexto, ativo && styles.chipTextoAtivo]}>
                   {chip.rotulo}
                 </Text>
               </TouchableOpacity>
@@ -982,22 +765,27 @@ export default function Produtos({
           })}
         </ScrollView>
 
+        {selecionandoEstoque && (
+          <Text accessibilityLiveRegion="polite" style={styles.instrucaoEstoque}>
+            Selecione o produto que deseja ajustar.
+          </Text>
+        )}
         {/* Contador, estoque e ordenação */}
         <View style={styles.listaCabecalho}>
-          <Text style={[styles.contadorProdutos, fontBold ? { fontFamily: fontBold } : null]}>
+          <Text style={styles.contadorProdutos}>
             {lista.totalRegistros}{' '}
             {lista.totalRegistros === 1 ? 'produto' : 'produtos'}
           </Text>
 
           <View style={styles.listaAcoes}>
-            <TouchableOpacity activeOpacity={0.7} onPress={alternarEstoque} accessibilityRole="button">
-              <Text style={[styles.ordenarTexto, fontMedium ? { fontFamily: fontMedium } : null]}>
+            <TouchableOpacity activeOpacity={0.7} onPress={alternarEstoque} style={styles.acaoLista} accessibilityRole="button">
+              <Text style={styles.ordenarTexto}>
                 Estoque: {rotuloEstoque}
               </Text>
             </TouchableOpacity>
 
-            <TouchableOpacity activeOpacity={0.7} onPress={alternarOrdenacao} accessibilityRole="button">
-              <Text style={[styles.ordenarTexto, fontMedium ? { fontFamily: fontMedium } : null]}>
+            <TouchableOpacity activeOpacity={0.7} onPress={alternarOrdenacao} style={styles.acaoLista} accessibilityRole="button">
+              <Text style={styles.ordenarTexto}>
                 {rotuloOrdenacao}
               </Text>
             </TouchableOpacity>
@@ -1010,7 +798,7 @@ export default function Produtos({
         {podeCarregarMais && (
           <View style={styles.carregarMaisArea}>
             {erroMais ? (
-              <Text style={[styles.estadoVazioTexto, fontRegular ? { fontFamily: fontRegular } : null]}>
+              <Text style={styles.estadoVazioTexto}>
                 {erroMais}
               </Text>
             ) : null}
@@ -1025,7 +813,7 @@ export default function Produtos({
               {carregandoMais ? (
                 <ActivityIndicator color={tema.tinta} />
               ) : (
-                <Text style={[styles.textoBotaoEstado, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+                <Text style={styles.textoBotaoEstado}>
                   {erroMais ? 'Tentar de novo' : 'Carregar mais'}
                 </Text>
               )}
@@ -1034,13 +822,8 @@ export default function Produtos({
         )}
       </ScrollView>
 
-      <BarraNavegacaoFlutuante
-        abaAtiva="produtos"
-        onNavegar={onNavegar}
-        fontMedium={fontMedium}
-        fontSemiBold={fontSemiBold}
-      />
-    </SafeAreaView>
+      <BarraNavegacao abaAtiva="produtos" aplicarAreaSegura={false} />
+    </View>
   );
 }
 
@@ -1052,135 +835,136 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     backgroundColor: tema.fundo,
   },
   conteudo: {
-    paddingHorizontal: 18,
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 18 : 18,
-    paddingBottom: 112,
+    paddingHorizontal: grade.margem,
   },
   cabecalho: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 18,
+    marginBottom: espaco.x4,
+    gap: espaco.x2,
   },
   titulo: {
-    fontSize: 28,
-    fontWeight: '700',
+    ...tipo.titulo,
     color: tema.tinta,
-    letterSpacing: -0.5,
+    flex: 1,
+    minWidth: 0,
   },
   botaoNovoProduto: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: espaco.x2,
     backgroundColor: tema.cta,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    borderRadius: 999,
+    minHeight: medida.botaoMedio,
+    paddingHorizontal: espaco.x4,
+    borderRadius: raio.pilula,
   },
   textoBotaoNovoProduto: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...tipo.apoioForte,
     color: tema.ctaTexto,
   },
   acoesLinha: {
     flexDirection: 'row',
-    gap: 10,
-    marginBottom: 14,
+    gap: grade.gutter,
+    marginBottom: espaco.x6,
   },
   botaoAcaoSecundaria: {
     flex: 1,
-    height: 44,
+    minHeight: medida.botaoMedio,
     backgroundColor: tema.superficie,
-    borderRadius: 999,
+    borderRadius: raio.pilula,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
   },
   textoBotaoAcao: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...tipo.apoioForte,
     color: tema.tinta,
   },
   buscaContainer: {
-    height: 48,
+    height: medida.campo,
     backgroundColor: tema.superficie,
-    borderRadius: 999,
-    paddingHorizontal: 16,
+    borderRadius: raio.r26,
+    paddingHorizontal: espaco.x5,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginBottom: 14,
+    gap: espaco.x2,
+    marginBottom: espaco.x4,
   },
   buscaInput: {
+    ...tipo.corpo,
     flex: 1,
-    fontSize: 14,
     color: tema.tinta,
     paddingVertical: 0,
   },
   chipsScroll: {
-    marginBottom: 20,
+    marginBottom: espaco.x6,
+    marginHorizontal: -grade.margem,
   },
   chipsContainer: {
-    gap: 8,
-    paddingRight: 8,
+    gap: espaco.x2,
+    paddingHorizontal: grade.margem,
   },
   chip: {
     backgroundColor: tema.superficie,
-    paddingHorizontal: 18,
-    paddingVertical: 9,
-    borderRadius: 999,
+    paddingHorizontal: espaco.x4,
+    minHeight: medida.chip,
+    justifyContent: 'center',
+    borderRadius: raio.pilula,
   },
   chipAtivo: {
     backgroundColor: tema.selecao,
   },
   chipTexto: {
-    fontSize: 13,
-    fontWeight: '500',
+    ...tipo.apoioForte,
     color: tema.tinta,
   },
   chipTextoAtivo: {
+    ...tipo.apoioForte,
     color: tema.selecaoTexto,
-    fontWeight: '600',
   },
   listaCabecalho: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
-    paddingHorizontal: 2,
+    marginBottom: espaco.x3,
+    flexWrap: 'wrap',
+    gap: espaco.x2,
   },
   contadorProdutos: {
-    fontSize: 17,
-    fontWeight: '700',
+    ...tipo.secao,
     color: tema.tinta,
   },
+  instrucaoEstoque: { ...tipo.apoio, color: tema.tintaSuave, marginBottom: espaco.x2 },
   listaAcoes: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: espaco.x3,
+    flexWrap: 'wrap',
   },
+  acaoLista: { minHeight: medida.alvoMinimo, justifyContent: 'center' },
   ordenarTexto: {
-    fontSize: 13,
-    fontWeight: '500',
+    ...tipo.apoioForte,
     color: tema.tintaSuave,
   },
   cardLista: {
     backgroundColor: tema.superficie,
-    borderRadius: 24,
-    paddingHorizontal: 14,
-    paddingVertical: 4,
+    borderRadius: raio.r28,
+    paddingHorizontal: espaco.x4,
+    overflow: 'hidden',
   },
   linhaProduto: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 13,
-    gap: 12,
+    paddingVertical: espaco.x3,
+    gap: espaco.x4,
+    minHeight: medida.linha,
   },
   iconeProdutoBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 13,
+    width: medida.botaoIcone,
+    height: medida.botaoIcone,
+    borderRadius: raio.r14,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1189,121 +973,82 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     minWidth: 0,
   },
   nomeProduto: {
-    fontSize: 15,
-    fontWeight: '600',
+    ...tipo.corpo,
     color: tema.tinta,
   },
   subinfoLinha: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 4,
+    marginTop: StyleSheet.hairlineWidth,
   },
   badgeEstoqueBaixo: {
     backgroundColor: SELOS['Estoque baixo'][tema.nome].fundo,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 999,
+    paddingHorizontal: espaco.x2,
+    minHeight: medida.selo,
+    justifyContent: 'center',
+    borderRadius: raio.r12,
   },
   textoBadgeEstoqueBaixo: {
-    fontSize: 11,
-    fontWeight: '600',
+    ...tipo.selo,
     color: SELOS['Estoque baixo'][tema.nome].tinta,
   },
   badgeSemEstoque: {
     backgroundColor: SELOS['Sem estoque'][tema.nome].fundo,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 999,
+    paddingHorizontal: espaco.x2,
+    minHeight: medida.selo,
+    justifyContent: 'center',
+    borderRadius: raio.r12,
   },
   textoBadgeSemEstoque: {
-    fontSize: 11,
-    fontWeight: '600',
+    ...tipo.selo,
     color: SELOS['Sem estoque'][tema.nome].tinta,
   },
   subinfoTexto: {
+    ...tipo.apoio,
     flexShrink: 1,
-    fontSize: 12,
     color: tema.tintaFraca,
   },
   precoProduto: {
-    fontSize: 15,
-    fontWeight: '600',
+    ...tipo.corpoForte,
     color: tema.tinta,
-    marginLeft: 6,
+    ...numero,
+    flexShrink: 0,
   },
   divisor: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     backgroundColor: tema.linha,
+    marginLeft: medida.botaoIcone + espaco.x4,
   },
   estadoVazio: {
     paddingVertical: 28,
     alignItems: 'center',
   },
   estadoVazioTexto: {
-    fontSize: 14,
+    ...tipo.corpo,
     color: tema.tintaFraca,
     textAlign: 'center',
   },
   botaoEstado: {
-    marginTop: 12,
-    minHeight: 40,
-    paddingHorizontal: 18,
-    borderRadius: 999,
+    marginTop: espaco.x3,
+    minHeight: medida.alvoMinimo,
+    paddingHorizontal: espaco.x4,
+    borderRadius: raio.pilula,
     backgroundColor: tema.elevada,
     alignItems: 'center',
     justifyContent: 'center',
   },
   textoBotaoEstado: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...tipo.apoioForte,
     color: tema.tinta,
   },
   carregarMaisArea: {
     alignItems: 'center',
     marginTop: 14,
   },
-  dockContainer: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: 16,
-  },
-  dock: {
-    backgroundColor: tema.navFundo,
-    borderRadius: 999,
-    paddingHorizontal: 6,
-    paddingVertical: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    boxShadow: sombra[tema.nome].nav,
-  },
-  dockItem: {
-    flex: 1,
-    height: 50,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-  },
-  dockItemAtivo: {
-    backgroundColor: tema.destaque,
-  },
-  dockTexto: {
-    fontSize: 10,
-    fontWeight: '500',
-    color: tema.navInativo,
-  },
-  dockTextoAtivo: {
-    color: tema.destaqueTexto,
-    fontWeight: '600',
-  },
   vazioConteudo: {
     flexGrow: 1,
-    paddingHorizontal: 18,
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 14,
-    paddingBottom: grade.rodapeComNav,
+    paddingHorizontal: grade.margem,
   },
   vazioTopo: {
     flexDirection: 'row',
@@ -1311,20 +1056,19 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     justifyContent: 'space-between',
   },
   vazioBotaoVoltar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: medida.botaoIcone,
+    height: medida.botaoIcone,
+    borderRadius: raio.r24,
     backgroundColor: tema.superficie,
     alignItems: 'center',
     justifyContent: 'center',
   },
   vazioBotaoEspaco: {
-    width: 42,
-    height: 42,
+    width: medida.botaoIcone,
+    height: medida.botaoIcone,
   },
   vazioTituloTopo: {
-    fontSize: 16,
-    fontWeight: '600',
+    ...tipo.secao,
     color: tema.tinta,
   },
   vazioIlustracao: {
@@ -1358,16 +1102,13 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     transform: [{ translateY: 18 }],
   },
   vazioTitulo: {
-    fontSize: 28,
-    fontWeight: '700',
+    ...tipo.titulo,
     color: tema.tinta,
     textAlign: 'center',
-    letterSpacing: -0.5,
     marginBottom: 10,
   },
   vazioTexto: {
-    fontSize: 14,
-    lineHeight: 20,
+    ...tipo.corpo,
     color: tema.tintaSuave,
     textAlign: 'center',
     paddingHorizontal: 12,
@@ -1377,8 +1118,8 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     minHeight: 32,
   },
   vazioBotaoCadastrar: {
-    height: 54,
-    borderRadius: 999,
+    minHeight: medida.botao,
+    borderRadius: raio.pilula,
     backgroundColor: tema.cta,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1386,8 +1127,7 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     gap: 10,
   },
   vazioTextoCadastrar: {
-    fontSize: 14,
-    fontWeight: '600',
+    ...tipo.corpoForte,
     color: tema.ctaTexto,
   },
 }));

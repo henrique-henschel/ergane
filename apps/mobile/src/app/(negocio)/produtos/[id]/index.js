@@ -6,7 +6,7 @@ import { useProdutoDaRota } from '../../../../negocio/useProdutoDaRota';
 import DetalhesProdutos from '../../../../screens/gestao/DetalhesProdutos';
 
 export default function RotaDetalheProduto() {
-  const { id } = useLocalSearchParams();
+  const { id, estoque } = useLocalSearchParams();
   const { setProdutoSelecionado } = useNegocio();
   const { produto, erro, tentarDeNovo } = useProdutoDaRota(id);
   // Ao voltar da edição, monta de novo com o produto salvo.
@@ -20,6 +20,8 @@ export default function RotaDetalheProduto() {
     <DetalhesProdutos
       key={chave}
       produto={produto}
+      iniciarAjuste={estoque === '1'}
+      onFecharAjuste={() => { if (estoque === '1') router.setParams({ estoque: '0' }); }}
       onVoltar={() => router.back()}
       onEditar={(atual) => {
         setProdutoSelecionado(atual);

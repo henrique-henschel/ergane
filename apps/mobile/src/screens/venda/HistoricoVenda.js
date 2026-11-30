@@ -5,7 +5,6 @@ import {
     FlatList,
     Modal,
     Pressable,
-    SafeAreaView,
     ScrollView,
     Share,
     StyleSheet,
@@ -15,7 +14,10 @@ import {
 } from 'react-native';
 import { useMovimentoReduzido } from '../../hooks/useMovimentoReduzido';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BarraNavegacaoFlutuante } from '../gestao/Produtos';
+import { espaco, grade, medida, numero, raio, tipo } from '../../../theme';
+import { criarUseEstilos, useTema } from '../../hooks/useTema';
+import { formatarCentavos, paraCentavos } from '../../utils/dinheiro';
+import { Icone } from '../acesso/componentes';
 
 const periodos = [
     { id: 'hoje', nome: 'Hoje', titulo: 'Hoje' },
@@ -69,9 +71,8 @@ function obterPeriodo(id) {
 }
 
 function preco(valor) {
-    return `R$ ${Number(valor ?? 0)
-        .toFixed(2)
-        .replace('.', ',')}`;
+    const centavos = paraCentavos(valor);
+    return centavos === null ? '—' : formatarCentavos(centavos);
 }
 
 function dataHora(data, hora) {
@@ -92,7 +93,6 @@ export default function VendasIntegrada({
     consultarDetalhe,
     onVoltar,
     onAbrirVenda,
-    onNavegar,
     onExportar,
     estadoInicial,
     onPersistirEstado,
@@ -113,6 +113,8 @@ export default function VendasIntegrada({
     const [carregandoDetalhe, setCarregandoDetalhe] = useState(false);
     const consultaDetalheAtual = useRef(null);
     const { bottom } = useSafeAreaInsets();
+    const tema = useTema();
+    const styles = useEstilos();
     const movimentoReduzido = useMovimentoReduzido();
     const animacaoModal = movimentoReduzido ? 'none' : 'slide';
 
@@ -208,7 +210,7 @@ export default function VendasIntegrada({
 
     async function exportarPagina() {
         if (onExportar) {
-            onExportar(registros, resultado);
+            onExportar(registros, resultado, filtros);
             return;
         }
 
@@ -237,7 +239,7 @@ export default function VendasIntegrada({
         (venda) => venda.situacao === 'CANCELADA'
     );
     const valorValido = validas.reduce(
-        (total, venda) => total + Number(venda.valor ?? 0),
+        (total, venda) => total + (paraCentavos(venda.valor) ?? 0),
         0
     );
 
@@ -250,33 +252,36 @@ export default function VendasIntegrada({
                         accessibilityLabel="Voltar"
                         style={styles.botaoRedondo}
                         onPress={onVoltar}>
-                        <Text style={styles.iconeVoltar}>‹</Text>
+                        <Icone nome="back" cor={tema.tinta} />
                     </TouchableOpacity>
-                    <Text style={styles.titulo}>Vendas</Text>
+                    <Text accessibilityRole="header" numberOfLines={1} style={styles.titulo}>Vendas</Text>
                     <TouchableOpacity
                         accessibilityRole="button"
                         accessibilityLabel="Filtrar vendas"
                         style={styles.botaoRedondo}
                         onPress={abrirFiltros}>
-                        <Text style={styles.iconeFiltro}>▽</Text>
+                        <Icone nome="filter" cor={tema.tinta} />
                     </TouchableOpacity>
                 </View>
 
                 <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
+                    style={styles.rolagemPeriodos}
                     contentContainerStyle={styles.periodos}>
                     {periodos.map((item) => {
                         const ativo = periodoAtivo === item.id;
                         return (
                             <TouchableOpacity
                                 key={item.id}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: ativo }}
                                 style={[styles.botaoPeriodo, ativo && styles.periodoAtivo]}
                                 onPress={() => {
                                     setPeriodoAtivo(item.id);
                                     setPagina(0);
                                 }}>
-                                <Text
+                                <Text numberOfLines={1} maxFontSizeMultiplier={1.3}
                                     style={[
                                         styles.textoPeriodo,
                                         ativo && styles.textoPeriodoAtivo,
@@ -290,8 +295,8 @@ export default function VendasIntegrada({
 
                 <View style={styles.resumo}>
                     <View style={styles.metrica}>
-                        <Text style={styles.valorMetrica}>
-                            {preco(valorValido).replace(',00', '')}
+                        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} style={styles.valorMetrica}>
+                            {formatarCentavos(valorValido)}
                         </Text>
                         <Text style={styles.rotuloMetrica}>válido nesta página</Text>
                     </View>
@@ -311,6 +316,7 @@ export default function VendasIntegrada({
                 <View style={styles.tituloListaLinha}>
                     <Text style={styles.tituloLista}>{tituloPeriodo}</Text>
                     <TouchableOpacity
+                        accessibilityRole="button"
                         style={styles.botaoExportar}
                         onPress={exportarPagina}>
                         <Text style={styles.textoExportar}>Exportar</Text>
@@ -322,16 +328,16 @@ export default function VendasIntegrada({
 
     function renderizarCabecalhoEstado() {
         return (
-            <View style={styles.cabecalho}>
+            <View style={[styles.cabecalho, styles.conteudo]}>
                 <TouchableOpacity
                     accessibilityRole="button"
                     accessibilityLabel="Voltar"
                     style={styles.botaoRedondo}
                     onPress={onVoltar}>
-                    <Text style={styles.iconeVoltar}>‹</Text>
+                    <Icone nome="back" cor={tema.tinta} />
                 </TouchableOpacity>
-                <Text style={styles.titulo}>Vendas</Text>
-                <View style={styles.botaoRedondo} />
+                <Text accessibilityRole="header" numberOfLines={1} style={styles.titulo}>Vendas</Text>
+                <View style={styles.espacoCabecalho} />
             </View>
         );
     }
@@ -349,9 +355,7 @@ export default function VendasIntegrada({
                 ]}
                 onPress={() => abrirDetalhes(venda)}>
                 <View style={styles.iconePagamento}>
-                    <Text style={styles.simboloPagamento}>
-                        {cancelada ? '◇' : venda.detalhada ? '▤' : '◷'}
-                    </Text>
+                    <Icone nome={cancelada ? 'close' : venda.detalhada ? 'order' : 'clock'} cor={tema.tinta} />
                 </View>
                 <View style={[styles.conteudoVenda, index > 0 && styles.separador]}>
                     <Text style={styles.descricaoVenda} numberOfLines={1}>
@@ -359,6 +363,8 @@ export default function VendasIntegrada({
                     </Text>
                     <View style={styles.metadadosLinha}>
                         <Text
+                            numberOfLines={1}
+                            maxFontSizeMultiplier={1.3}
                             style={[
                                 styles.etiquetaStatus,
                                 cancelada ? styles.etiquetaCancelada : styles.etiquetaValida,
@@ -370,10 +376,10 @@ export default function VendasIntegrada({
                         </Text>
                     </View>
                 </View>
-                <Text style={[styles.valorVenda, cancelada && styles.valorCancelado]}>
+                <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.valorVenda, cancelada && styles.valorCancelado]}>
                     {preco(venda.valor)}
                 </Text>
-                <Text style={styles.setaVenda}>›</Text>
+                <Icone nome="chev" tamanho={tipo.selo.lineHeight} cor={tema.tintaMuitoFraca} />
             </TouchableOpacity>
         );
     }
@@ -384,18 +390,20 @@ export default function VendasIntegrada({
                 {paginas > 1 && (
                     <View style={styles.paginacao}>
                         <TouchableOpacity
+                            accessibilityRole="button"
                             disabled={pagina === 0 || carregando}
                             style={[
                                 styles.botaoPagina,
                                 (pagina === 0 || carregando) && styles.desabilitado,
                             ]}
                             onPress={() => setPagina((valor) => Math.max(0, valor - 1))}>
-                            <Text>Anterior</Text>
+                            <Text style={styles.textoBotaoPagina}>Anterior</Text>
                         </TouchableOpacity>
                         <Text style={styles.textoPaginacao}>
                             {pagina + 1} de {paginas}
                         </Text>
                         <TouchableOpacity
+                            accessibilityRole="button"
                             disabled={pagina + 1 >= paginas || carregando}
                             style={[
                                 styles.botaoPagina,
@@ -404,7 +412,7 @@ export default function VendasIntegrada({
                             onPress={() =>
                                 setPagina((valor) => Math.min(paginas - 1, valor + 1))
                             }>
-                            <Text>Próxima</Text>
+                            <Text style={styles.textoBotaoPagina}>Próxima</Text>
                         </TouchableOpacity>
                     </View>
                 )}
@@ -422,6 +430,8 @@ export default function VendasIntegrada({
                 {opcoes.map((opcao) => (
                     <TouchableOpacity
                         key={opcao.valor || `todas-${titulo}`}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: selecionado === opcao.valor }}
                         style={styles.opcaoFiltro}
                         onPress={() => definir(opcao.valor)}>
                         <Text style={styles.radio}>
@@ -436,20 +446,19 @@ export default function VendasIntegrada({
 
     if (carregando && !resultado) {
         return (
-            <SafeAreaView style={styles.container}>
+            <View style={styles.container}>
                 {renderizarCabecalhoEstado()}
                 <View style={styles.estado}>
-                    <ActivityIndicator size="large" color="#111216" />
+                    <ActivityIndicator size="large" color={tema.tinta} />
                     <Text style={styles.textoEstado}>Carregando vendas…</Text>
                 </View>
-                <BarraNavegacaoFlutuante abaAtiva="historicoVendas" onNavegar={onNavegar} />
-            </SafeAreaView>
+            </View>
         );
     }
 
     if (erro && !resultado) {
         return (
-            <SafeAreaView style={styles.container}>
+            <View style={styles.container}>
                 {renderizarCabecalhoEstado()}
                 <View style={styles.estado}>
                     <Text style={styles.erro}>{erro}</Text>
@@ -460,13 +469,12 @@ export default function VendasIntegrada({
                         <Text style={styles.textoBotaoAplicar}>Tentar novamente</Text>
                     </TouchableOpacity>
                 </View>
-                <BarraNavegacaoFlutuante abaAtiva="historicoVendas" onNavegar={onNavegar} />
-            </SafeAreaView>
+            </View>
         );
     }
 
     return (
-        <SafeAreaView style={styles.container}>
+        <View style={styles.container}>
             {erro ? <Text accessibilityLiveRegion="polite" style={styles.faixaErro}>{erro}</Text> : null}
             <FlatList
                 data={registros}
@@ -481,7 +489,7 @@ export default function VendasIntegrada({
                         </Text>
                     </View>
                 }
-                contentContainerStyle={[styles.conteudo, { paddingBottom: 112 + bottom }]}
+                contentContainerStyle={[styles.conteudo, { paddingBottom: Math.max(espaco.x6, bottom) }]}
                 showsVerticalScrollIndicator={false}
                 refreshing={carregando}
                 onRefresh={() => setRecarregar((valor) => valor + 1)}
@@ -542,7 +550,7 @@ export default function VendasIntegrada({
                             </TouchableOpacity>
                         </View>
                         {carregandoDetalhe ? (
-                            <ActivityIndicator size="large" color="#111216" />
+                            <ActivityIndicator size="large" color={tema.tinta} />
                         ) : detalhe ? (
                             <View style={styles.detalheConteudo}>
                                 <Text style={styles.detalheDescricao}>
@@ -573,247 +581,117 @@ export default function VendasIntegrada({
                     </ScrollView>
                 </View>
             </Modal>
-            <BarraNavegacaoFlutuante abaAtiva="historicoVendas" onNavegar={onNavegar} />
-        </SafeAreaView>
+        </View>
     );
 }
 
-const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F2F3F0' },
-    conteudo: { paddingHorizontal: 24, paddingTop: 18, paddingBottom: 112 },
+const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
+    container: { flex: 1, backgroundColor: tema.fundo },
+    conteudo: { paddingHorizontal: grade.margem },
     cabecalho: {
-        height: 48,
+        minHeight: medida.cabecalho,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
+        gap: espaco.x2,
     },
     botaoRedondo: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#FFFFFF',
+        width: medida.botaoIcone, height: medida.botaoIcone,
+        borderRadius: raio.r24, alignItems: 'center', justifyContent: 'center', backgroundColor: tema.superficie,
     },
-    iconeVoltar: {
-        marginTop: -5,
-        color: '#111216',
-        fontSize: 38,
-        lineHeight: 42,
-    },
-    iconeFiltro: { marginTop: -3, color: '#111216', fontSize: 28 },
-    titulo: {
-        color: '#111216',
-        fontSize: 22,
-        fontWeight: '700',
-        letterSpacing: -0.5,
-    },
-    periodos: { gap: 8, paddingRight: 24, paddingTop: 24, paddingBottom: 1 },
+    espacoCabecalho: { width: medida.botaoIcone },
+    titulo: { ...tipo.secao, color: tema.tinta, flex: 1, minWidth: 0, textAlign: 'center' },
+    rolagemPeriodos: { marginHorizontal: -grade.margem },
+    periodos: { gap: espaco.x2, paddingHorizontal: grade.margem, paddingTop: espaco.x6 },
     botaoPeriodo: {
-        minHeight: 44,
-        paddingHorizontal: 19,
-        borderRadius: 24,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#FFFFFF',
+        minHeight: medida.chip, paddingHorizontal: espaco.x4,
+        borderRadius: raio.pilula, alignItems: 'center', justifyContent: 'center', backgroundColor: tema.superficie,
     },
-    periodoAtivo: { backgroundColor: '#111216' },
-    textoPeriodo: { color: '#55575A', fontSize: 14, fontWeight: '600' },
-    textoPeriodoAtivo: { color: '#FFFFFF' },
+    periodoAtivo: { backgroundColor: tema.selecao },
+    textoPeriodo: { ...tipo.apoioForte, color: tema.tintaSuave },
+    textoPeriodoAtivo: { color: tema.selecaoTexto },
     resumo: {
-        minHeight: 81,
-        marginTop: 24,
-        paddingHorizontal: 14,
-        borderRadius: 28,
+        minHeight: medida.linha + espaco.x4,
+        marginTop: espaco.x6,
+        padding: espaco.x4,
+        gap: espaco.x3,
+        borderRadius: raio.r28,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: tema.superficie,
     },
-    metrica: { flex: 1 },
-    valorMetrica: {
-        color: '#111216',
-        fontSize: 19,
-        lineHeight: 24,
-        fontWeight: '700',
-    },
-    rotuloMetrica: { marginTop: 1, color: '#7A7C7E', fontSize: 12 },
-    notaResumo: { marginTop: 5, color: '#77797B', fontSize: 11 },
+    metrica: { flex: 1, minWidth: 0 },
+    valorMetrica: { ...tipo.secao, ...numero, color: tema.tinta },
+    rotuloMetrica: { ...tipo.apoio, color: tema.tintaFraca },
+    notaResumo: { ...tipo.apoio, marginTop: espaco.x2, color: tema.tintaFraca },
     tituloListaLinha: {
-        minHeight: 31,
-        marginTop: 35,
-        marginBottom: 22,
+        minHeight: medida.alvoMinimo,
+        marginTop: espaco.x6,
+        marginBottom: espaco.x3,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
+        gap: espaco.x2,
     },
-    tituloLista: {
-        color: '#111216',
-        fontSize: 22,
-        fontWeight: '700',
-        letterSpacing: -0.6,
-    },
-    botaoExportar: { paddingVertical: 5, paddingLeft: 10 },
-    textoExportar: { color: '#77797B', fontSize: 14, fontWeight: '600' },
+    tituloLista: { ...tipo.secao, color: tema.tinta, flex: 1, minWidth: 0 },
+    botaoExportar: { minHeight: medida.alvoMinimo, justifyContent: 'center' },
+    textoExportar: { ...tipo.apoioForte, color: tema.tintaSuave },
     linhaVenda: {
-        minHeight: 64,
-        paddingLeft: 16,
-        paddingRight: 17,
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#FFFFFF',
+        minHeight: medida.linha, paddingHorizontal: espaco.x4, gap: espaco.x2,
+        flexDirection: 'row', alignItems: 'center', backgroundColor: tema.superficie,
     },
-    primeiraLinha: { borderTopLeftRadius: 28, borderTopRightRadius: 28 },
-    ultimaLinha: { borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+    primeiraLinha: { borderTopLeftRadius: raio.r28, borderTopRightRadius: raio.r28 },
+    ultimaLinha: { borderBottomLeftRadius: raio.r28, borderBottomRightRadius: raio.r28 },
     iconePagamento: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#F0F1EF',
+        width: medida.lead, height: medida.lead, borderRadius: raio.r20,
+        alignItems: 'center', justifyContent: 'center', backgroundColor: tema.preenchimento,
     },
-    simboloPagamento: { color: '#141519', fontSize: 23, fontWeight: '600' },
     conteudoVenda: {
-        minWidth: 0,
-        height: 64,
-        flex: 1,
-        justifyContent: 'center',
-        marginLeft: 16,
+        minWidth: 0, minHeight: medida.linha, paddingVertical: espaco.x2,
+        flex: 1, justifyContent: 'center', marginLeft: espaco.x2,
     },
-    separador: {
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: '#E8E9E6',
-    },
-    descricaoVenda: {
-        color: '#15161A',
-        fontSize: 16,
-        lineHeight: 21,
-        letterSpacing: -0.25,
-    },
-    metadadosLinha: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    metadadosVenda: {
-        flexShrink: 1,
-        color: '#7A7C7E',
-        fontSize: 12,
-        lineHeight: 19,
-    },
+    separador: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tema.linha },
+    descricaoVenda: { ...tipo.corpo, color: tema.tinta },
+    metadadosLinha: { flexDirection: 'row', alignItems: 'center', gap: espaco.x2 },
+    metadadosVenda: { ...tipo.apoio, ...numero, color: tema.tintaFraca, flexShrink: 1 },
     etiquetaStatus: {
-        overflow: 'hidden',
-        paddingHorizontal: 8,
-        paddingVertical: 2,
-        borderRadius: 14,
-        fontSize: 11,
-        fontWeight: '600',
+        ...tipo.selo, overflow: 'hidden', paddingHorizontal: espaco.x2, paddingVertical: StyleSheet.hairlineWidth, borderRadius: raio.r12,
     },
-    etiquetaValida: { color: '#326342', backgroundColor: '#E7F2E9' },
-    etiquetaCancelada: { color: '#AA2032', backgroundColor: '#FCEBED' },
-    valorVenda: {
-        marginLeft: 7,
-        color: '#111216',
-        fontSize: 15,
-        fontWeight: '700',
-    },
-    valorCancelado: { color: '#818385', textDecorationLine: 'line-through' },
-    setaVenda: {
-        width: 14,
-        marginLeft: 8,
-        color: '#B1B3B3',
-        fontSize: 27,
-        lineHeight: 30,
-        textAlign: 'right',
-    },
-    observacao: { marginTop: 17, color: '#7A7C7E', fontSize: 14, lineHeight: 19 },
-    estado: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 28,
-    },
-    textoEstado: { marginTop: 12, color: '#77797B', fontSize: 14 },
-    erro: {
-        marginBottom: 16,
-        color: '#9E2432',
-        fontSize: 14,
-        textAlign: 'center',
-    },
-    faixaErro: {
-        paddingHorizontal: 20,
-        paddingVertical: 8,
-        color: '#9E2432',
-        backgroundColor: '#FCEBED',
-        fontSize: 12,
-    },
-    listaVazia: { padding: 24, borderRadius: 24, backgroundColor: '#FFFFFF' },
-    textoListaVazia: { color: '#7A7C7E', fontSize: 14, textAlign: 'center' },
-    paginacao: {
-        marginTop: 14,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    },
+    etiquetaValida: { color: tema.sucesso[1], backgroundColor: tema.sucesso[0] },
+    etiquetaCancelada: { color: tema.erro[1], backgroundColor: tema.erro[0] },
+    valorVenda: { ...tipo.corpoForte, ...numero, color: tema.tinta, flexShrink: 0 },
+    valorCancelado: { color: tema.tintaFraca, textDecorationLine: 'line-through' },
+    observacao: { ...tipo.apoio, color: tema.tintaSuave, marginTop: espaco.x4 },
+    estado: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: espaco.x6 },
+    textoEstado: { ...tipo.corpo, color: tema.tintaSuave, marginTop: espaco.x3 },
+    erro: { ...tipo.corpo, color: tema.textoErro, marginBottom: espaco.x4, textAlign: 'center' },
+    faixaErro: { ...tipo.apoio, color: tema.erro[1], backgroundColor: tema.erro[0], paddingHorizontal: espaco.x5, paddingVertical: espaco.x2 },
+    listaVazia: { padding: espaco.x6, borderRadius: raio.r28, backgroundColor: tema.superficie },
+    textoListaVazia: { ...tipo.corpo, color: tema.tintaSuave, textAlign: 'center' },
+    paginacao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: espaco.x3 },
     botaoPagina: {
-        paddingHorizontal: 12,
-        paddingVertical: 9,
-        borderRadius: 12,
-        backgroundColor: '#FFFFFF',
+        minHeight: medida.alvoMinimo, justifyContent: 'center', paddingHorizontal: espaco.x3,
+        borderRadius: raio.r12, backgroundColor: tema.superficie,
     },
     desabilitado: { opacity: 0.4 },
-    textoPaginacao: { color: '#77797B', fontSize: 12 },
-    fundoModal: {
-        flex: 1,
-        justifyContent: 'flex-end',
-        padding: 16,
-        backgroundColor: 'rgba(0, 0, 0, 0.38)',
-    },
-    modal: {
-        paddingHorizontal: 20,
-        paddingTop: 22,
-        paddingBottom: 20,
-        borderRadius: 26,
-        backgroundColor: '#FFFFFF',
-    },
-    cabecalhoModal: {
-        marginBottom: 18,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    },
-    rolagemModal: { flexGrow: 0, flexShrink: 1, borderRadius: 26 },
-    tituloModal: { flexShrink: 1, color: '#111216', fontSize: 19, fontWeight: '700' },
-    alvoFechar: { minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center' },
-    fecharModal: { color: '#737577', fontSize: 14 },
-    rotuloFiltro: {
-        marginBottom: 9,
-        color: '#77797B',
-        fontSize: 13,
-        fontWeight: '600',
-    },
-    opcaoFiltro: {
-        minHeight: 32,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 9,
-    },
-    radio: { color: '#111216', fontSize: 18, lineHeight: 22 },
-    textoOpcao: { color: '#27282B', fontSize: 14 },
+    textoBotaoPagina: { ...tipo.apoioForte, color: tema.tinta },
+    textoPaginacao: { ...tipo.apoio, ...numero, color: tema.tintaSuave },
+    fundoModal: { flex: 1, justifyContent: 'flex-end', padding: espaco.x4, backgroundColor: tema.sobreposicao },
+    modal: { padding: espaco.x5, borderRadius: raio.r28, backgroundColor: tema.superficie },
+    cabecalhoModal: { marginBottom: espaco.x4, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    rolagemModal: { flexGrow: 0, flexShrink: 1, borderRadius: raio.r28 },
+    tituloModal: { ...tipo.secao, color: tema.tinta, flexShrink: 1 },
+    alvoFechar: { minWidth: medida.botaoIcone, minHeight: medida.botaoIcone, justifyContent: 'center', alignItems: 'center' },
+    fecharModal: { ...tipo.apoioForte, color: tema.tintaSuave },
+    rotuloFiltro: { ...tipo.apoioForte, color: tema.tintaSuave, marginBottom: espaco.x2 },
+    opcaoFiltro: { minHeight: medida.alvoMinimo, flexDirection: 'row', alignItems: 'center', gap: espaco.x2 },
+    radio: { ...tipo.secao, color: tema.tinta },
+    textoOpcao: { ...tipo.corpo, color: tema.tinta },
     botaoAplicar: {
-        minHeight: 47,
-        marginTop: 12,
-        paddingHorizontal: 18,
-        borderRadius: 15,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#111216',
+        minHeight: medida.botaoMedio, marginTop: espaco.x3, paddingHorizontal: espaco.x4,
+        borderRadius: raio.pilula, alignItems: 'center', justifyContent: 'center', backgroundColor: tema.cta,
     },
-    textoBotaoAplicar: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
-    detalheConteudo: { gap: 10 },
-    detalheDescricao: { color: '#111216', fontSize: 17, fontWeight: '600' },
-    detalheLinha: { color: '#77797B', fontSize: 14 },
-    detalheTotal: {
-        marginTop: 5,
-        color: '#111216',
-        fontSize: 20,
-        fontWeight: '700',
-    },
-});
+    textoBotaoAplicar: { ...tipo.corpoForte, color: tema.ctaTexto },
+    detalheConteudo: { gap: espaco.x3 },
+    detalheDescricao: { ...tipo.corpoForte, color: tema.tinta },
+    detalheLinha: { ...tipo.corpo, color: tema.tintaSuave },
+    detalheTotal: { ...tipo.secao, ...numero, color: tema.tinta, marginTop: espaco.x1 },
+}));
