@@ -4,14 +4,18 @@ import {
   Animated,
   Easing,
   Modal,
+  PanResponder,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { criarUseEstilos, useTema } from '../../hooks/useTema';
+import { useMovimentoReduzido } from '../../hooks/useMovimentoReduzido';
 import { formatarSaldo } from '../../utils/produtoExibicao';
 
 const TIPOS_AJUSTE = ['Entrada', 'Perda', 'Contagem'];
@@ -74,11 +78,15 @@ export default function AjustarEstoque({
 }) {
   const tema = useTema();
   const styles = useEstilos();
+  const movimentoReduzido = useMovimentoReduzido();
   const [montado, setMontado] = useState(visivel);
   const [tipoAjuste, setTipoAjuste] = useState('Entrada');
   const [valor, setValor] = useState(20);
 
-  const animacao = useRef(new Animated.Value(0)).current;
+  const [animacao] = useState(() => new Animated.Value(0));
+  const [arrasto] = useState(() => new Animated.Value(0));
+  const montadoRef = useRef(visivel);
+  const visivelAnterior = useRef(false);
 
   const saldoAtual = produto?.quantidade?.saldo;
   const possuiSaldo = saldoAtual !== null && saldoAtual !== undefined;
@@ -89,29 +97,37 @@ export default function AjustarEstoque({
     : 0;
 
   useEffect(() => {
-    if (visivel) {
+    if (visivel && !visivelAnterior.current) {
+      arrasto.setValue(0);
       setTipoAjuste('Entrada');
       setValor(20);
+      montadoRef.current = true;
       setMontado(true);
-      Animated.timing(animacao, {
-        toValue: 1,
-        duration: 260,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
-    } else if (montado) {
-      Animated.timing(animacao, {
-        toValue: 0,
-        duration: 210,
-        easing: Easing.in(Easing.cubic),
-        useNativeDriver: true,
-      }).start(({ finished }) => {
-        if (finished) {
-          setMontado(false);
-        }
-      });
     }
-  }, [visivel]);
+    visivelAnterior.current = visivel;
+    if (!montadoRef.current) return;
+    if (movimentoReduzido) {
+      animacao.setValue(visivel ? 1 : 0);
+      if (!visivel) {
+        montadoRef.current = false;
+        setMontado(false);
+      }
+      return;
+    }
+    const transicao = Animated.timing(animacao, {
+      toValue: visivel ? 1 : 0,
+      duration: visivel ? 260 : 210,
+      easing: visivel ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    });
+    transicao.start(({ finished }) => {
+      if (finished && !visivel) {
+        montadoRef.current = false;
+        setMontado(false);
+      }
+    });
+    return () => transicao.stop();
+  }, [animacao, arrasto, movimentoReduzido, visivel]);
 
   if (!montado || !produto) {
     return null;
@@ -182,13 +198,31 @@ export default function AjustarEstoque({
   });
 
   function fecharSeguro() {
-    if (!salvando) {
+    if (visivel && !salvando) {
       onFechar?.();
     }
   }
 
+  function devolverAlca() {
+    if (movimentoReduzido) arrasto.setValue(0);
+    else Animated.timing(arrasto, { toValue: 0, duration: 140, useNativeDriver: true }).start();
+  }
+
+  const gestoAlca = PanResponder.create({
+    onMoveShouldSetPanResponder: (_, { dx, dy }) =>
+      visivel && !salvando && dy > 8 && dy > Math.abs(dx),
+    onPanResponderMove: (_, { dy }) => {
+      if (!movimentoReduzido) arrasto.setValue(Math.max(0, dy));
+    },
+    onPanResponderRelease: (_, { dy, vy }) => {
+      if (dy > 72 || (dy > 24 && vy > 0.65)) fecharSeguro();
+      else devolverAlca();
+    },
+    onPanResponderTerminate: devolverAlca,
+  });
+
   function confirmar() {
-    if (!salvando && onConfirmar) {
+    if (visivel && !salvando && onConfirmar) {
       onConfirmar({
         tipoAjuste,
         valor,
@@ -207,19 +241,21 @@ export default function AjustarEstoque({
     >
       <View style={styles.overlayRoot}>
         <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={fecharSeguro} />
+          <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={fecharSeguro} />
         </Animated.View>
 
-        <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
+        <Animated.View accessibilityViewIsModal style={[styles.sheet, { transform: [{ translateY: Animated.add(translateY, arrasto) }] }]}>
           {/* Alça superior */}
-          <View style={styles.handleWrapper}>
+          <View style={styles.handleWrapper} {...gestoAlca.panHandlers}>
             <View style={styles.handle} />
           </View>
+          <SafeAreaView edges={['bottom']} style={styles.conteudoRolavel}>
+          <ScrollView style={styles.conteudoRolavel} bounces={false}>
 
           {/* Cabeçalho do modal */}
           <View style={styles.cabecalho}>
             <View style={styles.cabecalhoTexto}>
-              <Text style={[styles.titulo, fontBold ? { fontFamily: fontBold } : null]}>
+              <Text accessibilityRole="header" style={[styles.titulo, fontBold ? { fontFamily: fontBold } : null]}>
                 Ajustar estoque
               </Text>
               <Text
@@ -233,8 +269,12 @@ export default function AjustarEstoque({
             <TouchableOpacity
               activeOpacity={0.8}
               style={styles.botaoFechar}
+              hitSlop={5}
               onPress={fecharSeguro}
               disabled={salvando}
+              accessibilityRole="button"
+              accessibilityLabel="Fechar ajuste de estoque"
+              accessibilityState={{ disabled: salvando }}
             >
               <IconeFechar cor={tema.tinta} />
             </TouchableOpacity>
@@ -255,6 +295,8 @@ export default function AjustarEstoque({
                   style={[styles.tipoBotao, ativo && styles.tipoBotaoAtivo]}
                   onPress={() => selecionarTipo(tipo)}
                   disabled={salvando}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: ativo, disabled: salvando }}
                 >
                   <Text
                     style={[
@@ -278,11 +320,13 @@ export default function AjustarEstoque({
               style={styles.botaoMenos}
               onPress={diminuir}
               disabled={salvando}
+              accessibilityRole="button"
+              accessibilityLabel="Diminuir quantidade"
             >
               <IconeMenos cor={tema.tinta} />
             </TouchableOpacity>
 
-            <View style={styles.valorCentro}>
+            <View style={styles.valorCentro} accessibilityLiveRegion="polite">
               <Text style={[styles.valorPrincipal, fontBold ? { fontFamily: fontBold } : null]}>
                 {textoPrincipal}
               </Text>
@@ -296,6 +340,8 @@ export default function AjustarEstoque({
               style={styles.botaoMais}
               onPress={aumentar}
               disabled={salvando}
+              accessibilityRole="button"
+              accessibilityLabel="Aumentar quantidade"
             >
               <IconeMais cor={tema.ctaIcone} />
             </TouchableOpacity>
@@ -353,6 +399,8 @@ export default function AjustarEstoque({
               </Text>
             )}
           </TouchableOpacity>
+          </ScrollView>
+          </SafeAreaView>
         </Animated.View>
       </View>
     </Modal>
@@ -372,6 +420,7 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     backgroundColor: tema.sobreposicao,
   },
   sheet: {
+    maxHeight: '96%',
     backgroundColor: tema.fundo,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
@@ -381,8 +430,10 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   },
   handleWrapper: {
     alignItems: 'center',
-    marginBottom: 14,
+    justifyContent: 'center',
+    minHeight: 24,
   },
+  conteudoRolavel: { flexGrow: 0, flexShrink: 1 },
   handle: {
     width: 38,
     height: 4,
