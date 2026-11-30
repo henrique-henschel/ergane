@@ -19,6 +19,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -26,6 +27,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -142,6 +144,115 @@ class SessaoSelecaoContaTests {
     }
 
     @Test
+    void consultaEAtualizaSomenteOProprioPerfilSemSelecionarConta() throws Exception {
+        UsuarioTeste ana = usuario("ana");
+        UsuarioTeste bruno = usuario("bruno");
+        String token = login(ana);
+
+        mvc.perform(get("/api/perfil")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/perfil").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.usuarioId").value(ana.id().toString()))
+                .andExpect(jsonPath("$.nome").value("ana"))
+                .andExpect(jsonPath("$.email").value(ana.email()))
+                .andExpect(jsonPath("$.senhaHash").doesNotExist());
+
+        alterarNome(token, "/api/perfil", "  ").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.nome").isString());
+        alterarNome(token, "/api/perfil", "a".repeat(101)).andExpect(status().isBadRequest());
+        alterarNome(token, "/api/perfil", "  Ana Silva  ").andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Ana Silva"))
+                .andExpect(jsonPath("$.email").value(ana.email()));
+
+        entidades.flush();
+        entidades.clear();
+        mvc.perform(get("/api/perfil").header("Authorization", "Bearer " + login(ana)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nome").value("Ana Silva"));
+        mvc.perform(get("/api/perfil").header("Authorization", "Bearer " + login(bruno)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nome").value("bruno"));
+    }
+
+    @Test
+    void somenteProprietarioRenomeiaContaAtiva() throws Exception {
+        UsuarioTeste proprietaria = usuario("proprietaria");
+        UsuarioTeste admin = usuario("admin");
+        UsuarioTeste funcionario = usuario("funcionario");
+        UUID padaria = conta("Padaria");
+        UUID mercearia = conta("Mercearia");
+        vincular(proprietaria, padaria, "PROPRIETARIO");
+        vincular(proprietaria, mercearia, "PROPRIETARIO");
+        vincular(admin, padaria, "ADMINISTRADOR");
+        vincular(funcionario, padaria);
+        String tokenProprietaria = login(proprietaria);
+        String tokenAdmin = login(admin);
+        String tokenFuncionario = login(funcionario);
+        String rota = "/api/contas/" + padaria;
+
+        mvc.perform(get(rota).header("Authorization", "Bearer " + tokenProprietaria))
+                .andExpect(status().isConflict());
+        selecionar(tokenProprietaria, padaria).andExpect(status().isOk());
+        selecionar(tokenAdmin, padaria).andExpect(status().isOk());
+        selecionar(tokenFuncionario, padaria).andExpect(status().isOk());
+
+        alterarNome(tokenAdmin, rota, "Nome de administrador").andExpect(status().isNotFound());
+        alterarNome(tokenFuncionario, rota, "Nome de funcionário").andExpect(status().isNotFound());
+        alterarNome(tokenProprietaria, "/api/contas/" + mercearia, "Outra conta").andExpect(status().isNotFound());
+        alterarNome(tokenProprietaria, rota, "Padaria Nova").andExpect(status().isOk())
+                .andExpect(jsonPath("$.contaId").value(padaria.toString()))
+                .andExpect(jsonPath("$.nome").value("Padaria Nova"))
+                .andExpect(jsonPath("$.papel").value("PROPRIETARIO"))
+                .andExpect(jsonPath("$.fusoHorario").isString());
+
+        entidades.flush();
+        entidades.clear();
+        mvc.perform(get(rota).header("Authorization", "Bearer " + tokenFuncionario))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Padaria Nova"))
+                .andExpect(jsonPath("$.papel").value("FUNCIONARIO"));
+        assertThat(banco.queryForObject("SELECT nome FROM contas WHERE id = ?", String.class, mercearia))
+                .isEqualTo("Mercearia");
+    }
+
+    @Test
+    void listaSomenteEquipeAtivaComPermissoesDoGestorDaContaSelecionada() throws Exception {
+        UsuarioTeste proprietaria = usuario("proprietaria");
+        UsuarioTeste admin = usuario("admin");
+        UsuarioTeste funcionario = usuario("funcionario");
+        UUID padaria = conta("Padaria");
+        UUID mercearia = conta("Mercearia");
+        UUID dona = vincular(proprietaria, padaria, "PROPRIETARIO");
+        UUID administrador = vincular(admin, padaria, "ADMINISTRADOR");
+        UUID atendente = vincular(funcionario, padaria);
+        vincular(proprietaria, mercearia, "PROPRIETARIO");
+        vincular(usuario("outra-conta"), mercearia);
+        UUID inativo = vincular(usuario("inativo"), padaria);
+        banco.update("UPDATE acessos_negocio SET ativo = false WHERE id = ?", inativo);
+        String tokenProprietaria = login(proprietaria);
+        String tokenAdmin = login(admin);
+        String tokenFuncionario = login(funcionario);
+        selecionar(tokenProprietaria, padaria).andExpect(status().isOk());
+        selecionar(tokenAdmin, padaria).andExpect(status().isOk());
+        selecionar(tokenFuncionario, padaria).andExpect(status().isOk());
+        String equipe = "/api/contas/" + padaria + "/acessos";
+
+        mvc.perform(get(equipe).header("Authorization", "Bearer " + tokenProprietaria))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].acessoId", containsInAnyOrder(
+                        dona.toString(), administrador.toString(), atendente.toString())))
+                .andExpect(jsonPath("$[?(@.podeRevogar == true)].acessoId",
+                        containsInAnyOrder(administrador.toString(), atendente.toString())));
+        mvc.perform(get(equipe).header("Authorization", "Bearer " + tokenAdmin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.podeRevogar == true)].acessoId",
+                        containsInAnyOrder(atendente.toString())));
+        mvc.perform(get(equipe).header("Authorization", "Bearer " + tokenFuncionario))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/contas/{id}/acessos", mercearia)
+                        .header("Authorization", "Bearer " + tokenProprietaria))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void revogaVinculosConformePapelESenhaPreservandoOutraConta() throws Exception {
         UsuarioTeste dona = usuario("dona");
         UsuarioTeste admin = usuario("admin");
@@ -165,7 +276,8 @@ class SessaoSelecaoContaTests {
         revogarVinculo(tokenAdmin, padaria, vinculoDona, SENHA).andExpect(status().isNotFound());
         revogarVinculo(tokenFuncionario, padaria, vinculoAdmin, SENHA).andExpect(status().isNotFound());
         revogarVinculo(tokenAdmin, padaria, vinculoFuncionario, "senha-incorreta")
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("SENHA_CONFIRMACAO_INVALIDA"));
         assertThat(banco.queryForObject("SELECT ativo FROM acessos_negocio WHERE id = ?", Boolean.class,
                 vinculoFuncionario)).isTrue();
 
@@ -256,7 +368,8 @@ class SessaoSelecaoContaTests {
         confirmarRevogacao(token, "/api/sessoes/" + sessaoAlheia.get("sessaoId").stringValue() + "/revogar",
                 SENHA).andExpect(status().isNotFound());
         confirmarRevogacao(token, "/api/sessoes/" + outraSessaoId + "/revogar", "senha-incorreta")
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("SENHA_CONFIRMACAO_INVALIDA"));
         confirmarRevogacao(token, "/api/sessoes/" + outraSessaoId + "/revogar", SENHA)
                 .andExpect(status().isOk());
         renovar(outraSessao.get("refreshToken").stringValue()).andExpect(status().isUnauthorized());
@@ -362,6 +475,12 @@ class SessaoSelecaoContaTests {
                 .content("""
                         {"senha":"%s"}
                         """.formatted(senha)));
+    }
+
+    private ResultActions alterarNome(String token, String rota, String nome) throws Exception {
+        return mvc.perform(put(rota).header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("nome", nome))));
     }
 
     private ResultActions selecionar(String token, UUID contaId) throws Exception {

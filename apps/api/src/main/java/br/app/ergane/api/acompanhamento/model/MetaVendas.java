@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** Meta de vendas válidas para um período (UC29). D10 pendente. */
+/** Meta de vendas válidas para um período (UC29). */
 @Entity
 @Table(name = "metas_vendas")
 public class MetaVendas {
@@ -60,6 +60,10 @@ public class MetaVendas {
 
     public BigDecimal getValorAlvo() {
         return valorAlvo;
+    }
+
+    public void alterarValorAlvo(BigDecimal valorAlvo) {
+        this.valorAlvo = valorAlvo;
     }
 
     public Long getVersao() {

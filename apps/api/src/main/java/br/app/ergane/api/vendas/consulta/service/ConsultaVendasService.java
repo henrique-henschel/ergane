@@ -2,6 +2,7 @@ package br.app.ergane.api.vendas.consulta.service;
 
 import br.app.ergane.api.compartilhado.exception.RecursoNaoEncontradoException;
 import br.app.ergane.api.compartilhado.security.ContextoConta;
+import br.app.ergane.api.operacao.model.SituacaoVenda;
 import br.app.ergane.api.vendas.consulta.dto.CoberturaHistoricoResponse;
 import br.app.ergane.api.vendas.consulta.dto.ConsultaVendasFiltro;
 import br.app.ergane.api.vendas.consulta.dto.ConsultaVendasResponse;
@@ -12,7 +13,10 @@ import br.app.ergane.api.vendas.consulta.repository.ConsultaVendasRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -29,6 +33,14 @@ public class ConsultaVendasService {
                                  ContextoConta contextoConta) {
         this.consultaVendasRepository = consultaVendasRepository;
         this.contextoConta = contextoConta;
+    }
+
+    @Transactional(readOnly = true)
+    public BigDecimal totalValidoNoDia(LocalDate data) {
+        Objects.requireNonNull(data, "A data de ocorrência é obrigatória.");
+        var filtro = new ConsultaVendasFiltro(data, data, null, SituacaoVenda.VALIDA.name(),
+                null, null, null, null);
+        return consultaVendasRepository.somar(contextoConta.getContaId(), filtro);
     }
 
     @Transactional(readOnly = true)

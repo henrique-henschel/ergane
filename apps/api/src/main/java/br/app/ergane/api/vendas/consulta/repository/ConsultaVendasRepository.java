@@ -34,6 +34,14 @@ public class ConsultaVendasRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    public BigDecimal somar(UUID contaId, ConsultaVendasFiltro filtro) {
+        FiltroSql where = montarFiltro(contaId, filtro);
+        return jdbcTemplate.queryForObject(
+                "select coalesce(sum(v.total_registrado), 0.00) from vendas v " + where.sql(),
+                BigDecimal.class,
+                where.parametros().toArray());
+    }
+
     public PaginaConsulta consultar(UUID contaId, ConsultaVendasFiltro filtro) {
         FiltroSql where = montarFiltro(contaId, filtro);
         String fromAndWhere = " from vendas v " + where.sql();
