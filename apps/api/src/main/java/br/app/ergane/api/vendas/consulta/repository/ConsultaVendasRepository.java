@@ -65,24 +65,11 @@ public class ConsultaVendasRepository {
 
     public Optional<VendaDetalheLinha> buscarDetalhe(UUID contaId, UUID vendaId) {
         List<VendaDetalheLinha> resultados = jdbcTemplate.query("""
-                select v.id, v.ocorrencia_data, v.ocorrencia_hora, v.ocorrencia_fuso,
-                       v.total_registrado, v.origem, v.situacao, v.forma_pagamento_informada,
-                       v.encomenda_origem_id,
-                       coalesce(saldo.total_recebido, 0) as total_recebido,
-                       greatest(coalesce(saldo.total_devido, v.total_registrado)
-                           - coalesce(saldo.total_recebido, 0), 0) as saldo_em_aberto
-                from vendas v
-                left join lateral (
-                    select sum(o.valor_devido_vigente) as total_devido,
-                           sum((select coalesce(sum(r.valor), 0)
-                                from recebimentos_informados r
-                                where r.conta_id = o.conta_id and r.obrigacao_id = o.id)) as total_recebido
-                    from obrigacoes_financeiras o
-                    where o.conta_id = v.conta_id
-                      and (o.venda_id = v.id or
-                           (v.encomenda_origem_id is not null and o.encomenda_id = v.encomenda_origem_id))
-                ) saldo on true
-                where v.conta_id = ? and v.id = ?
+                select id, ocorrencia_data, ocorrencia_hora, ocorrencia_fuso,
+                       total_registrado, origem, situacao, forma_pagamento_informada,
+                       encomenda_origem_id
+                from vendas
+                where conta_id = ? and id = ?
                 """, (rs, row) -> new VendaDetalheLinha(
                 uuid(rs, "id"),
                 rs.getObject("ocorrencia_data", LocalDate.class),
@@ -92,9 +79,7 @@ public class ConsultaVendasRepository {
                 rs.getString("origem"),
                 rs.getString("situacao"),
                 rs.getString("forma_pagamento_informada"),
-                uuid(rs, "encomenda_origem_id"),
-                rs.getBigDecimal("total_recebido"),
-                rs.getBigDecimal("saldo_em_aberto")
+                uuid(rs, "encomenda_origem_id")
         ), contaId, vendaId);
         return resultados.stream().findFirst();
     }
@@ -159,8 +144,7 @@ public class ConsultaVendasRepository {
     public record VendaDetalheLinha(UUID id, LocalDate dataOcorrencia, LocalTime horaOcorrencia,
                                     String fusoOcorrencia,
                                     BigDecimal totalRegistrado, String origem, String situacao,
-                                    String formaPagamentoInformada, UUID encomendaOrigemId,
-                                    BigDecimal totalRecebido, BigDecimal saldoEmAberto) { }
+                                    String formaPagamentoInformada, UUID encomendaOrigemId) { }
 
     /** guarda os dados salvos do item usados na resposta de detalhe. */
     public record ItemLinha(UUID id, UUID produtoId, String nome, String diferenciador,

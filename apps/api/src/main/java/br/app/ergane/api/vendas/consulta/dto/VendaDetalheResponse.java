@@ -17,8 +17,6 @@ public record VendaDetalheResponse(
         LocalTime horaOcorrencia,
         String fusoOcorrencia,
         BigDecimal totalRegistrado,
-        BigDecimal totalRecebido,
-        BigDecimal saldoEmAberto,
         String origem,
         String situacao,
         String formaPagamentoInformada,

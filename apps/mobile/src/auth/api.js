@@ -64,13 +64,6 @@ export function criarApi({ url, requisitar = fetch, permitirHttp = false }) {
     return dados;
   }
 
-  function montarQueryVendas(filtros = {}) {
-    return Object.entries(filtros)
-      .filter(([, valor]) => valor !== undefined && valor !== null && valor !== '')
-      .map(([chave, valor]) => `${encodeURIComponent(chave)}=${encodeURIComponent(valor)}`)
-      .join('&');
-  }
-
   return {
     entrar: ({ email, senha }) => chamar('/api/sessoes', { metodo: 'POST', corpo: { email, senha } }),
     cadastrar: ({ nome, email, senha, nomeConta }) =>
@@ -81,22 +74,6 @@ export function criarApi({ url, requisitar = fetch, permitirHttp = false }) {
     selecionar: (accessToken, contaId) =>
       chamar('/api/sessoes/atual/conta', { metodo: 'PUT', corpo: { contaId }, accessToken }),
     revogar: (accessToken) => chamar('/api/sessoes/atual/revogar', { metodo: 'POST', accessToken }),
-    listarVendas: (accessToken, filtros = {}) => {
-      const query = montarQueryVendas(filtros);
-      return chamar(`/api/vendas${query ? `?${query}` : ''}`, { accessToken });
-    },
-    detalharVenda: (accessToken, vendaId) =>
-      chamar(`/api/vendas/${encodeURIComponent(vendaId)}`, { accessToken }),
-    registrarRecebimento: (accessToken, dados) =>
-      chamar(`/api/vendas/${encodeURIComponent(dados.vendaId)}/recebimentos`, {
-        metodo: 'POST',
-        accessToken,
-        corpo: {
-          valor: dados.valor,
-          formaInformada: dados.formaInformada,
-          dataOcorrencia: dados.dataOcorrencia,
-        },
-      }),
     // Demais recursos da conta selecionada (produtos, categorias...); use via sessao.requisitar.
     requisitar: (accessToken, caminho, { metodo, corpo, cabecalhos } = {}) =>
       chamar(caminho, { metodo, corpo, cabecalhos, accessToken }),
