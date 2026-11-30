@@ -1,5 +1,8 @@
 package br.app.ergane.api.vendas.consulta.repository;
 
+import br.app.ergane.api.operacao.model.LocalizacaoVenda;
+import java.time.OffsetDateTime;
+
 import br.app.ergane.api.vendas.consulta.dto.ConsultaVendasFiltro;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -75,7 +78,8 @@ public class ConsultaVendasRepository {
         List<VendaDetalheLinha> resultados = jdbcTemplate.query("""
                 select v.id, v.ocorrencia_data, v.ocorrencia_hora, v.ocorrencia_fuso,
                        v.total_registrado, v.origem, v.situacao, v.forma_pagamento_informada,
-                       v.encomenda_origem_id,
+                       v.encomenda_origem_id, v.localizacao_latitude, v.localizacao_longitude,
+                       v.localizacao_precisao_metros, v.localizacao_capturada_em,
                        coalesce(saldo.total_recebido, 0) as total_recebido,
                        greatest(coalesce(saldo.total_devido, v.total_registrado)
                            - coalesce(saldo.total_recebido, 0), 0) as saldo_em_aberto
@@ -102,7 +106,11 @@ public class ConsultaVendasRepository {
                 rs.getString("forma_pagamento_informada"),
                 uuid(rs, "encomenda_origem_id"),
                 rs.getBigDecimal("total_recebido"),
-                rs.getBigDecimal("saldo_em_aberto")
+                rs.getBigDecimal("saldo_em_aberto"),
+                rs.getBigDecimal("localizacao_latitude") == null ? null : new LocalizacaoVenda(
+                        rs.getBigDecimal("localizacao_latitude"), rs.getBigDecimal("localizacao_longitude"),
+                        rs.getBigDecimal("localizacao_precisao_metros"),
+                        rs.getObject("localizacao_capturada_em", OffsetDateTime.class).toInstant())
         ), contaId, vendaId);
         return resultados.stream().findFirst();
     }
@@ -168,7 +176,7 @@ public class ConsultaVendasRepository {
                                     String fusoOcorrencia,
                                     BigDecimal totalRegistrado, String origem, String situacao,
                                     String formaPagamentoInformada, UUID encomendaOrigemId,
-                                    BigDecimal totalRecebido, BigDecimal saldoEmAberto) { }
+                                    BigDecimal totalRecebido, BigDecimal saldoEmAberto, LocalizacaoVenda localizacao) { }
 
     /** guarda os dados salvos do item usados na resposta de detalhe. */
     public record ItemLinha(UUID id, UUID produtoId, String nome, String diferenciador,

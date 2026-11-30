@@ -1,5 +1,9 @@
+import { useEffect, useRef, useState } from 'react';
+import * as Location from 'expo-location';
+import * as SecureStore from 'expo-secure-store';
 import {
-  SafeAreaView,
+  Linking,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -7,12 +11,35 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Header from '../../components/Header';
-import { espaco, medida, tipo } from '../../../theme';
+import { espaco, grade, medida, raio, tipo } from '../../../theme';
 import { useTema } from '../../ajustes/ProvedorAparencia';
 import { criarUseEstilos } from '../../hooks/useTema';
 import { formatarCentavos, formatarEntradaDinheiro } from '../../utils/dinheiro';
+import { capturarLocalizacao, criarPermissaoLocalizacao } from '../../services/localizacaoVenda';
+import LocalizacaoDaVenda from '../../components/LocalizacaoDaVenda';
+
+const chavePermissao = 'ergane.localizacao.solicitada';
+const permissaoLocalizacao = criarPermissaoLocalizacao({
+  consultar: Location.getForegroundPermissionsAsync,
+  solicitar: Location.requestForegroundPermissionsAsync,
+  jaSolicitada: async () => Platform.OS === 'android' && await SecureStore.getItemAsync(chavePermissao) === '1',
+  registrarSolicitacao: async () => {
+    if (Platform.OS === 'android') await SecureStore.setItemAsync(chavePermissao, '1');
+  },
+});
+
+const mensagemLocalizacao = {
+  inicial: 'Se quiser, guarde o local desta venda.',
+  obtendo: 'Obtendo localização… Você pode confirmar a venda sem esperar.',
+  obtida: 'Localização adicionada ao rascunho da venda.',
+  recusada: 'Você pode seguir sem localização ou liberar o acesso nos ajustes do aparelho.',
+  indisponivel: 'Localização indisponível. Confira os serviços do dispositivo ou siga sem ela.',
+  imprecisa: 'A localização está pouco precisa. Tente novamente ou siga sem ela.',
+  timeout: 'A busca demorou demais. Tente novamente ou siga sem localização.',
+};
 
 const formasPagamento = [
   ['PIX', 'Pix'],
@@ -38,6 +65,10 @@ export default function RevisarVenda({
 }) {
   const tema = useTema();
   const styles = useEstilos();
+  const { bottom } = useSafeAreaInsets();
+  const [posicao, setPosicao] = useState({ estado: 'inicial' });
+  const capturaAtual = useRef(null);
+  useEffect(() => () => { capturaAtual.current = null; }, []);
   const dinheiroAtivo = formaPagamento === 'DINHEIRO';
   const quantidadeTotal = carrinho.reduce((total, item) => total + item.quantidade, 0);
   const recebidoCentavos = Number(valorEntregue.replace(/\D/g, ''));
@@ -45,6 +76,38 @@ export default function RevisarVenda({
   const bloqueiaEdicao = processando || tentativaPendente;
   const bloqueiaConfirmacao = processando || (!revisaoDesatualizada &&
     (!quantidadeTotal || carrinho.some(({ produto }) => produto.indisponivel)));
+
+  async function adicionarLocalizacao() {
+    if (bloqueiaEdicao || capturaAtual.current) return;
+    const captura = {};
+    capturaAtual.current = captura;
+    setPosicao({ estado: 'obtendo' });
+    const resultado = await capturarLocalizacao({
+      temServico: Location.hasServicesEnabledAsync,
+      continua: () => capturaAtual.current === captura,
+      solicitarPermissao: permissaoLocalizacao,
+      obterPosicao: () => Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced, mayShowUserSettingsDialog: false,
+      }),
+    });
+    if (capturaAtual.current !== captura) return;
+    capturaAtual.current = null;
+    setPosicao(resultado);
+  }
+
+  function removerLocalizacao() {
+    capturaAtual.current = null;
+    setPosicao({ estado: 'inicial' });
+  }
+
+  function confirmar() {
+    if (revisaoDesatualizada) {
+      onAtualizarRevisao();
+      return;
+    }
+    if (capturaAtual.current) removerLocalizacao();
+    onConfirmarVenda(posicao.localizacao);
+  }
 
   function alternarForma(forma) {
     const novaForma = formaPagamento === forma ? null : forma;
@@ -58,15 +121,19 @@ export default function RevisarVenda({
   else if (tentativaPendente) rotuloConfirmar = 'Verificar registro';
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <ScrollView
         contentContainerStyle={styles.conteudo}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Header onVoltar={bloqueiaEdicao ? undefined : onVoltar} modoVoltar />
+        <Header
+          onVoltar={bloqueiaEdicao ? undefined : onVoltar}
+          onNotificationsPress={bloqueiaEdicao ? null : undefined}
+          modoVoltar
+        />
 
-        <Text style={styles.titulo}>Revisar venda</Text>
+        <Text accessibilityRole="header" style={styles.titulo}>Revisar venda</Text>
         <Text style={styles.subtitulo}>Confira os {quantidadeTotal} itens antes de registrar.</Text>
 
         {mensagem && (
@@ -173,20 +240,32 @@ export default function RevisarVenda({
             </Text>
           </View>
         </View>
+        <LocalizacaoDaVenda
+          mensagem={mensagemLocalizacao[posicao.estado]}
+          registrada={posicao.estado === 'obtida'}
+          ocupada={posicao.estado === 'obtendo'}
+          desabilitada={bloqueiaEdicao}
+          rotuloAcao={posicao.estado === 'obtida' ? 'Remover localização'
+            : posicao.estado === 'obtendo' ? 'Cancelar captura'
+              : posicao.estado === 'recusada' && Platform.OS === 'android' ? 'Abrir ajustes do aparelho' : 'Usar localização atual'}
+          onAcao={posicao.estado === 'obtida' || posicao.estado === 'obtendo' ? removerLocalizacao
+            : posicao.estado === 'recusada' && Platform.OS === 'android'
+              ? () => Linking.openSettings().then(removerLocalizacao).catch(() => {}) : adicionarLocalizacao}
+        />
       </ScrollView>
 
-      <View style={styles.areaBotao}>
+      <View style={[styles.areaBotao, { paddingBottom: Math.max(bottom, espaco.x6) }]}>
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityState={{ disabled: bloqueiaConfirmacao, busy: processando }}
           disabled={bloqueiaConfirmacao}
           style={[styles.botaoConfirmar, bloqueiaConfirmacao && styles.botaoDesativado]}
-          onPress={revisaoDesatualizada ? onAtualizarRevisao : onConfirmarVenda}
+          onPress={confirmar}
         >
           <Text style={styles.textoBotaoConfirmar}>{rotuloConfirmar}</Text>
         </TouchableOpacity>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -198,21 +277,20 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     backgroundColor: tema.fundo,
   },
   conteudo: {
-    paddingHorizontal: 20,
-    paddingTop: 15,
-    paddingBottom: 20,
+    paddingHorizontal: grade.margem,
+    paddingTop: espaco.x4,
+    paddingBottom: espaco.x4,
   },
   titulo: {
-    fontSize: 25,
-    fontWeight: '600',
+    ...tipo.secao,
     color: tema.tinta,
-    marginTop: 10,
+    marginTop: espaco.x3,
   },
   subtitulo: {
-    fontSize: 13,
+    ...tipo.apoio,
     color: tema.tintaSuave,
-    marginTop: 5,
-    marginBottom: 18,
+    marginTop: espaco.x1,
+    marginBottom: espaco.x4,
   },
   mensagem: { marginBottom: espaco.x3 },
   removerItem: { minHeight: medida.alvoMinimo, justifyContent: 'center', alignSelf: 'flex-start' },
@@ -377,19 +455,20 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   },
 
   areaBotao: {
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingHorizontal: grade.margem,
+    paddingTop: espaco.x3,
     backgroundColor: tema.fundo,
   },
   botaoConfirmar: {
     backgroundColor: tema.cta,
-    borderRadius: 13,
-    paddingVertical: 14,
+    minHeight: medida.botao,
+    borderRadius: raio.pilula,
+    paddingVertical: espaco.x3,
+    justifyContent: 'center',
     alignItems: 'center',
   },
   textoBotaoConfirmar: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...tipo.corpoForte,
     color: tema.ctaTexto,
   },
 }));

@@ -7,8 +7,8 @@ export default function RotaRevisarVenda() {
   // Com a confirmação em andamento ou pendente, nem o gesto nem o voltar do Android saem da revisão.
   const liberarSaida = usePreventRemove(negocio.processandoVenda || negocio.tentativaPendente);
 
-  async function confirmar() {
-    const venda = await negocio.confirmarVenda();
+  async function confirmar(localizacao) {
+    const venda = await negocio.confirmarVenda(localizacao);
     if (!venda) return;
     liberarSaida();
     // Troca a revisão pelo sucesso: o "voltar" não leva de novo à venda já confirmada.

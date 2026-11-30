@@ -80,7 +80,8 @@ public class RegistrarVendaService {
 
         Ocorrencia ocorrencia = dados.ocorrencia().paraOcorrencia();
         Venda venda = vendas.saveAndFlush(new Venda(contextoConta.getContaId(), autorId, ocorrencia,
-                SituacaoVenda.VALIDA, OrigemVenda.ATENDIMENTO, total, dados.formaPagamentoInformada(), null, itens));
+                SituacaoVenda.VALIDA, OrigemVenda.ATENDIMENTO, total, dados.formaPagamentoInformada(), null, itens,
+                dados.localizacao() == null ? null : dados.localizacao().paraModelo()));
         VendaRegistradaResponse resultado = VendaRegistradaResponse.de(venda);
         auditoria.registrarCriacao(TipoEntidadeAuditada.VENDA, venda.getId(), venda.getVersao(), autorId,
                 new CriacaoAuditada(ocorrencia, venda.getOrigem(), venda.getFormaPagamentoInformada(), resultado));

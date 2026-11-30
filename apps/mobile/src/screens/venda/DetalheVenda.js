@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import {
-    SafeAreaView,
+    Alert,
+    Linking,
+    Platform,
     ScrollView,
     Share,
     StyleSheet,
@@ -8,7 +10,11 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { espaco, grade, medida, numero, raio, tipo } from '../../../theme';
 import CabecalhoVenda from '../../components/CabecalhoVenda';
+import LocalizacaoDaVenda from '../../components/LocalizacaoDaVenda';
+import { criarUseEstilos, useTema } from '../../hooks/useTema';
 
 function formatarPreco(valor = 0) {
     return `R$ ${Number(valor ?? 0)
@@ -54,12 +60,26 @@ function formaPagamento(venda) {
     return nomes[venda.formaPagamentoInformada] ?? 'Não informado';
 }
 
+function abrirLocalizacaoNoMapa({ latitude, longitude }) {
+    Alert.alert('Abrir no mapa?', 'O aplicativo de mapas receberá a localização desta venda.', [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+            text: 'Abrir mapa',
+            onPress: () => Linking.openURL(`geo:${latitude},${longitude}?q=${latitude},${longitude}`)
+                .catch(() => Alert.alert('Mapa indisponível', 'Não foi possível abrir um aplicativo de mapas.')),
+        },
+    ]);
+}
+
 export default function DetalheVenda({
     venda,
     onVoltar,
     onInformarRecebimento,
     onCompartilhar,
 }) {
+    const tema = useTema();
+    const styles = useEstilos();
+    const { bottom } = useSafeAreaInsets();
     const total = Number(
         venda.totalRegistrado ?? venda.total ?? venda.valor ?? 0
     );
@@ -99,7 +119,7 @@ export default function DetalheVenda({
     }
 
     return (
-        <SafeAreaView style={styles.container}>
+        <View style={styles.container}>
             <ScrollView
                 contentContainerStyle={styles.conteudo}
                 showsVerticalScrollIndicator={false}>
@@ -108,6 +128,7 @@ export default function DetalheVenda({
                     onVoltar={onVoltar}
                     acaoDireita="compartilhar"
                     onAcaoDireita={compartilhar}
+                    tema={tema}
                 />
 
                 <View style={styles.cartaoVenda}>
@@ -120,7 +141,7 @@ export default function DetalheVenda({
                                     ? 'A receber'
                                     : 'Recebida'}
                     </Text>
-                    <Text style={styles.totalVenda}>
+                    <Text style={styles.totalVenda} maxFontSizeMultiplier={1.2}>
                         R$ {inteiro}
                         <Text style={styles.centavos}>,{centavos}</Text>
                     </Text>
@@ -190,30 +211,39 @@ export default function DetalheVenda({
                 <View style={styles.cardPagamento}>
                     <LinhaPagamento
                         icone="◷"
-                        cor="#F3ECFB"
-                        tinta="#5E3391"
+                        cor={tema.info[0]}
+                        tinta={tema.info[1]}
                         titulo={formaPagamento(venda)}
                         valor={venda.condicaoPagamento ?? '—'}
                     />
                     <LinhaPagamento
                         icone="↙"
-                        cor="#E7F6DC"
-                        tinta="#1E5A12"
+                        cor={tema.sucesso[0]}
+                        tinta={tema.sucesso[1]}
                         titulo="Recebido até agora"
                         valor={saldoConhecido ? formatarPreco(recebido) : '—'}
                     />
                     <LinhaPagamento
                         icone="⚠"
-                        cor="#FFF1DF"
-                        tinta="#7A4200"
+                        cor={tema.atencao[0]}
+                        tinta={tema.atencao[1]}
                         titulo="Falta receber"
                         valor={saldoConhecido ? formatarPreco(falta) : '—'}
                         ultimo
                     />
                 </View>
+                <View style={styles.localizacao}>
+                    <LocalizacaoDaVenda
+                        registrada={Boolean(venda.localizacao)}
+                        mensagem={venda.localizacao ? 'Localização registrada pelo dispositivo.' : 'Localização não registrada.'}
+                        rotuloAcao="Abrir no mapa"
+                        onAcao={venda.localizacao && Platform.OS === 'android'
+                            ? () => abrirLocalizacaoNoMapa(venda.localizacao) : undefined}
+                    />
+                </View>
             </ScrollView>
 
-            <View style={styles.rodape}>
+            <View style={[styles.rodape, { paddingBottom: Math.max(bottom, espaco.x6) }]}>
                 <TouchableOpacity
                     accessibilityRole="button"
                     disabled={vendaCancelada || (saldoConhecido && falta <= 0)}
@@ -226,11 +256,12 @@ export default function DetalheVenda({
                     <Text style={styles.textoBotao}>Informar recebimento</Text>
                 </TouchableOpacity>
             </View>
-        </SafeAreaView>
+        </View>
     );
 }
 
 function LinhaPagamento({ icone, cor, tinta, titulo, valor, ultimo }) {
+    const styles = useEstilos();
     return (
         <View style={[styles.linhaPagamento, ultimo && styles.ultimaPagamento]}>
             <View style={[styles.iconePagamento, { backgroundColor: cor }]}>
@@ -248,38 +279,34 @@ function LinhaPagamento({ icone, cor, tinta, titulo, valor, ultimo }) {
     );
 }
 
-const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F2F3F0' },
-    conteudo: { paddingHorizontal: 21, paddingTop: 10, paddingBottom: 14 },
+const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
+    container: { flex: 1, backgroundColor: tema.fundo },
+    conteudo: { paddingHorizontal: grade.margem, paddingTop: espaco.x2, paddingBottom: espaco.x4 },
+    localizacao: { marginTop: grade.secaoTopo },
     cartaoVenda: {
         minHeight: 176,
-        marginTop: 16,
-        paddingHorizontal: 18,
-        paddingVertical: 18,
-        borderRadius: 28,
+        marginTop: espaco.x6,
+        padding: espaco.x6,
+        borderRadius: raio.r28,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: tema.superficie,
     },
     seloReceber: {
-        marginBottom: 8,
+        ...tipo.selo,
+        marginBottom: espaco.x2,
         overflow: 'hidden',
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 20,
-        color: '#5E3391',
-        backgroundColor: '#F3ECFB',
-        fontSize: 11,
-        fontWeight: '700',
+        paddingHorizontal: espaco.x3,
+        paddingVertical: espaco.x1,
+        borderRadius: raio.pilula,
+        color: tema.info[1],
+        backgroundColor: tema.info[0],
     },
     totalVenda: {
-        color: '#111216',
-        fontSize: 38,
-        lineHeight: 44,
-        fontWeight: '700',
-        letterSpacing: -1.5,
+        ...tipo.dinheiro,
+        color: tema.tinta,
     },
-    centavos: { color: '#A4A6A6', fontWeight: '500' },
+    centavos: { color: tema.tintaFraca },
     clienteLinha: {
         marginTop: 8,
         flexDirection: 'row',
@@ -292,102 +319,98 @@ const styles = StyleSheet.create({
         borderRadius: 14,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#D6E6FF',
+        backgroundColor: tema.azul[0],
     },
-    avatarTexto: { color: '#1D4E89', fontSize: 10, fontWeight: '700' },
-    nomeCliente: { color: '#111216', fontSize: 13, fontWeight: '700' },
+    avatarTexto: { ...tipo.navAtivo, color: tema.azul[1] },
+    nomeCliente: { ...tipo.apoioForte, color: tema.tinta, flexShrink: 1 },
     registroInfo: {
-        marginTop: 6,
-        color: '#7A7C7E',
-        fontSize: 11,
+        ...tipo.apoio,
+        marginTop: espaco.x2,
+        color: tema.tintaSuave,
         textAlign: 'center',
     },
     tituloSecao: {
-        marginTop: 25,
-        marginBottom: 10,
-        color: '#111216',
-        fontSize: 17,
-        fontWeight: '700',
+        ...tipo.secao,
+        marginTop: grade.secaoTopo,
+        marginBottom: grade.secaoConteudo,
+        color: tema.tinta,
     },
     cardItens: {
         overflow: 'hidden',
-        paddingHorizontal: 14,
-        borderRadius: 25,
-        backgroundColor: '#FFFFFF',
+        paddingHorizontal: espaco.x4,
+        borderRadius: raio.r28,
+        backgroundColor: tema.superficie,
     },
     linhaItem: {
-        minHeight: 56,
+        minHeight: medida.linha,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
     },
     separador: {
         borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: '#ECEEEA',
+        borderTopColor: tema.linha,
     },
     iconeItem: {
-        width: 36,
-        height: 36,
-        borderRadius: 12,
+        width: medida.lead,
+        height: medida.lead,
+        borderRadius: raio.r12,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#EFE6FB',
+        backgroundColor: tema.info[0],
     },
-    iconeItemTexto: { color: '#5E3391', fontSize: 19 },
+    iconeItemTexto: { ...tipo.corpoForte, color: tema.info[1] },
     dadosItem: { minWidth: 0, flex: 1 },
-    nomeItem: { color: '#111216', fontSize: 13, fontWeight: '500' },
-    quantidadeItem: { marginTop: 2, color: '#7A7C7E', fontSize: 11 },
+    nomeItem: { ...tipo.corpo, color: tema.tinta },
+    quantidadeItem: { ...tipo.apoio, ...numero, color: tema.tintaSuave },
     valorItem: {
-        marginLeft: 5,
-        color: '#111216',
-        fontSize: 13,
-        fontWeight: '700',
+        ...tipo.corpoForte,
+        ...numero,
+        color: tema.tinta,
     },
     cardPagamento: {
         overflow: 'hidden',
-        paddingHorizontal: 14,
-        borderRadius: 24,
-        backgroundColor: '#FFFFFF',
+        paddingHorizontal: espaco.x4,
+        borderRadius: raio.r28,
+        backgroundColor: tema.superficie,
     },
     linhaPagamento: {
-        minHeight: 56,
+        minHeight: medida.linha,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
     },
-    ultimaPagamento: { minHeight: 58 },
+    ultimaPagamento: { minHeight: medida.linha },
     iconePagamento: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
+        width: medida.lead,
+        height: medida.lead,
+        borderRadius: raio.pilula,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    iconePagamentoTexto: { fontSize: 17, fontWeight: '700' },
-    rotuloPagamento: { minWidth: 0, flex: 1, color: '#111216', fontSize: 13 },
+    iconePagamentoTexto: tipo.corpoForte,
+    rotuloPagamento: { ...tipo.corpo, minWidth: 0, flex: 1, color: tema.tinta },
     valorPagamento: {
-        marginLeft: 4,
-        color: '#111216',
-        fontSize: 12,
-        fontWeight: '700',
+        ...tipo.apoioForte,
+        ...numero,
+        color: tema.tinta,
     },
-    valorFalta: { color: '#111216' },
+    valorFalta: { color: tema.tinta },
     rodape: {
-        paddingHorizontal: 21,
-        paddingTop: 8,
-        paddingBottom: 12,
-        backgroundColor: '#F2F3F0',
+        paddingHorizontal: grade.margem,
+        paddingTop: espaco.x2,
+        backgroundColor: tema.fundo,
     },
     botaoRecebimento: {
-        minHeight: 50,
-        borderRadius: 27,
+        minHeight: medida.botao,
+        borderRadius: raio.pilula,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 10,
-        backgroundColor: '#111216',
+        backgroundColor: tema.cta,
     },
     botaoDesativado: { opacity: 0.45 },
-    iconeBotao: { color: '#B9EE8C', fontSize: 17, fontWeight: '700' },
-    textoBotao: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
-});
+    iconeBotao: { ...tipo.corpoForte, color: tema.ctaIcone },
+    textoBotao: { ...tipo.corpoForte, color: tema.ctaTexto },
+}));

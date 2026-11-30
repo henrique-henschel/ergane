@@ -1,5 +1,6 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { espaco, medida, raio, temas, tipo } from '../../theme';
 
 const acoes = {
     filtro: { rotulo: 'Filtrar' },
@@ -12,6 +13,7 @@ export default function CabecalhoVenda({
     acaoDireita,
     onAcaoDireita,
     alinhamento = 'centro',
+    tema = temas.claro,
 }) {
     const acao = acoes[acaoDireita];
 
@@ -21,7 +23,7 @@ export default function CabecalhoVenda({
                 accessibilityRole="button"
                 accessibilityLabel="Voltar"
                 hitSlop={2}
-                style={styles.botao}
+                style={[styles.botao, { backgroundColor: tema.superficie }]}
                 onPress={onVoltar}
             >
                 <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
@@ -30,7 +32,7 @@ export default function CabecalhoVenda({
                         strokeWidth={1.83333}
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        stroke="#101115"
+                        stroke={tema.tinta}
                     />
                 </Svg>
             </TouchableOpacity>
@@ -38,7 +40,7 @@ export default function CabecalhoVenda({
             <Text
                 accessibilityRole="header"
                 numberOfLines={1}
-                style={[styles.titulo, alinhamento === 'esquerda' && styles.tituloEsquerda]}
+                style={[styles.titulo, { color: tema.tinta }, alinhamento === 'esquerda' && styles.tituloEsquerda]}
             >
                 {titulo}
             </Text>
@@ -48,7 +50,7 @@ export default function CabecalhoVenda({
                     accessibilityRole="button"
                     accessibilityLabel={acao.rotulo}
                     hitSlop={2}
-                    style={styles.botao}
+                    style={[styles.botao, { backgroundColor: tema.superficie }]}
                     onPress={onAcaoDireita}
                 >
                     {acaoDireita === 'filtro' ? (
@@ -58,11 +60,11 @@ export default function CabecalhoVenda({
                                 strokeWidth={1.83333}
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
-                                stroke="#101115"
+                                stroke={tema.tinta}
                             />
                         </Svg>
                     ) : (
-                        <Text style={styles.iconeAcao}>{acao.simbolo}</Text>
+                        <Text style={[tipo.secao, { color: tema.tinta }]}>{acao.simbolo}</Text>
                     )}
                 </TouchableOpacity>
             ) : (
@@ -74,38 +76,30 @@ export default function CabecalhoVenda({
 
 const styles = StyleSheet.create({
     container: {
-        minHeight: 52,
+        minHeight: medida.cabecalho,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
     },
     botao: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
+        width: medida.botaoIcone,
+        height: medida.botaoIcone,
+        borderRadius: raio.pilula,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#FFFFFF',
     },
     titulo: {
         minWidth: 0,
         flex: 1,
-        marginHorizontal: 10,
-        color: '#101115',
-        fontSize: 16,
-        fontWeight: '700',
+        marginHorizontal: espaco.x2,
+        ...tipo.secao,
         textAlign: 'center',
     },
     tituloEsquerda: {
         textAlign: 'left',
     },
     espacador: {
-        width: 44,
-        height: 44,
-    },
-    iconeAcao: {
-        color: '#101115',
-        fontSize: 23,
-        fontWeight: '600',
+        width: medida.botaoIcone,
+        height: medida.botaoIcone,
     },
 });

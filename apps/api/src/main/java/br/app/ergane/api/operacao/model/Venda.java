@@ -29,6 +29,9 @@ public class Venda {
     @Embedded
     private Ocorrencia ocorrencia;
 
+    @Embedded
+    private LocalizacaoVenda localizacao;
+
     /** D11 pendente: instante de registro de vendas feitas offline. */
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
@@ -67,9 +70,17 @@ public class Venda {
     public Venda(UUID contaId, UUID autorId, Ocorrencia ocorrencia, SituacaoVenda situacao, OrigemVenda origem,
                  BigDecimal totalRegistrado, FormaPagamento formaPagamentoInformada, UUID encomendaOrigemId,
                  List<ItemVenda> itens) {
+        this(contaId, autorId, ocorrencia, situacao, origem, totalRegistrado, formaPagamentoInformada,
+                encomendaOrigemId, itens, null);
+    }
+
+    public Venda(UUID contaId, UUID autorId, Ocorrencia ocorrencia, SituacaoVenda situacao, OrigemVenda origem,
+                 BigDecimal totalRegistrado, FormaPagamento formaPagamentoInformada, UUID encomendaOrigemId,
+                 List<ItemVenda> itens, LocalizacaoVenda localizacao) {
         this.contaId = contaId;
         this.autorId = autorId;
         this.ocorrencia = ocorrencia;
+        this.localizacao = localizacao;
         this.situacao = situacao;
         this.origem = origem;
         this.totalRegistrado = totalRegistrado;

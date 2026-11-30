@@ -7,6 +7,7 @@ import { useAparencia, ProvedorAparencia } from '../ajustes/ProvedorAparencia';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ProvedorSessao, useSessao } from '../auth/ProvedorSessao';
 import { useMovimentoReduzido } from '../hooks/useMovimentoReduzido';
+import '../notificacoes';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 

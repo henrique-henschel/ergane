@@ -1,9 +1,10 @@
 import { View, Text, TouchableOpacity, Image, StyleSheet } from 'react-native';
+import { router } from 'expo-router';
 import { criarUseEstilos } from '../hooks/useTema';
 
 export default function Header({
   onVoltar,
-  onNotificationsPress,
+  onNotificationsPress = () => router.push('/alertas'),
   onIAPress,
   modoVoltar = false,
   usarChevronVoltar = false,
