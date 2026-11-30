@@ -54,6 +54,7 @@ export const medida = {
 // ---------------------------------------------------------------- Cores
 export const marca = {
   forest: '#073D30', lime: '#56D622', limeSuave: '#B9EE8C', roxo: '#9055C5', lavanda: '#C9B5F0', pessego: '#FFD9A8',
+  lavandaTexto: '#311C4D', // texto sobre lavanda (card "Preço − custo"); igual nos dois temas
 };
 export const acesso = {
   marcaTexto: '#FFFFFF',
@@ -83,6 +84,11 @@ const claro = {
   sucesso: ['#E7F6DC', '#1E5A12'], atencao: ['#FFF1DF', '#7A4200'], erro: ['#FDECEF', '#C42B3F'],
   info: ['#F3ECFB', '#5E3391'], azul: ['#D6E6FF', '#1D4E89'], neutro: ['#ECEDEA', '#3A403E'],
   textoErro: '#C42B3F', link: '#073D30',
+  // Mídia genérica do produto por categoria [fundo, ícone] (tokens.md · "Categorias de produto").
+  categoria: {
+    salgados: ['#FCE7C8', '#8A4B00'], bebidas: ['#D6E6FF', '#1D4E89'],
+    doces: ['#E6DAF7', '#5E3391'], outros: ['#ECEDEA', '#3A403E'],
+  },
 };
 
 const escuro = {
@@ -99,6 +105,10 @@ const escuro = {
   sucesso: ['#1A2E17', '#9BDB7A'], atencao: ['#33240F', '#F2B866'], erro: ['#3A1519', '#F49AA6'],
   info: ['#261C33', '#C6A8F0'], azul: ['#15263D', '#8DB8F2'], neutro: ['#262D29', '#C9CEC9'],
   textoErro: '#F49AA6', link: '#B9EE8C',
+  categoria: {
+    salgados: ['#3A2A14', '#F2B866'], bebidas: ['#15263D', '#8DB8F2'],
+    doces: ['#2A1F3A', '#C6A8F0'], outros: ['#262D29', '#C9CEC9'],
+  },
 };
 export const temas = { claro, escuro };
 

@@ -3,31 +3,19 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { useAparencia, ProvedorAparencia } from '../ajustes/ProvedorAparencia';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ProvedorSessao, useSessao } from '../auth/ProvedorSessao';
-import { ProvedorAparencia, useAparencia } from '../ajustes/ProvedorAparencia';
+import { useMovimentoReduzido } from '../hooks/useMovimentoReduzido';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Rotas({ fontePronta }) {
   const { estado } = useSessao();
   const { tema, pronta: aparenciaPronta } = useAparencia();
-  const [movimentoReduzido, definirMovimentoReduzido] = useState(false);
+  const movimentoReduzido = useMovimentoReduzido();
   const [raizMontada, definirRaizMontada] = useState(false);
   const pronta = fontePronta && aparenciaPronta && estado !== 'inicial';
-
-  useEffect(() => {
-    let ativo = true;
-    AccessibilityInfo.isReduceMotionEnabled().then((valor) => {
-      if (ativo) definirMovimentoReduzido(valor);
-    }).catch(() => {});
-    const inscricao = AccessibilityInfo.addEventListener('reduceMotionChanged', definirMovimentoReduzido);
-    return () => {
-      ativo = false;
-      inscricao.remove();
-    };
-  }, []);
 
   useEffect(() => {
     if (pronta && !raizMontada) {
@@ -52,7 +40,7 @@ function Rotas({ fontePronta }) {
           <Stack.Screen name="cadastro" />
         </Stack.Protected>
         <Stack.Protected guard={estado === 'autorizado'}>
-          <Stack.Screen name="negocio" />
+          <Stack.Screen name="(negocio)" />
           <Stack.Screen name="ajustes" />
           <Stack.Screen name="trocar-negocio" />
         </Stack.Protected>

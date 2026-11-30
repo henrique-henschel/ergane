@@ -1,22 +1,21 @@
-import { useCallback, useState } from 'react';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { router, Stack } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import App from '../../App';
-import { espaco, tipo } from '../../theme';
-import { useTema } from '../ajustes/ProvedorAparencia';
-import { useSessao } from '../auth/ProvedorSessao';
+import { espaco, tipo } from '../../../theme';
+import { useTema } from '../../ajustes/ProvedorAparencia';
+import { useSessao } from '../../auth/ProvedorSessao';
+import { useMovimentoReduzido } from '../../hooks/useMovimentoReduzido';
+import { ProvedorNegocio } from '../../negocio/ProvedorNegocio';
 
-export default function Negocio() {
+// Deep link direto para uma tela interna (ex.: /vender) ainda deixa Produtos embaixo para o "voltar".
+export const unstable_settings = { initialRouteName: '(abas)/produtos/index' };
+
+export default function LayoutNegocio() {
   const sessao = useSessao();
-  const { destino, navegacao } = useLocalSearchParams();
-  const { requisitar, conta } = sessao;
-  const contaId = conta?.contaId;
-  const requisitarNoNegocio = useCallback(
-    (caminho, opcoes) => requisitar(caminho, { ...opcoes, contaEsperada: contaId }),
-    [requisitar, contaId]
-  );
+  const contaId = sessao.conta?.contaId;
   const tema = useTema();
+  const movimentoReduzido = useMovimentoReduzido();
   const { top, left, right } = useSafeAreaInsets();
   const [acao, definirAcao] = useState(null);
   const [mensagem, definirMensagem] = useState('');
@@ -57,12 +56,14 @@ export default function Negocio() {
           </Pressable>
         )}
         {mensagem ? <Text accessibilityLiveRegion="polite" style={[tipo.apoio, styles.mensagem, { color: tema.textoErro }]}>{mensagem}</Text> : null}
-        <Text style={[tipo.apoio, styles.mensagem, { color: tema.tintaSuave }]}>
-          Análises exibem dados de demonstração.
-        </Text>
         <View style={styles.tela}>
-          <App key={contaId} contaId={contaId} requisitar={requisitarNoNegocio}
-            destino={destino} navegacao={navegacao} />
+          <ProvedorNegocio key={contaId}>
+            <Stack screenOptions={{
+              headerShown: false,
+              animation: movimentoReduzido ? 'none' : 'default',
+              contentStyle: { backgroundColor: tema.fundo },
+            }} />
+          </ProvedorNegocio>
         </View>
       </View>
     </View>

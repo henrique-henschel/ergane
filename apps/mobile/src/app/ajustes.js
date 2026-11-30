@@ -7,7 +7,11 @@ import Ajustes, { DetalheAjuste } from '../screens/ajustes/Ajustes';
 
 function navegar(destino) {
   if (destino === 'ajustes') return;
-  router.dismissTo({ pathname: '/negocio', params: { destino, navegacao: String(Date.now()) } });
+  if (destino === 'vender') {
+    router.dismissTo('/vender');
+    return;
+  }
+  if (destino === 'produtos' || destino === 'inicio') router.dismissTo('/produtos');
 }
 
 function AjustesDoNegocio({ sessao }) {

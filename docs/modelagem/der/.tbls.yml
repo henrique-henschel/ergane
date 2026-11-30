@@ -1,0 +1,10 @@
+# Gerado pelo tbls (https://github.com/k1LoW/tbls) lendo o catálogo de um
+# PostgreSQL 17 com as migrations do Flyway aplicadas. Não edite à mão.
+dsn: postgres://ergane:ergane@localhost:5432/ergane?sslmode=disable
+docPath: .
+format:
+  adjust: true
+er:
+  format: mermaid
+exclude:
+  - flyway_schema_history

@@ -24,7 +24,7 @@ export default function Inicio() {
         <ActivityIndicator accessibilityLabel="Verificando sessão" />
       </View>;
     case 'autorizado':
-      return <Redirect href="/negocio" />;
+      return <Redirect href="/produtos" />;
     case 'bloqueado':
       return (
         <Desbloquear

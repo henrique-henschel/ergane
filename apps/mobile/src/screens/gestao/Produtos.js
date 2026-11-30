@@ -19,9 +19,9 @@ import {
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 
+import { SELOS, grade, sombra } from '../../../theme';
 import { useSessao } from '../../auth/ProvedorSessao';
-import { useTema } from '../../ajustes/ProvedorAparencia';
-import { grade, temas } from '../../../theme';
+import { criarUseEstilos, useTema } from '../../hooks/useTema';
 import { listarCategorias } from '../../services/categorias';
 import { listarProdutos } from '../../services/produtos';
 import { FILTROS_PRODUTOS_INICIAIS, filtrosProdutosAtivos } from '../../utils/filtrosProdutos';
@@ -39,12 +39,13 @@ const OPCOES_ESTOQUE = [
 
 const ESPERA_BUSCA_MS = 300;
 
+// Tipo do desenho → paleta da categoria em tema.categoria (tokens.md · "Categorias de produto")
 const ESTILO_ICONE_POR_TIPO = {
-  pastel: { fundo: '#FBE8CC', cor: '#9A5B13' },
-  coxinha: { fundo: '#FBE8CC', cor: '#9A5B13' },
-  talheres: { fundo: '#FBE8CC', cor: '#9A5B13' },
-  bebida: { fundo: '#E0ECFE', cor: '#2E66B8' },
-  doce: { fundo: '#FCE7F3', cor: '#A8385D' },
+  pastel: 'salgados',
+  coxinha: 'salgados',
+  talheres: 'salgados',
+  bebida: 'bebidas',
+  doce: 'doces',
 };
 
 function obterTipoIcone(produto) {
@@ -73,7 +74,7 @@ function obterTipoIcone(produto) {
   return 'talheres';
 }
 
-function IconeMais({ cor = '#FFFFFF', tamanho = 12 }) {
+function IconeMais({ cor, tamanho = 12 }) {
   return (
     <View style={{ width: tamanho, height: tamanho, alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ position: 'absolute', width: tamanho, height: 1.8, borderRadius: 1, backgroundColor: cor }} />
@@ -82,7 +83,7 @@ function IconeMais({ cor = '#FFFFFF', tamanho = 12 }) {
   );
 }
 
-function IconeEtiqueta({ cor = '#1A1A18' }) {
+function IconeEtiqueta({ cor }) {
   return (
     <View style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
       <View
@@ -106,7 +107,7 @@ function IconeEtiqueta({ cor = '#1A1A18' }) {
   );
 }
 
-function IconeCaixa({ cor = '#1A1A18', tamanho = 16 }) {
+function IconeCaixa({ cor, tamanho = 16 }) {
   const largura = tamanho;
   const altura = tamanho * 0.92;
   return (
@@ -142,7 +143,7 @@ function IconeCaixa({ cor = '#1A1A18', tamanho = 16 }) {
   );
 }
 
-function IconeLupa({ cor = '#8B8B86' }) {
+function IconeLupa({ cor }) {
   return (
     <View style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
       <View
@@ -300,7 +301,10 @@ function IconeDoce({ cor }) {
 }
 
 function IconeProduto({ tipo }) {
-  const paleta = ESTILO_ICONE_POR_TIPO[tipo] || ESTILO_ICONE_POR_TIPO.pastel;
+  const tema = useTema();
+  const styles = useEstilos();
+  const [fundo, cor] = tema.categoria[ESTILO_ICONE_POR_TIPO[tipo] || ESTILO_ICONE_POR_TIPO.pastel];
+  const paleta = { fundo, cor };
 
   return (
     <View style={[styles.iconeProdutoBox, { backgroundColor: paleta.fundo }]}>
@@ -386,7 +390,8 @@ function IconeNavAnalises({ cor }) {
   );
 }
 
-function IconeNavAjustes({ cor }) {
+// `fundo` preenche os botões dos controles deslizantes com a cor de trás do ícone.
+function IconeNavAjustes({ cor, fundo }) {
   return (
     <View style={{ width: 18, height: 16, justifyContent: 'center', gap: 5 }}>
       <View style={{ height: 1.6, width: 16, backgroundColor: cor, borderRadius: 1, justifyContent: 'center' }}>
@@ -395,7 +400,7 @@ function IconeNavAjustes({ cor }) {
             width: 5,
             height: 5,
             borderRadius: 2.5,
-            backgroundColor: '#FFFFFF',
+            backgroundColor: fundo,
             borderWidth: 1.5,
             borderColor: cor,
             marginLeft: 3,
@@ -408,7 +413,7 @@ function IconeNavAjustes({ cor }) {
             width: 5,
             height: 5,
             borderRadius: 2.5,
-            backgroundColor: '#FFFFFF',
+            backgroundColor: fundo,
             borderWidth: 1.5,
             borderColor: cor,
             marginLeft: 9,
@@ -419,7 +424,7 @@ function IconeNavAjustes({ cor }) {
   );
 }
 
-function IconeVoltar({ cor = '#171716' }) {
+function IconeVoltar({ cor }) {
   return (
     <View
       style={{
@@ -438,7 +443,7 @@ function IconeVoltar({ cor = '#171716' }) {
 // UC04: estado vazio do catálogo (negócio ainda sem produtos), conforme o protótipo
 function CatalogoVazio({ onVoltar, onCadastrar, onNavegar, fontRegular, fontMedium, fontSemiBold, fontBold }) {
   const tema = useTema();
-  const styles = estilosProdutos(tema);
+  const styles = useEstilos();
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.vazioConteudo} showsVerticalScrollIndicator={false}>
@@ -468,17 +473,17 @@ function CatalogoVazio({ onVoltar, onCadastrar, onNavegar, fontRegular, fontMedi
         <View style={styles.vazioIlustracao} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <View style={[styles.vazioCartao, styles.vazioCartaoEsquerda]}>
             <View style={{ transform: [{ scale: 1.8 }] }}>
-              <IconeBebida cor="#2E66B8" />
+              <IconeBebida cor={tema.categoria.bebidas[1]} />
             </View>
           </View>
           <View style={[styles.vazioCartao, styles.vazioCartaoDireita]}>
             <View style={{ transform: [{ scale: 1.8 }] }}>
-              <IconeDoce cor="#5B428A" />
+              <IconeDoce cor={tema.categoria.doces[1]} />
             </View>
           </View>
           <View style={[styles.vazioCartao, styles.vazioCartaoCentro]}>
             <View style={{ transform: [{ scale: 2.3 }] }}>
-              <IconePastel cor="#9A5B13" />
+              <IconePastel cor={tema.categoria.salgados[1]} />
             </View>
           </View>
         </View>
@@ -498,7 +503,7 @@ function CatalogoVazio({ onVoltar, onCadastrar, onNavegar, fontRegular, fontMedi
           onPress={onCadastrar}
           accessibilityRole="button"
         >
-          <IconeMais cor="#BDF79A" tamanho={12} />
+          <IconeMais cor={tema.ctaIcone} tamanho={12} />
           <Text style={[styles.vazioTextoCadastrar, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
             Cadastrar primeiro produto
           </Text>
@@ -511,7 +516,7 @@ function CatalogoVazio({ onVoltar, onCadastrar, onNavegar, fontRegular, fontMedi
 
 function BarraNavegacaoFlutuante({ abaAtiva = 'produtos', onNavegar, fontMedium, fontSemiBold }) {
   const tema = useTema();
-  const styles = estilosProdutos(tema);
+  const styles = useEstilos();
   const abas = [
     { id: 'inicio', rotulo: 'Início' },
     { id: 'vender', rotulo: 'Vender' },
@@ -526,7 +531,7 @@ function BarraNavegacaoFlutuante({ abaAtiva = 'produtos', onNavegar, fontMedium,
     if (id === 'vender') return <IconeNavVender cor={cor} />;
     if (id === 'produtos') return <IconeCaixa cor={cor} tamanho={18} />;
     if (id === 'analises') return <IconeNavAnalises cor={cor} />;
-    return <IconeNavAjustes cor={cor} />;
+    return <IconeNavAjustes cor={cor} fundo={ativo ? tema.destaque : tema.superficie} />;
   }
 
   return (
@@ -571,8 +576,6 @@ export default function Produtos({
   onVoltarVazio,
   onNavegar,
 }) {
-  const tema = useTema();
-  const styles = estilosProdutos(tema);
   const [fontesCarregadas] = useFonts({
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
@@ -580,6 +583,8 @@ export default function Produtos({
     PlusJakartaSans_700Bold,
   });
   const { requisitar } = useSessao();
+  const tema = useTema();
+  const styles = useEstilos();
 
   const [busca, setBusca] = useState(filtros.nome);
   const [categorias, setCategorias] = useState([]);
@@ -1005,10 +1010,12 @@ export default function Produtos({
   );
 }
 
-const styles = StyleSheet.create({
+// Cores do V4 (Produtos.png / Vazio.png): superfícies sobre o fundo sem sombra, chip ativo em
+// "seleção", selos de estoque de SELOS, barra flutuante com navFundo + sombra.nav (única sombra).
+const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F6F5F0',
+    backgroundColor: tema.fundo,
   },
   conteudo: {
     paddingHorizontal: 18,
@@ -1024,14 +1031,14 @@ const styles = StyleSheet.create({
   titulo: {
     fontSize: 28,
     fontWeight: '700',
-    color: '#171716',
+    color: tema.tinta,
     letterSpacing: -0.5,
   },
   botaoNovoProduto: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#171716',
+    backgroundColor: tema.cta,
     paddingHorizontal: 16,
     paddingVertical: 11,
     borderRadius: 999,
@@ -1039,7 +1046,7 @@ const styles = StyleSheet.create({
   textoBotaoNovoProduto: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: tema.ctaTexto,
   },
   acoesLinha: {
     flexDirection: 'row',
@@ -1049,42 +1056,32 @@ const styles = StyleSheet.create({
   botaoAcaoSecundaria: {
     flex: 1,
     height: 44,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
-    shadowColor: '#000000',
-    shadowOpacity: 0.03,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
   },
   textoBotaoAcao: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#1A1A18',
+    color: tema.tinta,
   },
   buscaContainer: {
     height: 48,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     borderRadius: 999,
     paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     marginBottom: 14,
-    shadowColor: '#000000',
-    shadowOpacity: 0.03,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
   },
   buscaInput: {
     flex: 1,
     fontSize: 14,
-    color: '#171716',
+    color: tema.tinta,
     paddingVertical: 0,
   },
   chipsScroll: {
@@ -1095,21 +1092,21 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
   chip: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     paddingHorizontal: 18,
     paddingVertical: 9,
     borderRadius: 999,
   },
   chipAtivo: {
-    backgroundColor: '#171716',
+    backgroundColor: tema.selecao,
   },
   chipTexto: {
     fontSize: 13,
     fontWeight: '500',
-    color: '#2B2B28',
+    color: tema.tinta,
   },
   chipTextoAtivo: {
-    color: '#FFFFFF',
+    color: tema.selecaoTexto,
     fontWeight: '600',
   },
   listaCabecalho: {
@@ -1122,7 +1119,7 @@ const styles = StyleSheet.create({
   contadorProdutos: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#171716',
+    color: tema.tinta,
   },
   listaAcoes: {
     flexDirection: 'row',
@@ -1132,18 +1129,13 @@ const styles = StyleSheet.create({
   ordenarTexto: {
     fontSize: 13,
     fontWeight: '500',
-    color: '#7A7A75',
+    color: tema.tintaSuave,
   },
   cardLista: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     borderRadius: 24,
     paddingHorizontal: 14,
     paddingVertical: 4,
-    shadowColor: '#000000',
-    shadowOpacity: 0.04,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
   },
   linhaProduto: {
     flexDirection: 'row',
@@ -1165,7 +1157,7 @@ const styles = StyleSheet.create({
   nomeProduto: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#171716',
+    color: tema.tinta,
   },
   subinfoLinha: {
     flexDirection: 'row',
@@ -1174,7 +1166,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   badgeEstoqueBaixo: {
-    backgroundColor: '#FBE8CC',
+    backgroundColor: SELOS['Estoque baixo'][tema.nome].fundo,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 999,
@@ -1182,10 +1174,10 @@ const styles = StyleSheet.create({
   textoBadgeEstoqueBaixo: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#9A5B13',
+    color: SELOS['Estoque baixo'][tema.nome].tinta,
   },
   badgeSemEstoque: {
-    backgroundColor: '#EDEDEA',
+    backgroundColor: SELOS['Sem estoque'][tema.nome].fundo,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 999,
@@ -1193,22 +1185,22 @@ const styles = StyleSheet.create({
   textoBadgeSemEstoque: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#5E5E5A',
+    color: SELOS['Sem estoque'][tema.nome].tinta,
   },
   subinfoTexto: {
     flexShrink: 1,
     fontSize: 12,
-    color: '#7C7C77',
+    color: tema.tintaFraca,
   },
   precoProduto: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#171716',
+    color: tema.tinta,
     marginLeft: 6,
   },
   divisor: {
     height: 1,
-    backgroundColor: '#F2F1EC',
+    backgroundColor: tema.linha,
   },
   estadoVazio: {
     paddingVertical: 28,
@@ -1216,7 +1208,7 @@ const styles = StyleSheet.create({
   },
   estadoVazioTexto: {
     fontSize: 14,
-    color: '#7C7C77',
+    color: tema.tintaFraca,
     textAlign: 'center',
   },
   botaoEstado: {
@@ -1224,14 +1216,14 @@ const styles = StyleSheet.create({
     minHeight: 40,
     paddingHorizontal: 18,
     borderRadius: 999,
-    backgroundColor: '#F2F1EC',
+    backgroundColor: tema.elevada,
     alignItems: 'center',
     justifyContent: 'center',
   },
   textoBotaoEstado: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#171716',
+    color: tema.tinta,
   },
   carregarMaisArea: {
     alignItems: 'center',
@@ -1244,18 +1236,14 @@ const styles = StyleSheet.create({
     bottom: 16,
   },
   dock: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.navFundo,
     borderRadius: 999,
     paddingHorizontal: 6,
     paddingVertical: 6,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    shadowColor: '#000000',
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
+    boxShadow: sombra[tema.nome].nav,
   },
   dockItem: {
     flex: 1,
@@ -1266,15 +1254,15 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   dockItemAtivo: {
-    backgroundColor: '#BDF79A',
+    backgroundColor: tema.destaque,
   },
   dockTexto: {
     fontSize: 10,
     fontWeight: '500',
-    color: '#73736E',
+    color: tema.navInativo,
   },
   dockTextoAtivo: {
-    color: '#142912',
+    color: tema.destaqueTexto,
     fontWeight: '600',
   },
   vazioConteudo: {
@@ -1292,14 +1280,9 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000000',
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
   },
   vazioBotaoEspaco: {
     width: 42,
@@ -1308,7 +1291,7 @@ const styles = StyleSheet.create({
   vazioTituloTopo: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#171716',
+    color: tema.tinta,
   },
   vazioIlustracao: {
     height: 200,
@@ -1326,29 +1309,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   vazioCartaoEsquerda: {
-    backgroundColor: '#E0ECFE',
+    backgroundColor: tema.categoria.bebidas[0],
     transform: [{ translateX: -62 }, { translateY: -6 }, { rotate: '-10deg' }],
   },
   vazioCartaoDireita: {
-    backgroundColor: '#E6DAF8',
+    backgroundColor: tema.categoria.doces[0],
     transform: [{ translateX: 62 }, { translateY: -12 }, { rotate: '10deg' }],
   },
   vazioCartaoCentro: {
     width: 112,
     height: 112,
     borderRadius: 26,
-    backgroundColor: '#FBE8CC',
+    backgroundColor: tema.categoria.salgados[0],
     transform: [{ translateY: 18 }],
-    shadowColor: '#000000',
-    shadowOpacity: 0.08,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
   },
   vazioTitulo: {
     fontSize: 28,
     fontWeight: '700',
-    color: '#171716',
+    color: tema.tinta,
     textAlign: 'center',
     letterSpacing: -0.5,
     marginBottom: 10,
@@ -1356,7 +1334,7 @@ const styles = StyleSheet.create({
   vazioTexto: {
     fontSize: 14,
     lineHeight: 20,
-    color: '#5E5E5A',
+    color: tema.tintaSuave,
     textAlign: 'center',
     paddingHorizontal: 12,
   },
@@ -1367,7 +1345,7 @@ const styles = StyleSheet.create({
   vazioBotaoCadastrar: {
     height: 54,
     borderRadius: 999,
-    backgroundColor: '#171716',
+    backgroundColor: tema.cta,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1376,45 +1354,6 @@ const styles = StyleSheet.create({
   vazioTextoCadastrar: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: tema.ctaTexto,
   },
-});
-
-const escuro = temas.escuro;
-const coresEscuras = {
-  container: { backgroundColor: escuro.fundo },
-  botaoNovoProduto: { backgroundColor: escuro.cta },
-  textoBotaoNovoProduto: { color: escuro.ctaTexto },
-  chipAtivo: { backgroundColor: escuro.selecao },
-  chipTextoAtivo: { color: escuro.selecaoTexto },
-  badgeEstoqueBaixo: { backgroundColor: escuro.atencao[0] },
-  textoBadgeEstoqueBaixo: { color: escuro.atencao[1] },
-  badgeSemEstoque: { backgroundColor: escuro.neutro[0] },
-  textoBadgeSemEstoque: { color: escuro.neutro[1] },
-  divisor: { backgroundColor: escuro.linha },
-  botaoEstado: { backgroundColor: escuro.elevada },
-  dock: { backgroundColor: escuro.navFundo },
-  dockItemAtivo: { backgroundColor: escuro.destaque },
-  dockTexto: { color: escuro.navInativo },
-  dockTextoAtivo: { color: escuro.destaqueTexto },
-  vazioBotaoCadastrar: { backgroundColor: escuro.cta },
-  vazioTextoCadastrar: { color: escuro.ctaTexto },
-};
-for (const nome of ['botaoAcaoSecundaria', 'buscaContainer', 'chip', 'cardLista', 'vazioBotaoVoltar']) {
-  coresEscuras[nome] = { backgroundColor: escuro.superficie };
-}
-for (const nome of ['titulo', 'textoBotaoAcao', 'buscaInput', 'chipTexto', 'contadorProdutos', 'nomeProduto',
-  'precoProduto', 'textoBotaoEstado', 'vazioTituloTopo', 'vazioTitulo']) {
-  coresEscuras[nome] = { color: escuro.tinta };
-}
-for (const nome of ['ordenarTexto', 'subinfoTexto', 'estadoVazioTexto', 'vazioTexto']) {
-  coresEscuras[nome] = { color: escuro.tintaSuave };
-}
-const estilosEscuros = {
-  ...styles,
-  ...Object.fromEntries(Object.entries(coresEscuras).map(([nome, cor]) => [nome, [styles[nome], cor]])),
-};
-
-function estilosProdutos(tema) {
-  return tema.nome === 'escuro' ? estilosEscuros : styles;
-}
+}));
