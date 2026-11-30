@@ -84,10 +84,8 @@ export default function RotaInformarRecebimento() {
     <InformarRecebimento
       venda={venda}
       onVoltar={() => router.back()}
-      onConfirmarRecebimento={async (dados) => {
-        await registrarRecebimento(dados);
-        router.back();
-      }}
+      onConfirmarRecebimento={registrarRecebimento}
+      onRecebimentoRegistrado={() => router.back()}
     />
   );
 }

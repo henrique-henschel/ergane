@@ -17,6 +17,11 @@ export default function Header({
       <TouchableOpacity
         style={styles.iconeCircular}
         onPress={onVoltar}
+        disabled={!onVoltar}
+        accessibilityRole="button"
+        accessibilityLabel={modoVoltar ? 'Voltar' : 'Início'}
+        accessibilityState={{ disabled: !onVoltar }}
+        hitSlop={4}
       >
         {modoVoltar ? (
           usarChevronVoltar ? (
@@ -41,8 +46,12 @@ export default function Header({
       <View style={styles.acoesDireita}>
 
         <TouchableOpacity
-          style={styles.iconeCircular}
+          style={[styles.iconeCircular, !onNotificationsPress && styles.indisponivel]}
           onPress={onNotificationsPress}
+          disabled={!onNotificationsPress}
+          accessibilityRole="button"
+          accessibilityLabel="Notificações"
+          accessibilityState={{ disabled: !onNotificationsPress }}
         >
           <Image
             source={require('../../assets/notificacao.png')}
@@ -52,8 +61,12 @@ export default function Header({
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.botaoIA}
+          style={[styles.botaoIA, !onIAPress && styles.indisponivel]}
           onPress={onIAPress}
+          disabled={!onIAPress}
+          accessibilityRole="button"
+          accessibilityLabel="IA"
+          accessibilityState={{ disabled: !onIAPress }}
         >
           <Image
             source={require('../../assets/brilhar.png')}
@@ -71,6 +84,7 @@ export default function Header({
 
 // Os ícones são PNG de traço escuro: tintColor os pinta com a tinta do tema (aparecem no escuro).
 const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
+  indisponivel: { opacity: 0.55 },
   container: {
     width: '100%',
     height: 66,

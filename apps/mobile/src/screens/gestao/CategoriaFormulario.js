@@ -1,12 +1,12 @@
 // UC07: criar ou editar (renomear/excluir) uma categoria. Sem protótipo no Figma: segue o
 // padrão visual do Novo produto. Exclusão só para categoria sem produtos (decisão do usuário).
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -15,6 +15,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   useFonts,
@@ -26,6 +27,7 @@ import {
 
 import { useSessao } from '../../auth/ProvedorSessao';
 import { criarUseEstilos, useTema } from '../../hooks/useTema';
+import { useProtegerFormulario } from '../../hooks/useProtegerFormulario';
 import { criarCategoria, excluirCategoria, renomearCategoria } from '../../services/categorias';
 import { estiloDaCategoria, textoQuantidade } from './Categorias';
 
@@ -51,6 +53,12 @@ export default function CategoriaFormulario({ categoria = null, onVoltar, onSalv
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
 
   const ocupado = Boolean(acao);
+  const operacao = useRef(false);
+  const liberarSaida = useProtegerFormulario({
+    alterado: nome.trim() !== (categoria?.nome ?? ''),
+    ocupado,
+    fecharSobreposicao: confirmandoExclusao ? () => setConfirmandoExclusao(false) : undefined,
+  });
   const quantidade = categoria?.quantidadeProdutos ?? 0;
   const estilo = estiloDaCategoria(nome, tema);
   const nomeExibido = nome.trim() || 'Nome da categoria';
@@ -70,7 +78,7 @@ export default function CategoriaFormulario({ categoria = null, onVoltar, onSalv
   }
 
   async function salvar() {
-    if (ocupado) return;
+    if (operacao.current) return;
     const nomeLimpo = nome.trim();
     if (!nomeLimpo) {
       setErroNome('Erro! O nome é obrigatório.');
@@ -81,39 +89,50 @@ export default function CategoriaFormulario({ categoria = null, onVoltar, onSalv
       return;
     }
 
+    operacao.current = true;
+    Keyboard.dismiss();
     setAcao('salvando');
     setErroGeral(null);
     try {
       const salva = editando
         ? await renomearCategoria(requisitar, categoria, nomeLimpo)
         : await criarCategoria(requisitar, nomeLimpo);
+      if (onSalva) liberarSaida();
       onSalva?.(salva);
     } catch (erro) {
       tratarErro(erro);
+    } finally {
+      operacao.current = false;
       setAcao(null);
     }
   }
 
   async function excluir() {
-    if (ocupado) return;
+    if (operacao.current) return;
+    operacao.current = true;
+    Keyboard.dismiss();
     setAcao('excluindo');
     setErroGeral(null);
     try {
       await excluirCategoria(requisitar, categoria.id);
+      if (onExcluida) liberarSaida();
       onExcluida?.(categoria);
     } catch (erro) {
       setConfirmandoExclusao(false);
       setErroGeral(erro.message);
+    } finally {
+      operacao.current = false;
       setAcao(null);
     }
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['bottom']} style={styles.container}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           contentContainerStyle={styles.conteudo}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.cabecalho}>

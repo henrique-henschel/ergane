@@ -20,6 +20,7 @@ export default function CabecalhoVenda({
             <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel="Voltar"
+                hitSlop={2}
                 style={styles.botao}
                 onPress={onVoltar}
             >
@@ -46,6 +47,7 @@ export default function CabecalhoVenda({
                 <TouchableOpacity
                     accessibilityRole="button"
                     accessibilityLabel={acao.rotulo}
+                    hitSlop={2}
                     style={styles.botao}
                     onPress={onAcaoDireita}
                 >

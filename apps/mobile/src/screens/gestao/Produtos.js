@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ActivityIndicator,
   Platform,
   SafeAreaView,
   ScrollView,
+  RefreshControl,
   StatusBar,
   StyleSheet,
   Text,
@@ -441,12 +443,14 @@ function IconeVoltar({ cor }) {
 }
 
 // UC04: estado vazio do catálogo (negócio ainda sem produtos), conforme o protótipo
-function CatalogoVazio({ onVoltar, onCadastrar, onNavegar, fontRegular, fontMedium, fontSemiBold, fontBold }) {
+function CatalogoVazio({ onVoltar, onCadastrar, onNavegar, atualizacao, fontRegular, fontMedium, fontSemiBold, fontBold }) {
+  const { bottom } = useSafeAreaInsets();
   const tema = useTema();
   const styles = useEstilos();
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.vazioConteudo} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.vazioConteudo, { paddingBottom: grade.rodapeComNav + bottom }]}
+        showsVerticalScrollIndicator={false} refreshControl={atualizacao}>
         <View style={styles.vazioTopo}>
           {onVoltar ? (
             <TouchableOpacity
@@ -515,6 +519,7 @@ function CatalogoVazio({ onVoltar, onCadastrar, onNavegar, fontRegular, fontMedi
 }
 
 export function BarraNavegacaoFlutuante({ abaAtiva = 'produtos', onNavegar, fontMedium, fontSemiBold }) {
+  const { bottom } = useSafeAreaInsets();
   const tema = useTema();
   const styles = useEstilos();
   const abas = [
@@ -535,7 +540,7 @@ export function BarraNavegacaoFlutuante({ abaAtiva = 'produtos', onNavegar, font
   }
 
   return (
-    <View style={styles.dockContainer} pointerEvents="box-none">
+    <View style={[styles.dockContainer, { bottom: Math.max(16, bottom) }]} pointerEvents="box-none">
       <View style={styles.dock}>
         {abas.map((aba) => {
           const ativo = abaAtiva === aba.id;
@@ -586,9 +591,12 @@ export default function Produtos({
   const tema = useTema();
   const styles = useEstilos();
 
+  const { bottom } = useSafeAreaInsets();
   const [busca, setBusca] = useState(filtros.nome);
   const [categorias, setCategorias] = useState([]);
   const [tentativa, setTentativa] = useState(0);
+  const [atualizando, setAtualizando] = useState(false);
+  const consultaAtual = useRef(null);
   const [lista, setLista] = useState({
     estado: 'carregando',
     produtos: [],
@@ -644,12 +652,14 @@ export default function Produtos({
 
   // Primeira página sempre que os filtros mudam; falha mantém os filtros e permite repetir
   useEffect(() => {
-    let ativa = true;
+    const consulta = { paginando: false };
+    consultaAtual.current = consulta;
     setLista((atual) => ({ ...atual, estado: 'carregando', erro: null }));
+    setCarregandoMais(false);
     setErroMais(null);
     listarProdutos(requisitar, filtros, 0)
       .then((pagina) => {
-        if (!ativa) return;
+        if (consultaAtual.current !== consulta) return;
         setLista({
           estado: 'pronto',
           produtos: pagina.registros,
@@ -660,19 +670,27 @@ export default function Produtos({
         });
       })
       .catch((erro) => {
-        if (ativa) setLista((atual) => ({ ...atual, estado: 'erro', erro: erro.message }));
+        if (consultaAtual.current === consulta) {
+          setLista((atual) => ({ ...atual, estado: 'erro', erro: erro.message }));
+        }
+      })
+      .finally(() => {
+        if (consultaAtual.current === consulta) setAtualizando(false);
       });
     return () => {
-      ativa = false;
+      consultaAtual.current = null;
     };
   }, [filtros, requisitar, tentativa]);
 
   async function carregarMais() {
-    if (carregandoMais) return;
+    const consulta = consultaAtual.current;
+    if (!consulta || consulta.paginando || lista.estado !== 'pronto' || atualizando) return;
+    consulta.paginando = true;
     setCarregandoMais(true);
     setErroMais(null);
     try {
       const pagina = await listarProdutos(requisitar, filtros, lista.pagina + 1);
+      if (consultaAtual.current !== consulta) return;
       setLista((atual) => ({
         ...atual,
         produtos: [...atual.produtos, ...pagina.registros],
@@ -681,9 +699,10 @@ export default function Produtos({
         totalRegistros: pagina.totalRegistros,
       }));
     } catch (erro) {
-      setErroMais(erro.message);
+      if (consultaAtual.current === consulta) setErroMais(erro.message);
     } finally {
-      setCarregandoMais(false);
+      consulta.paginando = false;
+      if (consultaAtual.current === consulta) setCarregandoMais(false);
     }
   }
 
@@ -701,12 +720,25 @@ export default function Produtos({
     alterarFiltros({ situacaoQuantidade: OPCOES_ESTOQUE[(indice + 1) % OPCOES_ESTOQUE.length].valor });
   }
 
+  const atualizacao = (
+    <RefreshControl
+      refreshing={atualizando}
+      colors={[tema.tinta]}
+      tintColor={tema.tinta}
+      onRefresh={() => {
+        if (lista.estado === 'carregando' || atualizando) return;
+        setAtualizando(true);
+        setTentativa((atual) => atual + 1);
+      }}
+    />
+  );
   const catalogoVazio =
-    lista.estado === 'pronto' && lista.totalRegistros === 0 && !filtrosProdutosAtivos(filtros) && !busca.trim();
+    (lista.estado === 'pronto' || atualizando) && lista.totalRegistros === 0 && !filtrosProdutosAtivos(filtros) && !busca.trim();
 
   if (catalogoVazio) {
     return (
       <CatalogoVazio
+        atualizacao={atualizacao}
         onVoltar={onVoltarVazio}
         onCadastrar={onNovoProduto}
         onNavegar={onNavegar}
@@ -732,7 +764,7 @@ export default function Produtos({
   const podeCarregarMais = lista.estado === 'pronto' && lista.pagina + 1 < lista.totalPaginas;
 
   function renderConteudoLista() {
-    if (lista.estado === 'carregando') {
+    if (lista.estado === 'carregando' && !atualizando) {
       return (
         <View style={styles.estadoVazio}>
           <ActivityIndicator color={tema.tinta} accessibilityLabel="Carregando produtos" />
@@ -857,9 +889,11 @@ export default function Produtos({
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView
-        contentContainerStyle={styles.conteudo}
+        contentContainerStyle={[styles.conteudo, { paddingBottom: 112 + bottom }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        refreshControl={atualizacao}
       >
         {/* Cabeçalho da tela */}
         <View style={styles.cabecalho}>

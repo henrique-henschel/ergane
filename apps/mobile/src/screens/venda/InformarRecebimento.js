@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { useProtegerFormulario } from '../../hooks/useProtegerFormulario';
 import {
     Alert,
-    SafeAreaView,
+    Keyboard,
     ScrollView,
     StyleSheet,
     Text,
@@ -9,6 +10,7 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import CabecalhoVenda from '../../components/CabecalhoVenda';
 
 const formas = [
@@ -67,6 +69,7 @@ function iniciais(nome) {
 export default function InformarRecebimento({
     venda,
     onVoltar,
+    onRecebimentoRegistrado,
     onConfirmarRecebimento,
 }) {
     const total = Number(
@@ -82,13 +85,20 @@ export default function InformarRecebimento({
     const nomeCliente = venda.clienteNome ?? venda.cliente?.nome;
     const numeroVenda =
         venda.numeroExibicao ?? venda.numero ?? String(venda.id ?? '').slice(-4);
-    const [valorDigitado, setValorDigitado] = useState(() =>
+    const [valorInicial] = useState(() =>
         saldoConhecido ? formatarCampo(faltaAgora) : ''
     );
+    const [valorDigitado, setValorDigitado] = useState(valorInicial);
     const [formaSelecionada, setFormaSelecionada] = useState(null);
     const [dataSelecionada, setDataSelecionada] = useState('Hoje');
     const [dataPersonalizada, setDataPersonalizada] = useState('');
     const [enviando, setEnviando] = useState(false);
+    const envioEmAndamento = useRef(false);
+    const liberarSaida = useProtegerFormulario({
+        alterado: valorDigitado !== valorInicial || formaSelecionada !== null
+            || dataSelecionada !== 'Hoje' || dataPersonalizada !== '',
+        ocupado: enviando,
+    });
 
     const valorRecebido = lerValor(valorDigitado);
     const vaiFaltar = useMemo(
@@ -116,6 +126,7 @@ export default function InformarRecebimento({
     }
 
     async function confirmar() {
+        if (envioEmAndamento.current) return;
         if (!saldoConhecido) {
             Alert.alert(
                 'Saldo indisponível',
@@ -155,6 +166,8 @@ export default function InformarRecebimento({
             return;
         }
 
+        envioEmAndamento.current = true;
+        Keyboard.dismiss();
         setEnviando(true);
         try {
             await onConfirmarRecebimento({
@@ -173,21 +186,27 @@ export default function InformarRecebimento({
                           )?.rotulo ?? 'Não sei',
                 dataOcorrencia,
             });
+            if (onRecebimentoRegistrado) {
+                liberarSaida();
+                onRecebimentoRegistrado();
+            }
         } catch (erro) {
             Alert.alert(
                 'Não foi possível confirmar',
                 erro.message || 'Tente novamente.'
             );
         } finally {
+            envioEmAndamento.current = false;
             setEnviando(false);
         }
     }
 
     return (
-        <SafeAreaView style={styles.container}>
+        <SafeAreaView edges={['bottom']} style={styles.container}>
             <ScrollView
                 contentContainerStyle={styles.conteudo}
                 keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
                 showsVerticalScrollIndicator={false}>
                 <CabecalhoVenda
                     titulo="Informar recebimento"
