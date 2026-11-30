@@ -2,6 +2,7 @@ package br.app.ergane.api.vendas.registro.dto;
 
 import br.app.ergane.api.compartilhado.model.FormaPagamento;
 import br.app.ergane.api.compartilhado.model.Ocorrencia;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.Digits;
@@ -21,8 +22,12 @@ import java.util.UUID;
 public record RegistrarVendaRequest(
         @NotNull(message = "Informe quando a venda ocorreu.") @Valid OcorrenciaRequest ocorrencia,
         @NotEmpty(message = "Adicione pelo menos um produto à venda.") List<@NotNull @Valid Item> itens,
-        FormaPagamento formaPagamentoInformada
+        FormaPagamento formaPagamentoInformada,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Valid LocalizacaoVendaRequest localizacao
 ) {
+    public RegistrarVendaRequest(OcorrenciaRequest ocorrencia, List<Item> itens, FormaPagamento formaPagamento) {
+        this(ocorrencia, itens, formaPagamento, null);
+    }
     public record OcorrenciaRequest(
             @NotNull(message = "Informe a data da venda.") LocalDate data,
             LocalTime hora,

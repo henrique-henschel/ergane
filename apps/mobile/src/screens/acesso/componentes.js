@@ -94,6 +94,7 @@ export function TelaAcesso({ children, rodape, cor, onVoltar, rolagem = true, bl
       {rolagem ? (
         <ScrollView
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           contentContainerStyle={[styles.area, estiloArea]}
         >
           {conteudo}
@@ -183,7 +184,7 @@ export function Botao({
   );
 }
 
-export function Campo({ rotulo, erro, ajuda, senha, ...entrada }) {
+export function Campo({ rotulo, erro, ajuda, senha, inputRef, ...entrada }) {
   const tema = useTemaAcesso();
   const [senhaVisivel, setSenhaVisivel] = useState(false);
   const [emFoco, setEmFoco] = useState(false);
@@ -198,6 +199,7 @@ export function Campo({ rotulo, erro, ajuda, senha, ...entrada }) {
       >
         <TextInput
           {...entrada}
+          ref={inputRef}
           accessibilityLabel={rotulo}
           style={[tipo.corpo, styles.campoTexto, { color: tema.tinta }]}
           placeholderTextColor={tema.placeholder}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { router, Stack } from 'expo-router';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router, Stack, usePathname } from 'expo-router';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { espaco, tipo } from '../../../theme';
 import { useTema } from '../../ajustes/ProvedorAparencia';
@@ -13,6 +13,7 @@ export const unstable_settings = { initialRouteName: '(abas)/produtos/index' };
 
 export default function LayoutNegocio() {
   const sessao = useSessao();
+  const caminho = usePathname();
   const contaId = sessao.conta?.contaId;
   const tema = useTema();
   const movimentoReduzido = useMovimentoReduzido();
@@ -44,6 +45,23 @@ export default function LayoutNegocio() {
           <Text accessibilityRole="header" numberOfLines={2} style={[tipo.corpoForte, styles.nome, { color: tema.tinta }]}>
             {sessao.conta?.nome}
           </Text>
+          {caminho !== '/assistente' && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Abrir Thiago, assistente de IA"
+              onPress={() => router.push('/assistente')}
+              style={[styles.assistente, { backgroundColor: tema.info[0] }]}
+            >
+              <Image source={require('../../../assets/brilhar.png')} style={[styles.iconeAssistente, { tintColor: tema.info[1] }]} />
+              <Text style={[tipo.apoioForte, { color: tema.info[1] }]}>IA</Text>
+            </Pressable>
+          )}
+          {caminho === '/produtos' && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Notificações"
+              onPress={() => router.push('/alertas')} style={styles.notificacoes}>
+              <Image source={require('../../../assets/notificacao.png')} style={[styles.sino, { tintColor: tema.tinta }]} />
+            </Pressable>
+          )}
           <Pressable accessibilityRole="button" disabled={Boolean(acao)}
             accessibilityState={{ disabled: Boolean(acao), busy: acao === 'sair' }}
             onPress={() => executar('sair', sessao.sair)} style={styles.acao}>
@@ -77,5 +95,9 @@ const styles = StyleSheet.create({
   cabecalho: { flexDirection: 'row', alignItems: 'center', gap: espaco.x2, paddingHorizontal: espaco.x6 },
   nome: { flex: 1, minWidth: 0 },
   acao: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
+  notificacoes: { minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center' },
+  assistente: { minHeight: 48, minWidth: 48, flexDirection: 'row', gap: 4, paddingHorizontal: 10, borderRadius: 24, justifyContent: 'center', alignItems: 'center' },
+  iconeAssistente: { width: 16, height: 16, resizeMode: 'contain' },
+  sino: { width: 20, height: 20, resizeMode: 'contain' },
   mensagem: { paddingHorizontal: espaco.x6 },
 });

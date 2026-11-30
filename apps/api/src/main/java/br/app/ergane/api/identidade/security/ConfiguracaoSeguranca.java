@@ -1,5 +1,7 @@
 package br.app.ergane.api.identidade.security;
 
+import br.app.ergane.api.inteligencia.websocket.CredencialWebSocket;
+
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -10,6 +12,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.context.NullSecurityContextRepository;
 
 import java.util.Set;
@@ -45,8 +48,10 @@ public class ConfiguracaoSeguranca {
         http.authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
                 .exceptionHandling(erros -> erros.authenticationEntryPoint(resposta).accessDeniedHandler(resposta))
                 .oauth2ResourceServer(oauth -> oauth
+                        .bearerTokenResolver(new CredencialWebSocket())
                         .authenticationEntryPoint(resposta).accessDeniedHandler(resposta)
                         .jwt(jwt -> jwt.decoder(decoder).jwtAuthenticationConverter(converter)));
+        http.addFilterAfter(CredencialWebSocket.ocultarDoHandshake(), BearerTokenAuthenticationFilter.class);
         return http.build();
     }
 

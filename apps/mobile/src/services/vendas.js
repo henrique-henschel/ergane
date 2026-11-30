@@ -23,7 +23,7 @@ export function criarRegistroVenda({ requisitar, novaChave, agora = () => new Da
   return {
     temTentativaPendente: () => tentativa !== null,
 
-    async confirmar(itens, formaPagamentoInformada) {
+    async confirmar(itens, formaPagamentoInformada, localizacao) {
       if (enviando) return null;
       if (!tentativa) {
         if (!itens.length) throw new Error('Adicione um produto antes de confirmar.');
@@ -35,6 +35,7 @@ export function criarRegistroVenda({ requisitar, novaChave, agora = () => new Da
               produtoId, quantidade, versaoProduto,
             })),
             ...(formaPagamentoInformada ? { formaPagamentoInformada } : {}),
+            ...(localizacao ? { localizacao: { ...localizacao } } : {}),
           },
           cabecalhos: { 'Idempotency-Key': novaChave() },
         };

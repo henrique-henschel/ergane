@@ -13,17 +13,20 @@ export default function RotaCriarNegocio() {
     <CriarNegocio
       nomeInicial={nomeConta}
       onVoltar={() => router.dismissTo('/cadastro')}
-      onCriar={async (nome) => {
+      onCriar={async (nome, liberarSaida) => {
         definirNomeConta(nome);
         try {
           await cadastrar({ ...dados, nomeConta: nome });
+          liberarSaida();
         } catch (erro) {
           if (erro.campos?.nome || erro.campos?.email || erro.campos?.senha) {
             definirErros(erro.campos);
+            liberarSaida();
             router.dismissTo('/cadastro');
             return;
           }
           if (!erro.cadastroConcluido) throw erro;
+          liberarSaida();
           router.dismissTo({ pathname: '/entrar', params: { cadastro: 'concluido' } });
         }
       }}

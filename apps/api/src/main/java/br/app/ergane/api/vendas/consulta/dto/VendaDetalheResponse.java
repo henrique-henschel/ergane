@@ -1,6 +1,7 @@
 package br.app.ergane.api.vendas.consulta.dto;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -25,8 +26,16 @@ public record VendaDetalheResponse(
         UUID encomendaOrigemId,
         boolean itensDetalhados,
         List<ItemVendaResponse> itens,
-        CoberturaHistoricoResponse cobertura
+        CoberturaHistoricoResponse cobertura,
+        Localizacao localizacao
 ) {
+    public record Localizacao(BigDecimal latitude, BigDecimal longitude, BigDecimal precisaoMetros,
+                              Instant capturadaEm, String origem) {
+        @Override
+        public String toString() {
+            return "Localizacao[oculta]";
+        }
+    }
     /** impede que a lista de itens seja alterada depois da resposta criada. */
     public VendaDetalheResponse {
         itens = List.copyOf(itens);

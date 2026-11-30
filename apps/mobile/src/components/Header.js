@@ -1,10 +1,11 @@
 import { View, Text, TouchableOpacity, Image, StyleSheet } from 'react-native';
+import { router } from 'expo-router';
 import { criarUseEstilos } from '../hooks/useTema';
 
 export default function Header({
   onVoltar,
-  onNotificationsPress,
-  onIAPress,
+  onNotificationsPress = () => router.push('/alertas'),
+  onIAPress = () => router.push('/assistente'),
   modoVoltar = false,
   usarChevronVoltar = false,
 }) {
@@ -17,6 +18,11 @@ export default function Header({
       <TouchableOpacity
         style={styles.iconeCircular}
         onPress={onVoltar}
+        disabled={!onVoltar}
+        accessibilityRole="button"
+        accessibilityLabel={modoVoltar ? 'Voltar' : 'Início'}
+        accessibilityState={{ disabled: !onVoltar }}
+        hitSlop={4}
       >
         {modoVoltar ? (
           usarChevronVoltar ? (
@@ -41,8 +47,12 @@ export default function Header({
       <View style={styles.acoesDireita}>
 
         <TouchableOpacity
-          style={styles.iconeCircular}
+          style={[styles.iconeCircular, !onNotificationsPress && styles.indisponivel]}
           onPress={onNotificationsPress}
+          disabled={!onNotificationsPress}
+          accessibilityRole="button"
+          accessibilityLabel="Notificações"
+          accessibilityState={{ disabled: !onNotificationsPress }}
         >
           <Image
             source={require('../../assets/notificacao.png')}
@@ -52,8 +62,12 @@ export default function Header({
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.botaoIA}
+          style={[styles.botaoIA, !onIAPress && styles.indisponivel]}
           onPress={onIAPress}
+          disabled={!onIAPress}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir Thiago, assistente de IA"
+          accessibilityState={{ disabled: !onIAPress }}
         >
           <Image
             source={require('../../assets/brilhar.png')}
@@ -71,6 +85,7 @@ export default function Header({
 
 // Os ícones são PNG de traço escuro: tintColor os pinta com a tinta do tema (aparecem no escuro).
 const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
+  indisponivel: { opacity: 0.55 },
   container: {
     width: '100%',
     height: 66,
@@ -80,9 +95,9 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     marginBottom: 20,
   },
   iconeCircular: {
-    width: 38,
-    height: 38,
-    borderRadius: 20,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: tema.superficie,
     alignItems: 'center',
     justifyContent: 'center',
@@ -118,6 +133,7 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     tintColor: tema.tinta,
   },
   botaoIA: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

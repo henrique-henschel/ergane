@@ -223,21 +223,23 @@ function LinhaAjuste({ tema, rotulo, icone, valor, ligado, aoPressionar, estado 
         accessibilityRole={interruptor ? 'switch' : 'button'}
         accessibilityLabel={valor != null ? `${rotulo}, ${valor}` : rotulo}
         accessibilityHint={explicacao}
+        aria-checked={interruptor ? ligado ?? undefined : undefined}
         accessibilityState={{
           disabled: Boolean(bloqueado),
           busy: Boolean(estado.ocupado),
-          ...(interruptor && { checked: ligado ?? undefined }),
         }}
         onPress={interruptor ? () => aoPressionar?.(!ligado) : aoPressionar}
         disabled={bloqueado}
         style={({ pressed }) => [styles.linha, pressed && { backgroundColor: tema.preenchimento }]}
       >
-        <IconeAjuste nome={icone} cor={tema.tinta} />
+        {icone && <IconeAjuste nome={icone} cor={tema.tinta} />}
         <Text style={[tipo.corpo, styles.flexivel, { color: tema.tinta }]}>{rotulo}</Text>
         {conteudo}
       </Pressable>
       {explicacao && (interruptor || bloqueado) && (
-        <Text style={[tipo.apoio, styles.explicacaoLinha, { color: tema.tintaSuave }]}>{explicacao}</Text>
+        <Text style={[tipo.apoio, styles.explicacaoLinha, icone && styles.explicacaoComIcone, { color: tema.tintaSuave }]}>
+          {explicacao}
+        </Text>
       )}
     </View>
   );
@@ -333,6 +335,12 @@ export default function Ajustes({
           <SeletorTema tema={tema} valor={preferencias.aparencia} aoAlterar={acoes.aparencia} estado={estados.aparencia} />
         </Secao>
 
+        {acoes.thiago && (
+          <Secao tema={tema} titulo="Thiago">
+            {linha('thiago', 'Como o Thiago responde', 'sliders', { primeira: true, valor: preferencias.estiloThiago })}
+          </Secao>
+        )}
+
         <Secao tema={tema} titulo="Vendas">
           {linha('somVenda', 'Som ao registrar venda', 'som', { primeira: true, ligado: preferencias.somVenda ?? null })}
           {linha('pagamentoPadrao', 'Pagamento padrão', 'pix', { valor: pagamento?.rotulo })}
@@ -374,6 +382,7 @@ export function DetalheAjuste({
   descricao,
   campos = [],
   opcoes = [],
+  interruptores = [],
   itens = [],
   textoConfirmar,
   ocupado = false,
@@ -440,7 +449,8 @@ export function DetalheAjuste({
               <Pressable
                 key={id}
                 accessibilityRole="radio"
-                accessibilityState={{ checked: Boolean(selecionado), disabled: ocupado || Boolean(desabilitado) }}
+                aria-checked={Boolean(selecionado)}
+                accessibilityState={{ disabled: ocupado || Boolean(desabilitado) }}
                 disabled={ocupado || desabilitado}
                 onPress={aoPressionar}
                 style={[styles.opcaoModal, { backgroundColor: tema.superficie }]}
@@ -452,6 +462,19 @@ export function DetalheAjuste({
                 {selecionado && <Icone nome="check" cor={tema.link} />}
               </Pressable>
             ))}
+            {interruptores.length > 0 && (
+              <View style={[styles.grupo, { backgroundColor: tema.superficie }]}>
+                {interruptores.map(({ id, descricao, ...interruptor }, indice) => (
+                  <LinhaAjuste
+                    key={id}
+                    tema={tema}
+                    primeira={indice === 0}
+                    estado={{ indisponivel: ocupado, explicacao: descricao }}
+                    {...interruptor}
+                  />
+                ))}
+              </View>
+            )}
             {itens.map(({ id, rotulo, descricao: nota, icone, valor, acao, aoPressionar, desabilitado }) => {
               const Componente = aoPressionar ? Pressable : View;
               return (
@@ -555,7 +578,8 @@ const styles = StyleSheet.create({
   divisor: { height: StyleSheet.hairlineWidth, marginLeft: espaco.x8 + medida.nav.icone },
   valorLinha: { flexDirection: 'row', alignItems: 'center', gap: espaco.x2, maxWidth: '42%' },
   valor: { flexShrink: 1, textAlign: 'right' },
-  explicacaoLinha: { marginHorizontal: espaco.x4, marginLeft: espaco.x8 + medida.nav.icone, marginBottom: espaco.x3 },
+  explicacaoLinha: { marginHorizontal: espaco.x4, marginBottom: espaco.x3 },
+  explicacaoComIcone: { marginLeft: espaco.x8 + medida.nav.icone },
   interruptor: {
     width: medida.interruptor.largura,
     height: medida.interruptor.altura,

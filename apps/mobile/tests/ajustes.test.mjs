@@ -9,6 +9,9 @@ test('usa os contratos reais de ajustes e vincula operações ao negócio ativo'
 
   await api.perfil();
   await api.salvarPerfil('Pessoa Teste');
+  const thiago = { personalidade: 'PROFESSOR', detalhadas: true, tecnica: false, exemplos: true, humor: false };
+  await api.thiago();
+  await api.salvarThiago(thiago);
   await api.conta();
   await api.salvarConta('Loja Teste');
   await api.equipe();
@@ -20,6 +23,8 @@ test('usa os contratos reais de ajustes e vincula operações ao negócio ativo'
   assert.deepEqual(chamadas, [
     ['/api/perfil', escopo],
     ['/api/perfil', { ...escopo, metodo: 'PUT', corpo: { nome: 'Pessoa Teste' } }],
+    ['/api/perfil/thiago', escopo],
+    ['/api/perfil/thiago', { ...escopo, metodo: 'PUT', corpo: thiago }],
     ['/api/contas/conta-1', escopo],
     ['/api/contas/conta-1', { ...escopo, metodo: 'PUT', corpo: { nome: 'Loja Teste' } }],
     ['/api/contas/conta-1/acessos', escopo],
