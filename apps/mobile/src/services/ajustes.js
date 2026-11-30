@@ -7,6 +7,8 @@ export function criarApiAjustes(requisitar, contaId) {
   return {
     perfil: () => chamar('/api/perfil'),
     salvarPerfil: (nome) => salvar('/api/perfil', { nome }),
+    thiago: () => chamar('/api/perfil/thiago'),
+    salvarThiago: (preferencias) => salvar('/api/perfil/thiago', preferencias),
     conta: () => chamar(conta),
     salvarConta: (nome) => salvar(conta, { nome }),
     equipe: () => chamar(`${conta}/acessos`),

@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Conversa de uma única conexão WebSocket. Guarda apenas os textos trocados no próprio socket,
@@ -30,14 +31,14 @@ final class ConversaIa {
     static final int TURNOS_LEMBRADOS = 6;
     private final String id = UUID.randomUUID().toString();
     private final StreamingChatModel modelo;
-    private final SystemMessage instrucoes;
+    private final Supplier<SystemMessage> instrucoes;
     private final ProtocoloIa protocolo;
     private final long limiteNanos;
     private final Consumer<String> saida;
     private final List<ChatMessage> historico = new ArrayList<>();
     private Geracao atual;
 
-    ConversaIa(StreamingChatModel modelo, SystemMessage instrucoes, ProtocoloIa protocolo,
+    ConversaIa(StreamingChatModel modelo, Supplier<SystemMessage> instrucoes, ProtocoloIa protocolo,
                Duration limite, Consumer<String> saida) {
         this.modelo = modelo;
         this.instrucoes = instrucoes;
@@ -55,11 +56,11 @@ final class ConversaIa {
             saida.accept(protocolo.serializar("connection.error", pedido, "GERACAO_EM_ANDAMENTO"));
             return;
         }
+        var requisicao = ChatRequest.builder().messages(mensagensPara(texto)).build();
         var geracao = new Geracao(pedido, new Chat(id, UUID.randomUUID().toString(), mensagemId), texto);
         atual = geracao;
         enviar("chat.message.accepted", geracao, null, null, null);
         if (atual != geracao) return; // a conexão caiu ao enviar o aceite
-        var requisicao = ChatRequest.builder().messages(mensagensPara(texto)).build();
         Thread.startVirtualThread(() -> {
             try {
                 modelo.chat(requisicao, ouvinte(geracao));
@@ -91,7 +92,7 @@ final class ConversaIa {
 
     private List<ChatMessage> mensagensPara(String texto) {
         var mensagens = new ArrayList<ChatMessage>();
-        mensagens.add(instrucoes);
+        mensagens.add(instrucoes.get());
         mensagens.addAll(historico);
         mensagens.add(UserMessage.from(texto));
         return mensagens;

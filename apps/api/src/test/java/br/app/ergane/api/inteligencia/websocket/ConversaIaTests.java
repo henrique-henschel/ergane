@@ -214,7 +214,7 @@ class ConversaIaTests {
         private String conversationId;
 
         private Cliente(StreamingChatModel modelo, Duration limite) {
-            conversa = new ConversaIa(modelo, INSTRUCOES, new ProtocoloIa(JSON), limite, eventos::add);
+            conversa = new ConversaIa(modelo, () -> INSTRUCOES, new ProtocoloIa(JSON), limite, eventos::add);
         }
 
         JsonNode proximo(String tipo) throws InterruptedException {

@@ -3,6 +3,7 @@ package br.app.ergane.api.identidade.controller;
 import br.app.ergane.api.compartilhado.security.UsuarioAutenticado;
 import br.app.ergane.api.identidade.dto.AlterarNomeRequest;
 import br.app.ergane.api.identidade.dto.PerfilResponse;
+import br.app.ergane.api.identidade.model.PreferenciasThiago;
 import br.app.ergane.api.identidade.service.PerfilService;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
@@ -36,7 +37,18 @@ public class PerfilController {
         return resposta(perfilService.atualizarNome(usuario, request));
     }
 
-    private ResponseEntity<PerfilResponse> resposta(PerfilResponse perfil) {
+    @GetMapping("/thiago")
+    public ResponseEntity<PreferenciasThiago> consultarThiago(@AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return resposta(perfilService.consultarPreferenciasThiago(usuario));
+    }
+
+    @PutMapping("/thiago")
+    public ResponseEntity<PreferenciasThiago> atualizarThiago(@AuthenticationPrincipal UsuarioAutenticado usuario,
+                                                            @Valid @RequestBody PreferenciasThiago preferencias) {
+        return resposta(perfilService.atualizarPreferenciasThiago(usuario, preferencias));
+    }
+
+    private <T> ResponseEntity<T> resposta(T perfil) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header(HttpHeaders.PRAGMA, "no-cache")
                 .body(perfil);
     }

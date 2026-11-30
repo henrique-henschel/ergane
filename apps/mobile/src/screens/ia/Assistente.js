@@ -115,7 +115,7 @@ export default function Assistente() {
             <Image source={require('../../../assets/brilhar.png')} style={[styles.iconeVazio, { tintColor: tema.info[1] }]} />
             <Text style={[tipo.secao, styles.tituloVazio, { color: tema.tinta }]}>Como posso ajudar?</Text>
             <Text style={[tipo.corpo, { color: tema.tintaSuave }]}>
-              Converse sobre divulgação, organização e rotina do seu negócio. O Thiago ainda não consulta vendas, produtos ou outros dados reais da Ergane.
+              Fale sobre seu negócio ou sobre o dia a dia. O Thiago ainda não consulta seus dados na Ergane.
             </Text>
           </View>
         )}

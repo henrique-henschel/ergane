@@ -8,6 +8,17 @@ const papeis = { PROPRIETARIO: 'Proprietário', ADMINISTRADOR: 'Administrador', 
 const semDesfazer = 'O cancelamento de vendas ainda não está disponível. Nenhum tempo para desfazer está ativo.';
 const semResumo = 'O envio do resumo diário depende de um canal de notificações e ainda está indisponível.';
 const formatoData = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+const personalidadesThiago = [
+  { id: 'AMIGAVEL', rotulo: 'Amigável', descricao: 'Próximo, espontâneo e acolhedor. É o estilo padrão.' },
+  { id: 'PROFISSIONAL', rotulo: 'Profissional', descricao: 'Objetivo, organizado e analítico, com naturalidade.' },
+  { id: 'PROFESSOR', rotulo: 'Professor', descricao: 'Paciente e didático, com explicações passo a passo.' },
+];
+const opcoesComunicacao = [
+  { id: 'detalhadas', rotulo: 'Respostas detalhadas', descricao: 'Desligado: respostas mais curtas.' },
+  { id: 'tecnica', rotulo: 'Linguagem técnica', descricao: 'Desligado: linguagem mais simples.' },
+  { id: 'exemplos', rotulo: 'Usar exemplos' },
+  { id: 'humor', rotulo: 'Humor moderado', descricao: 'Desligado: tom mais sério.' },
+];
 
 function nomeValido(nome) {
   const valor = nome.trim();
@@ -38,13 +49,14 @@ export function useAjustes(sessao, navegar) {
   const [erroDetalhe, definirErroDetalhe] = useState(null);
   const [painel, definirPainel] = useState(null);
   const [valor, definirValor] = useState('');
+  const [rascunhoThiago, definirRascunhoThiago] = useState(null);
   const lock = useRef(null);
   const versaoCarga = useRef(0);
 
   const carregar = useCallback(async () => {
     const versao = ++versaoCarga.current;
     definirCarregando(true);
-    const consultas = ['perfil', 'conta', 'dispositivos', 'metaDia', ...(podeGerir ? ['equipe'] : [])];
+    const consultas = ['perfil', 'thiago', 'conta', 'dispositivos', 'metaDia', ...(podeGerir ? ['equipe'] : [])];
     const resultados = await Promise.allSettled(consultas.map((nome) => api[nome]()));
     if (versao !== versaoCarga.current) return;
     const recebidos = {};
@@ -74,6 +86,7 @@ export function useAjustes(sessao, navegar) {
   function fechar() {
     if (lock.current) return;
     definirValor('');
+    definirRascunhoThiago(null);
     definirErroDetalhe(null);
     definirPainel(null);
   }
@@ -114,9 +127,11 @@ export function useAjustes(sessao, navegar) {
   const contaExibida = dados?.conta ?? conta;
   const alvoMeta = paraCentavos(dados?.metaDia?.valorAlvo);
   const realizado = paraCentavos(dados?.metaDia?.valorRealizado);
+  const estiloThiago = personalidadesThiago.find(({ id }) => id === dados?.thiago?.personalidade)?.rotulo;
   const opcoes = {
     editarPerfil: () => abrir('editarPerfil', dados?.perfil?.nome),
     aparencia: (valorNovo) => executar('aparencia', () => salvarAparencia(valorNovo), 'Aparência salva.'),
+    thiago: () => abrir('thiago'),
     somVenda: (valorNovo) => salvarVendas('somVenda', valorNovo),
     pagamentoPadrao: () => abrir('pagamentoPadrao'),
     metaDia: () => abrir('metaDia', alvoMeta == null ? '' : formatarEntradaDinheiro(alvoMeta)),
@@ -135,6 +150,7 @@ export function useAjustes(sessao, navegar) {
     tempoDesfazer: 'Tempo para desfazer', dadosNegocio: 'Dados do negócio', equipe: 'Equipe e permissões',
     dispositivos: 'Seus dispositivos', removerSessao: 'Revogar sessão', removerAcesso: 'Revogar acesso',
     sair: 'Sair deste dispositivo',
+    thiago: 'Como o Thiago responde',
   };
 
   function campo(id, rotulo, extras = {}) {
@@ -143,7 +159,7 @@ export function useAjustes(sessao, navegar) {
 
   function detalhePara({ tipo, alvo }) {
     const padrao = { titulo: titulos[tipo], aoFechar: fechar, ocupado: Boolean(ocupado), erro: erroDetalhe };
-    const fonte = { editarPerfil: 'perfil', dadosNegocio: 'conta', dispositivos: 'dispositivos', equipe: 'equipe', metaDia: 'metaDia' }[tipo];
+    const fonte = { editarPerfil: 'perfil', thiago: 'thiago', dadosNegocio: 'conta', dispositivos: 'dispositivos', equipe: 'equipe', metaDia: 'metaDia' }[tipo];
     if (fonte && carregando) return { ...padrao, descricao: 'Buscando dados atualizados…' };
     if (fonte && errosDeCarga[fonte]) {
       return { ...padrao, erro: errosDeCarga[fonte], aoAtualizar: carregar, ocupado: carregando };
@@ -157,6 +173,30 @@ export function useAjustes(sessao, navegar) {
       textoConfirmar: 'Salvar perfil',
       aoConfirmar: () => executar(tipo, async () => atualizarDado('perfil', await api.salvarPerfil(nomeValido(valor))), 'Perfil atualizado.'),
     };
+    if (tipo === 'thiago') {
+      const preferencias = rascunhoThiago ?? dados.thiago;
+      const alterar = (chave, novoValor) => definirRascunhoThiago((atual) => ({
+        ...(atual ?? dados.thiago), [chave]: novoValor,
+      }));
+      return {
+        ...padrao,
+        descricao: 'Escolha a personalidade e o estilo das próximas respostas. Suas escolhas valem em todos os seus negócios.',
+        opcoes: personalidadesThiago.map((opcao) => ({
+          ...opcao,
+          selecionado: opcao.id === preferencias.personalidade,
+          aoPressionar: () => alterar('personalidade', opcao.id),
+        })),
+        interruptores: opcoesComunicacao.map((opcao) => ({
+          ...opcao,
+          ligado: preferencias[opcao.id],
+          aoPressionar: (ligado) => alterar(opcao.id, ligado),
+        })),
+        textoConfirmar: 'Salvar preferências',
+        aoConfirmar: () => executar(tipo, async () => {
+          atualizarDado('thiago', await api.salvarThiago(preferencias));
+        }, 'Preferências do Thiago salvas.'),
+      };
+    }
     if (tipo === 'pagamentoPadrao') return {
       ...padrao,
       descricao: 'Forma sugerida ao iniciar uma venda neste negócio. Você pode alterá-la durante a venda.',
@@ -275,7 +315,7 @@ export function useAjustes(sessao, navegar) {
       tema,
       perfil: dados?.perfil,
       conta: contaExibida,
-      preferencias: { ...cargaVendas?.valores, aparencia, metaDiaCentavos: alvoMeta, biometria: sessao.biometriaAtiva },
+      preferencias: { ...cargaVendas?.valores, aparencia, estiloThiago, metaDiaCentavos: alvoMeta, biometria: sessao.biometriaAtiva },
       dispositivosAtivos: dados?.dispositivos?.length,
       totalEquipe: dados?.equipe?.length,
       acoes: opcoes,

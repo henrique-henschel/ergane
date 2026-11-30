@@ -1,5 +1,7 @@
 package br.app.ergane.api.inteligencia.websocket;
 
+import br.app.ergane.api.identidade.model.PreferenciasThiago;
+import br.app.ergane.api.identidade.model.PreferenciasThiago.Personalidade;
 import br.app.ergane.api.identidade.repository.SessaoRepository;
 import br.app.ergane.api.identidade.service.TokenSessaoService;
 import br.app.ergane.api.suporte.CenarioDeAcesso;
@@ -14,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -40,6 +43,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(webEnvironment = RANDOM_PORT, properties = {
         "ergane.ia.websocket.origens=https://app.example.test",
@@ -49,6 +55,7 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 @AutoConfigureMockMvc
 @Import(ChavesJwtDeTeste.class)
 class WebSocketIaTests {
+    private static final String AJUSTES_THIAGO = "/api/perfil/thiago";
     @LocalServerPort private int porta;
     @Autowired private MockMvc mvc;
     @Autowired private JdbcTemplate banco;
@@ -169,7 +176,8 @@ class WebSocketIaTests {
         assertThat(aceite.path("inReplyTo").asText()).isEqualTo(messageId);
 
         var chamada = modelo.proxima();
-        assertThat(chamada.mensagens().getFirst()).isEqualTo(modelos.instrucoes());
+        var instrucoesIniciais = modelos.instrucoes(PreferenciasThiago.PADRAO);
+        assertThat(chamada.mensagens().getFirst()).isEqualTo(instrucoesIniciais);
         assertThat(chamada.mensagens().getLast()).isEqualTo(UserMessage.from("Como divulgar meus bolos na feira?"));
         assertThat(chamada.mensagens()).hasSize(2);
         assertThat(chamada.mensagens().toString()).doesNotContain(token, usuario.toString(), conta.toString(),
@@ -182,6 +190,9 @@ class WebSocketIaTests {
         assertThat(primeiro.path("sequence").intValue()).isEqualTo(1);
         assertThat(primeiro.path("payload").path("text").asText()).isEqualTo("Ofereça ");
         assertThat(ouvidor.proximo().path("payload").path("text").asText()).isEqualTo("degustação.");
+        var professor = new PreferenciasThiago(Personalidade.PROFESSOR, true, true, false, false);
+        salvarPreferencias(token, professor);
+        assertThat(chamada.mensagens().getFirst()).isEqualTo(instrucoesIniciais);
         chamada.concluir("Ofereça degustação.");
         var fim = ouvidor.proximo();
         assertThat(fim.path("type").asText()).isEqualTo("chat.response.completed");
@@ -190,9 +201,51 @@ class WebSocketIaTests {
         socket.sendText(mensagemChat(UUID.randomUUID().toString(), UUID.randomUUID().toString(), "E nas redes?"), true)
                 .join();
         assertThat(ouvidor.proximo().path("conversationId").asText()).isEqualTo(aceite.path("conversationId").asText());
-        assertThat(modelo.proxima().mensagens()).containsExactly(modelos.instrucoes(),
+        assertThat(modelo.proxima().mensagens()).containsExactly(modelos.instrucoes(professor),
                 UserMessage.from("Como divulgar meus bolos na feira?"), AiMessage.from("Ofereça degustação."),
                 UserMessage.from("E nas redes?"));
+    }
+
+    @Test
+    void persisteTresPersonalidadesEIsolaPreferenciasEHistoricoEntreUsuariosDoMesmoNegocio() throws Exception {
+        mvc.perform(get(AJUSTES_THIAGO)).andExpect(status().isUnauthorized());
+        assertThat(consultarPreferencias(token)).isEqualTo(PreferenciasThiago.PADRAO);
+        for (var estilo : Personalidade.values()) {
+            var preferencias = new PreferenciasThiago(estilo, true, true, false, false);
+            salvarPreferencias(token, preferencias);
+            assertThat(consultarPreferencias(token)).isEqualTo(preferencias);
+        }
+
+        var outroUsuario = cenario.usuario("Outra pessoa no mesmo negócio");
+        try {
+            var outroToken = cenario.tokenComContaSelecionada(outroUsuario, conta);
+            assertThat(consultarPreferencias(outroToken)).isEqualTo(PreferenciasThiago.PADRAO);
+            var profissional = new PreferenciasThiago(Personalidade.PROFISSIONAL, true, false, true, false);
+            salvarPreferencias(outroToken, profissional);
+            assertThat(consultarPreferencias(token).personalidade()).isEqualTo(Personalidade.PROFESSOR);
+
+            var modelo = new ModeloSimulado();
+            doReturn(modelo).when(modelos).obter();
+            var ouvidor = new Ouvidor();
+            var socket = abrir(nativo(token), ouvidor);
+            ouvidor.proximo();
+            socket.sendText(mensagemChat(UUID.randomUUID().toString(), UUID.randomUUID().toString(), "Pergunta pessoal"), true).join();
+            ouvidor.proximo();
+            modelo.proxima().concluir("Resposta pessoal");
+            ouvidor.proximo();
+            ouvidor.proximo();
+
+            var outroOuvidor = new Ouvidor();
+            var outroSocket = abrir(nativo(outroToken), outroOuvidor);
+            outroOuvidor.proximo();
+            outroSocket.sendText(mensagemChat(UUID.randomUUID().toString(), UUID.randomUUID().toString(), "Olá"), true).join();
+            outroOuvidor.proximo();
+            assertThat(modelo.proxima().mensagens()).containsExactly(modelos.instrucoes(profissional), UserMessage.from("Olá"));
+        } finally {
+            banco.update("DELETE FROM sessoes WHERE usuario_id = ?", outroUsuario);
+            banco.update("DELETE FROM acessos_negocio WHERE usuario_id = ?", outroUsuario);
+            banco.update("DELETE FROM usuarios WHERE id = ?", outroUsuario);
+        }
     }
 
     @Test
@@ -286,6 +339,18 @@ class WebSocketIaTests {
 
     private UUID idSessao() {
         return banco.queryForObject("SELECT id FROM sessoes WHERE usuario_id = ?", UUID.class, usuario);
+    }
+
+    private PreferenciasThiago consultarPreferencias(String credencial) throws Exception {
+        String resposta = mvc.perform(get(AJUSTES_THIAGO).header("Authorization", "Bearer " + credencial))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return json.readValue(resposta, PreferenciasThiago.class);
+    }
+
+    private void salvarPreferencias(String credencial, PreferenciasThiago preferencias) throws Exception {
+        mvc.perform(put(AJUSTES_THIAGO).header("Authorization", "Bearer " + credencial)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(preferencias)))
+                .andExpect(status().isOk());
     }
 
     private static String ping(String id) {
