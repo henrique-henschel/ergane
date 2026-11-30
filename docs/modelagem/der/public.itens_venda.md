@@ -1,0 +1,89 @@
+# public.itens_venda
+
+## Columns
+
+| Name                    | Type          | Default           | Nullable | Children | Parents                               | Comment |
+| ----------------------- | ------------- | ----------------- | -------- | -------- | ------------------------------------- | ------- |
+| id                      | uuid          | gen_random_uuid() | false    |          |                                       |         |
+| venda_id                | uuid          |                   | false    |          | [public.vendas](public.vendas.md)     |         |
+| produto_id              | uuid          |                   | false    |          | [public.produtos](public.produtos.md) |         |
+| nome_snapshot           | varchar(100)  |                   | false    |          |                                       |         |
+| diferenciador_snapshot  | varchar(100)  |                   | true     |          |                                       |         |
+| quantidade              | numeric(12,3) |                   | false    |          |                                       |         |
+| preco_unitario_snapshot | numeric(12,2) |                   | false    |          |                                       |         |
+| custo_unitario_snapshot | numeric(12,2) |                   | true     |          |                                       |         |
+
+## Constraints
+
+| Name                                             | Type        | Definition                                                                                        |
+| ------------------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------- |
+| ck_itens_venda_custo_unitario_snapshot           | CHECK       | CHECK (((custo_unitario_snapshot IS NULL) OR (custo_unitario_snapshot >= (0)::numeric)))          |
+| ck_itens_venda_diferenciador_snapshot_preenchido | CHECK       | CHECK (((diferenciador_snapshot IS NULL) OR (btrim((diferenciador_snapshot)::text) <> ''::text))) |
+| ck_itens_venda_nome_snapshot_preenchido          | CHECK       | CHECK ((btrim((nome_snapshot)::text) <> ''::text))                                                |
+| ck_itens_venda_preco_unitario_snapshot           | CHECK       | CHECK ((preco_unitario_snapshot >= (0)::numeric))                                                 |
+| ck_itens_venda_quantidade                        | CHECK       | CHECK ((quantidade > (0)::numeric))                                                               |
+| fk_itens_venda_produto                           | FOREIGN KEY | FOREIGN KEY (produto_id) REFERENCES produtos(id) ON DELETE RESTRICT                               |
+| fk_itens_venda_venda                             | FOREIGN KEY | FOREIGN KEY (venda_id) REFERENCES vendas(id) ON DELETE RESTRICT                                   |
+| itens_venda_pkey                                 | PRIMARY KEY | PRIMARY KEY (id)                                                                                  |
+
+## Indexes
+
+| Name                    | Definition                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------------- |
+| itens_venda_pkey        | CREATE UNIQUE INDEX itens_venda_pkey ON public.itens_venda USING btree (id)         |
+| idx_itens_venda_venda   | CREATE INDEX idx_itens_venda_venda ON public.itens_venda USING btree (venda_id)     |
+| idx_itens_venda_produto | CREATE INDEX idx_itens_venda_produto ON public.itens_venda USING btree (produto_id) |
+
+## Relations
+
+```mermaid
+erDiagram
+
+"public.itens_venda" }o--|| "public.vendas" : "FOREIGN KEY (venda_id) REFERENCES vendas(id) ON DELETE RESTRICT"
+"public.itens_venda" }o--|| "public.produtos" : "FOREIGN KEY (produto_id) REFERENCES produtos(id) ON DELETE RESTRICT"
+
+"public.itens_venda" {
+  uuid id
+  uuid venda_id FK
+  uuid produto_id FK
+  varchar_100_ nome_snapshot
+  varchar_100_ diferenciador_snapshot
+  numeric_12_3_ quantidade
+  numeric_12_2_ preco_unitario_snapshot
+  numeric_12_2_ custo_unitario_snapshot
+}
+"public.vendas" {
+  uuid id
+  uuid conta_id FK
+  uuid autor_id FK
+  date ocorrencia_data
+  time_without_time_zone ocorrencia_hora
+  varchar_64_ ocorrencia_fuso
+  timestamp_with_time_zone registrada_em
+  varchar_20_ situacao
+  varchar_20_ origem
+  numeric_12_2_ total_registrado
+  varchar_20_ forma_pagamento_informada
+  uuid encomenda_origem_id FK
+  bigint versao
+}
+"public.produtos" {
+  uuid id
+  uuid conta_id FK
+  uuid categoria_id FK
+  varchar_100_ nome
+  varchar_100_ diferenciador
+  varchar_500_ descricao
+  numeric_12_2_ preco_venda
+  numeric_12_2_ custo_unitario
+  date validade
+  timestamp_with_time_zone arquivado_em
+  bigint versao
+  uuid criado_por_id FK
+  timestamp_with_time_zone criado_em
+}
+```
+
+---
+
+> Generated by [tbls](https://github.com/k1LoW/tbls)
