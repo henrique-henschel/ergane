@@ -65,6 +65,36 @@ test('restaura a última conta confirmada e persiste o refresh rotacionado', asy
   assert.equal((await armazenamento.ler()).refreshToken, credenciais.refreshToken);
 });
 
+test('abre o WebSocket usando a credencial atual sem expor o token pelo estado da sessão', async () => {
+  let argumentos;
+  const { sessao } = prepararSessao({
+    apiExtra: {
+      abrirWebSocket: (...valores) => {
+        argumentos = valores;
+        return { pronto: true };
+      },
+    },
+  });
+  await sessao.iniciar();
+
+  const socket = await sessao.conectarWebSocket('/ws/inteligencia', 'ergane.ai.v1', contaAutorizada.contaId);
+
+  assert.deepEqual(socket, { pronto: true });
+  assert.deepEqual(argumentos, ['acesso-ficticio', '/ws/inteligencia', 'ergane.ai.v1']);
+  assert.equal(Object.hasOwn(sessao.obterEstado(), 'accessToken'), false);
+  assert.equal(Object.hasOwn(sessao.obterEstado(), 'token'), false);
+});
+
+test('não abre WebSocket quando não existe conta ativa autorizada', async () => {
+  const { sessao } = prepararSessao({
+    apiExtra: { abrirWebSocket: () => { throw new Error('Não deveria abrir'); } },
+  });
+
+  await assert.rejects(sessao.conectarWebSocket('/ws/inteligencia', 'ergane.ai.v1', contaAutorizada.contaId), {
+    status: 401,
+  });
+});
+
 test('acesso revogado na conta abre a seleção sem descartar a sessão', async () => {
   const { sessao, armazenamento } = prepararSessao({
     apiExtra: { contaAtual: async () => ({ contaId: null }) },

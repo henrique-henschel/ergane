@@ -5,7 +5,7 @@ import { criarUseEstilos } from '../hooks/useTema';
 export default function Header({
   onVoltar,
   onNotificationsPress = () => router.push('/alertas'),
-  onIAPress,
+  onIAPress = () => router.push('/assistente'),
   modoVoltar = false,
   usarChevronVoltar = false,
 }) {
@@ -66,7 +66,7 @@ export default function Header({
           onPress={onIAPress}
           disabled={!onIAPress}
           accessibilityRole="button"
-          accessibilityLabel="IA"
+          accessibilityLabel="Abrir Thiago, assistente de IA"
           accessibilityState={{ disabled: !onIAPress }}
         >
           <Image
@@ -95,9 +95,9 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     marginBottom: 20,
   },
   iconeCircular: {
-    width: 38,
-    height: 38,
-    borderRadius: 20,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: tema.superficie,
     alignItems: 'center',
     justifyContent: 'center',
@@ -133,6 +133,7 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     tintColor: tema.tinta,
   },
   botaoIA: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

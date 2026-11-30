@@ -7,7 +7,7 @@ const mensagens = {
   429: 'Muitas tentativas. Aguarde um pouco e tente de novo.',
 };
 
-export function criarApi({ url, requisitar = fetch, permitirHttp = false }) {
+export function criarApi({ url, requisitar = fetch, permitirHttp = false, WebSocketConstructor = globalThis.WebSocket }) {
   const base = url?.trim().replace(/\/+$/, '');
 
   async function chamar(caminho, { metodo = 'GET', corpo, accessToken, cabecalhos } = {}) {
@@ -64,6 +64,23 @@ export function criarApi({ url, requisitar = fetch, permitirHttp = false }) {
     return dados;
   }
 
+  function abrirWebSocket(accessToken, caminho, protocoloPublico) {
+    if (!/^https?:\/\/[^\s/@?#]+(?:\/[^\s?#]*)?$/.test(base ?? '')) {
+      throw new Error('O endere\u00e7o da API precisa ser configurado.');
+    }
+    if (!permitirHttp && !base.startsWith('https://')) {
+      throw new Error('Configure um endere\u00e7o HTTPS para acessar a Ergane.');
+    }
+    if (!WebSocketConstructor) throw new Error('Este aparelho n\u00e3o oferece conex\u00e3o WebSocket.');
+    if (caminho !== '/ws/inteligencia' || protocoloPublico !== 'ergane.ai.v1'
+      || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(accessToken ?? '')) {
+      throw new Error('N\u00e3o foi poss\u00edvel preparar a conex\u00e3o segura do assistente.');
+    }
+
+    const origem = base.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:');
+    return new WebSocketConstructor(`${origem}${caminho}`, [protocoloPublico, `bearer.${accessToken}`]);
+  }
+
   function montarQueryVendas(filtros = {}) {
     return Object.entries(filtros)
       .filter(([, valor]) => valor !== undefined && valor !== null && valor !== '')
@@ -72,6 +89,7 @@ export function criarApi({ url, requisitar = fetch, permitirHttp = false }) {
   }
 
   return {
+    abrirWebSocket,
     entrar: ({ email, senha }) => chamar('/api/sessoes', { metodo: 'POST', corpo: { email, senha } }),
     cadastrar: ({ nome, email, senha, nomeConta }) =>
       chamar('/api/cadastros', { metodo: 'POST', corpo: { nome, email, senha, nomeConta } }),
