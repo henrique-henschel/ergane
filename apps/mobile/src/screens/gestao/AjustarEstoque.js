@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 
+import { criarUseEstilos, useTema } from '../../hooks/useTema';
 import { formatarSaldo } from '../../utils/produtoExibicao';
 
 const TIPOS_AJUSTE = ['Entrada', 'Perda', 'Contagem'];
@@ -19,7 +20,7 @@ function arredondarSaldo(numero) {
   return Math.round(numero * 1000) / 1000;
 }
 
-function IconeFechar({ cor = '#171716' }) {
+function IconeFechar({ cor }) {
   return (
     <View style={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }}>
       <View
@@ -46,11 +47,11 @@ function IconeFechar({ cor = '#171716' }) {
   );
 }
 
-function IconeMenos({ cor = '#171716' }) {
+function IconeMenos({ cor }) {
   return <View style={{ width: 14, height: 2, borderRadius: 1, backgroundColor: cor }} />;
 }
 
-function IconeMais({ cor = '#A9F07E' }) {
+function IconeMais({ cor }) {
   return (
     <View style={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ position: 'absolute', width: 14, height: 2, borderRadius: 1, backgroundColor: cor }} />
@@ -71,6 +72,8 @@ export default function AjustarEstoque({
   fontSemiBold,
   fontBold,
 }) {
+  const tema = useTema();
+  const styles = useEstilos();
   const [montado, setMontado] = useState(visivel);
   const [tipoAjuste, setTipoAjuste] = useState('Entrada');
   const [valor, setValor] = useState(null);
@@ -228,7 +231,7 @@ export default function AjustarEstoque({
               onPress={fecharSeguro}
               disabled={salvando}
             >
-              <IconeFechar cor="#171716" />
+              <IconeFechar cor={tema.tinta} />
             </TouchableOpacity>
           </View>
 
@@ -273,7 +276,7 @@ export default function AjustarEstoque({
               onPress={diminuir}
               disabled={salvando}
             >
-              <IconeMenos cor="#171716" />
+              <IconeMenos cor={tema.tinta} />
             </TouchableOpacity>
 
             <View style={styles.valorCentro}>
@@ -291,7 +294,7 @@ export default function AjustarEstoque({
               onPress={aumentar}
               disabled={salvando}
             >
-              <IconeMais cor="#A9F07E" />
+              <IconeMais cor={tema.ctaIcone} />
             </TouchableOpacity>
           </View>
 
@@ -342,7 +345,7 @@ export default function AjustarEstoque({
             accessibilityState={{ busy: salvando, disabled: salvando || !ajusteValido }}
           >
             {salvando ? (
-              <ActivityIndicator color="#FFFFFF" accessibilityLabel="Salvando ajuste de estoque" />
+              <ActivityIndicator color={tema.ctaTexto} accessibilityLabel="Salvando ajuste de estoque" />
             ) : (
               <Text style={[styles.textoConfirmar, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
                 Confirmar ajuste
@@ -355,27 +358,25 @@ export default function AjustarEstoque({
   );
 }
 
-const styles = StyleSheet.create({
+// Cores do V4 (AjustarEstoque.png / EscuroAjustarEstoque.png): sheet no fundo do tema sobre a
+// sobreposição, opções em superfície e a escolhida em "seleção", "+" no par cta/ctaIcone,
+// resultado no par semântico de sucesso. Sem sombras: a profundidade vem das superfícies.
+const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   overlayRoot: {
     flex: 1,
     justifyContent: 'flex-end',
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(20, 20, 18, 0.42)',
+    backgroundColor: tema.sobreposicao,
   },
   sheet: {
-    backgroundColor: '#F6F5F0',
+    backgroundColor: tema.fundo,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: 26,
-    shadowColor: '#000000',
-    shadowOpacity: 0.16,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: -4 },
-    elevation: 16,
   },
   handleWrapper: {
     alignItems: 'center',
@@ -385,7 +386,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#D4D3CE',
+    backgroundColor: tema.alcaSheet,
   },
   cabecalho: {
     flexDirection: 'row',
@@ -400,31 +401,26 @@ const styles = StyleSheet.create({
   titulo: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#171716',
+    color: tema.tinta,
     letterSpacing: -0.3,
   },
   subtitulo: {
     fontSize: 13,
-    color: '#7A7A75',
+    color: tema.tintaSuave,
     marginTop: 3,
   },
   botaoFechar: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000000',
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
   },
   rotuloSecao: {
     fontSize: 12.5,
     fontWeight: '600',
-    color: '#2B2B28',
+    color: tema.tinta,
     marginBottom: 10,
   },
   tiposLinha: {
@@ -436,24 +432,24 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 40,
     borderRadius: 999,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tipoBotaoAtivo: {
-    backgroundColor: '#171716',
+    backgroundColor: tema.selecao,
   },
   tipoTexto: {
     fontSize: 13,
     fontWeight: '500',
-    color: '#2B2B28',
+    color: tema.tinta,
   },
   tipoTextoAtivo: {
-    color: '#FFFFFF',
+    color: tema.selecaoTexto,
     fontWeight: '600',
   },
   cardStepper: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     borderRadius: 22,
     paddingVertical: 14,
     paddingHorizontal: 18,
@@ -466,7 +462,7 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 23,
-    backgroundColor: '#F3F2ED',
+    backgroundColor: tema.fundo,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -474,7 +470,7 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 23,
-    backgroundColor: '#171716',
+    backgroundColor: tema.cta,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -485,12 +481,12 @@ const styles = StyleSheet.create({
   valorPrincipal: {
     fontSize: 34,
     fontWeight: '700',
-    color: '#171716',
+    color: tema.tinta,
     letterSpacing: -0.8,
   },
   valorUnidades: {
     fontSize: 12,
-    color: '#7A7A75',
+    color: tema.tintaSuave,
     marginTop: -2,
   },
   atalhosLinha: {
@@ -502,17 +498,17 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 38,
     borderRadius: 999,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     alignItems: 'center',
     justifyContent: 'center',
   },
   textoAtalho: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#171716',
+    color: tema.tinta,
   },
   bannerResultado: {
-    backgroundColor: '#E2F5D2',
+    backgroundColor: tema.sucesso[0],
     borderRadius: 18,
     paddingHorizontal: 18,
     paddingVertical: 14,
@@ -524,15 +520,15 @@ const styles = StyleSheet.create({
   textoFicaCom: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#1E5E16',
+    color: tema.sucesso[1],
   },
   textoResultadoUn: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#1E5E16',
+    color: tema.sucesso[1],
   },
   cardErro: {
-    backgroundColor: '#FDECEC',
+    backgroundColor: tema.erro[0],
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -542,12 +538,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     fontWeight: '500',
-    color: '#8A1F1F',
+    color: tema.erro[1],
   },
   botaoConfirmar: {
     height: 52,
     borderRadius: 999,
-    backgroundColor: '#171716',
+    backgroundColor: tema.cta,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -557,6 +553,6 @@ const styles = StyleSheet.create({
   textoConfirmar: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: tema.ctaTexto,
   },
-});
+}));

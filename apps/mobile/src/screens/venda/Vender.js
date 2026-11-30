@@ -13,8 +13,8 @@ import {
 } from 'react-native';
 
 import Header from '../../components/Header';
-import BottomNavigation from '../../components/BottomNavigation';
 import { espaco, medida, temaAtual, tipo } from '../../../theme';
+import { criarUseEstilos } from '../../hooks/useTema';
 import { listarCategorias } from '../../services/categorias';
 import { listarProdutos } from '../../services/produtos';
 import { paraProdutoDaVenda } from '../../services/catalogoVenda';
@@ -33,9 +33,10 @@ export default function Vender({
   onRemoverProduto,
   onAlterarQuantidade,
   onRevisarVenda,
-  onNavegar,
+  onVoltar,
 }) {
   const tema = temaAtual(useColorScheme());
+  const styles = useEstilos();
   const [categorias, setCategorias] = useState([]);
   const [lista, setLista] = useState({ produtos: [], carregando: true });
   const [recarga, setRecarga] = useState(0);
@@ -118,13 +119,13 @@ export default function Vender({
   function renderizarCabecalho() {
     return (
       <View>
-        <Header />
+        <Header onVoltar={onVoltar} modoVoltar />
         <Text style={styles.titulo}>Vender</Text>
         <Text style={styles.subtitulo}>Selecione os produtos e suas quantidades.</Text>
         <TextInput
           style={styles.busca}
           placeholder="⌕  Buscar produto..."
-          placeholderTextColor="#827787"
+          placeholderTextColor={tema.placeholder}
           accessibilityLabel="Buscar produto"
           value={nome}
           onChangeText={(valor) => onAlterarFiltros({ nome: valor })}
@@ -162,7 +163,7 @@ export default function Vender({
         <MaterialCommunityIcons
           name={sugerirIcone(produto.nome).icone}
           size={medida.lead}
-          color={tema.destaqueTexto}
+          color={tema.link}
           style={styles.iconeProduto}
         />
         <Text style={styles.nomeProduto} numberOfLines={2}>{produto.nome}</Text>
@@ -258,15 +259,15 @@ export default function Vender({
         </TouchableOpacity>
       </View>
 
-      <BottomNavigation telaAtiva="vender" onNavegar={onNavegar} />
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+// Cores do V4 (Vender.png): cards em superfície, selecionado com borda tinta, stepper em "seleção", CTA do tema.
+const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#E7F0E5',
+    backgroundColor: tema.fundo,
   },
 
   conteudo: {
@@ -278,24 +279,24 @@ const styles = StyleSheet.create({
   titulo: {
     fontSize: 25,
     fontWeight: '600',
-    color: '#402044',
+    color: tema.tinta,
   },
 
   subtitulo: {
     fontSize: 13,
-    color: '#57465A',
+    color: tema.tintaSuave,
     marginTop: 5,
     marginBottom: 15,
   },
 
   busca: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     borderRadius: 16,
     height: 48,
     paddingHorizontal: 15,
     fontSize: 14,
     marginBottom: 18,
-    color: '#402044',
+    color: tema.tinta,
   },
 
   filtros: {
@@ -311,7 +312,7 @@ const styles = StyleSheet.create({
   tentarCatalogo: { minHeight: medida.alvoMinimo, justifyContent: 'center', alignSelf: 'flex-start' },
   filtroTexto: {
     fontSize: 12,
-    color: '#063D2E',
+    color: tema.tinta,
   },
 
   filtroTextoAtivo: {
@@ -333,16 +334,16 @@ const styles = StyleSheet.create({
   },
 
   cardAmarelo: {
-    backgroundColor: '#F8E9CC',
+    backgroundColor: tema.superficie,
   },
 
   cardBranco: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
   },
 
   cardAdicionado: {
     borderWidth: 1.5,
-    borderColor: '#063D2E',
+    borderColor: tema.tinta,
   },
 
 
@@ -354,12 +355,12 @@ const styles = StyleSheet.create({
   nomeProduto: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#402044',
+    color: tema.tinta,
   },
 
   precoProduto: {
     fontSize: 12,
-    color: '#063D2E',
+    color: tema.tintaSuave,
     marginTop: 5,
   },
 
@@ -374,7 +375,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 9,
-    backgroundColor: '#D94B4B',
+    backgroundColor: tema.selecao,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -383,7 +384,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 9,
-    backgroundColor: '#249653',
+    backgroundColor: tema.selecao,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -395,44 +396,44 @@ const styles = StyleSheet.create({
   textoBotaoQuantidade: {
     fontSize: 21,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: tema.selecaoTexto,
   },
 
   numeroQuantidade: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#402044',
+    color: tema.tinta,
   },
 
 
   mensagemVazia: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     borderRadius: 15,
     padding: 20,
     alignItems: 'center',
   },
 
   mensagemVaziaTexto: {
-    color: '#57465A',
+    color: tema.tintaSuave,
     fontSize: 13,
   },
 
   areaCarrinho: {
     paddingHorizontal: 20,
     paddingVertical: 10,
-    backgroundColor: '#E7F0E5',
+    backgroundColor: tema.fundo,
   },
 
   botaoRevisar: {
-    backgroundColor: '#063D2E',
+    backgroundColor: tema.cta,
     borderRadius: 13,
     paddingVertical: 13,
     alignItems: 'center',
   },
 
   textoBotaoRevisar: {
-    color: '#FFFFFF',
+    color: tema.ctaTexto,
     fontSize: 13,
     fontWeight: '600',
   },
-});
+}));
