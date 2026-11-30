@@ -42,7 +42,7 @@ class ModelosIaTests {
     @Test
     void carregaPromptDeSistemaDaErganeAi() {
         String instrucoes = new ModelosIa(new MockEnvironment()).instrucoes().text();
-        assertThat(instrucoes).startsWith("Você é a Ergane AI").contains("Não peça senhas");
+        assertThat(instrucoes).startsWith("Você é o Thiago, assistente da Ergane").contains("Não peça senhas");
     }
 
     @Test
