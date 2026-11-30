@@ -26,18 +26,29 @@ import { useSessao } from '../../auth/ProvedorSessao';
 import { listarCategorias } from '../../services/categorias';
 import { listarProdutos } from '../../services/produtos';
 import { FILTROS_PRODUTOS_INICIAIS } from '../../utils/filtrosProdutos';
+import { criarUseEstilos, useTema } from '../../hooks/useTema';
 
-// Apenas visual: o ícone não é salvo na API
+// Apenas visual: o ícone não é salvo na API. Cores da categoria vêm de tema.categoria (tokens.md).
 const ESTILOS_ICONE = [
-  { termos: ['salgad', 'lanche', 'comida'], icone: 'silverware-fork-knife', fundo: '#FBE8CC', cor: '#9A5B13' },
-  { termos: ['bebida', 'suco', 'refri', 'drink'], icone: 'cup-outline', fundo: '#E0ECFE', cor: '#2E66B8' },
-  { termos: ['doce', 'sobremesa', 'bolo'], icone: 'cupcake', fundo: '#FCE7F3', cor: '#A8385D' },
+  { termos: ['salgad', 'lanche', 'comida'], icone: 'silverware-fork-knife', paleta: 'salgados' },
+  { termos: ['bebida', 'suco', 'refri', 'drink'], icone: 'cup-outline', paleta: 'bebidas' },
+  { termos: ['doce', 'sobremesa', 'bolo'], icone: 'cupcake', paleta: 'doces' },
 ];
-export const ESTILO_PADRAO = { icone: 'tag-outline', fundo: '#EDEDEA', cor: '#5E5E5A' };
+const ESTILO_PADRAO = { icone: 'tag-outline', paleta: 'outros' };
 
-export function estiloDaCategoria(nome) {
+function comCores({ icone, paleta }, tema) {
+  const [fundo, cor] = tema.categoria[paleta];
+  return { icone, fundo, cor };
+}
+
+export function estiloPadraoCategoria(tema) {
+  return comCores(ESTILO_PADRAO, tema);
+}
+
+export function estiloDaCategoria(nome, tema) {
   const texto = (nome || '').toLowerCase();
-  return ESTILOS_ICONE.find((estilo) => estilo.termos.some((termo) => texto.includes(termo))) || ESTILO_PADRAO;
+  const estilo = ESTILOS_ICONE.find((opcao) => opcao.termos.some((termo) => texto.includes(termo))) || ESTILO_PADRAO;
+  return comCores(estilo, tema);
 }
 
 export function textoQuantidade(quantidade) {
@@ -52,6 +63,8 @@ export default function Categorias({ onVoltar, onNovaCategoria, onSelecionarCate
     PlusJakartaSans_700Bold,
   });
   const { requisitar } = useSessao();
+  const tema = useTema();
+  const styles = useEstilos();
 
   const [estado, setEstado] = useState({ estado: 'carregando', categorias: [], erro: null });
   const [semCategoria, setSemCategoria] = useState(null);
@@ -107,7 +120,7 @@ export default function Categorias({ onVoltar, onNovaCategoria, onSelecionarCate
               </Text>
             ) : null}
           </View>
-          {onPress ? <MaterialCommunityIcons name="chevron-right" size={20} color="#B5B5AF" /> : null}
+          {onPress ? <MaterialCommunityIcons name="chevron-right" size={20} color={tema.tintaMuitoFraca} /> : null}
         </Conteiner>
         {!ultimo && <View style={styles.divisor} />}
       </View>
@@ -118,7 +131,7 @@ export default function Categorias({ onVoltar, onNovaCategoria, onSelecionarCate
     if (estado.estado === 'carregando') {
       return (
         <View style={styles.estado}>
-          <ActivityIndicator color="#171716" accessibilityLabel="Carregando categorias" />
+          <ActivityIndicator color={tema.tinta} accessibilityLabel="Carregando categorias" />
         </View>
       );
     }
@@ -152,7 +165,7 @@ export default function Categorias({ onVoltar, onNovaCategoria, onSelecionarCate
           chave: categoria.id,
           nome: categoria.nome,
           quantidade: categoria.quantidadeProdutos,
-          estilo: estiloDaCategoria(categoria.nome),
+          estilo: estiloDaCategoria(categoria.nome, tema),
           onPress: onSelecionarCategoria ? () => onSelecionarCategoria(categoria) : undefined,
           ultimo: false,
         })
@@ -161,7 +174,7 @@ export default function Categorias({ onVoltar, onNovaCategoria, onSelecionarCate
         chave: 'sem-categoria',
         nome: 'Sem categoria',
         quantidade: semCategoria,
-        estilo: ESTILO_PADRAO,
+        estilo: estiloPadraoCategoria(tema),
         onPress: onAbrirSemCategoria,
         ultimo: true,
       }),
@@ -179,7 +192,7 @@ export default function Categorias({ onVoltar, onNovaCategoria, onSelecionarCate
             accessibilityRole="button"
             accessibilityLabel="Voltar"
           >
-            <MaterialCommunityIcons name="chevron-left" size={24} color="#171716" />
+            <MaterialCommunityIcons name="chevron-left" size={24} color={tema.tinta} />
           </TouchableOpacity>
 
           <Text accessibilityRole="header" style={[styles.titulo, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
@@ -194,7 +207,7 @@ export default function Categorias({ onVoltar, onNovaCategoria, onSelecionarCate
               accessibilityRole="button"
               accessibilityLabel="Nova categoria"
             >
-              <MaterialCommunityIcons name="plus" size={22} color="#171716" />
+              <MaterialCommunityIcons name="plus" size={22} color={tema.tinta} />
             </TouchableOpacity>
           ) : (
             <View style={styles.espacoBotao} />
@@ -204,7 +217,7 @@ export default function Categorias({ onVoltar, onNovaCategoria, onSelecionarCate
         <View style={styles.cardLista}>{renderLista()}</View>
 
         <View style={styles.cardAviso}>
-          <MaterialCommunityIcons name="information-outline" size={18} color="#5B428A" />
+          <MaterialCommunityIcons name="information-outline" size={18} color={tema.info[1]} />
           <Text style={[styles.cardAvisoTexto, fontMedium ? { fontFamily: fontMedium } : null]}>
             Só dá para apagar uma categoria sem produtos. Com produtos, mova-os antes ou renomeie a categoria.
           </Text>
@@ -214,10 +227,12 @@ export default function Categorias({ onVoltar, onNovaCategoria, onSelecionarCate
   );
 }
 
-const styles = StyleSheet.create({
+// Cores do V4 (CategoriasLista.png): card em superfície sobre o fundo (profundidade sem sombra),
+// aviso no par semântico "info".
+const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F6F5F0',
+    backgroundColor: tema.fundo,
   },
   conteudo: {
     paddingHorizontal: 18,
@@ -234,14 +249,9 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000000',
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
   },
   espacoBotao: {
     width: 42,
@@ -250,19 +260,14 @@ const styles = StyleSheet.create({
   titulo: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#171716',
+    color: tema.tinta,
   },
   cardLista: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     borderRadius: 24,
     paddingHorizontal: 14,
     paddingVertical: 4,
     marginBottom: 14,
-    shadowColor: '#000000',
-    shadowOpacity: 0.04,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
   },
   linha: {
     flexDirection: 'row',
@@ -284,16 +289,16 @@ const styles = StyleSheet.create({
   linhaNome: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#171716',
+    color: tema.tinta,
   },
   linhaQuantidade: {
     fontSize: 12,
-    color: '#7C7C77',
+    color: tema.tintaFraca,
     marginTop: 2,
   },
   divisor: {
     height: 1,
-    backgroundColor: '#F2F1EC',
+    backgroundColor: tema.linha,
   },
   estado: {
     paddingVertical: 28,
@@ -301,7 +306,7 @@ const styles = StyleSheet.create({
   },
   estadoTexto: {
     fontSize: 14,
-    color: '#7C7C77',
+    color: tema.tintaFraca,
     textAlign: 'center',
   },
   botaoEstado: {
@@ -309,17 +314,17 @@ const styles = StyleSheet.create({
     minHeight: 40,
     paddingHorizontal: 18,
     borderRadius: 999,
-    backgroundColor: '#F2F1EC',
+    backgroundColor: tema.elevada,
     alignItems: 'center',
     justifyContent: 'center',
   },
   textoBotaoEstado: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#171716',
+    color: tema.tinta,
   },
   cardAviso: {
-    backgroundColor: '#F2ECFA',
+    backgroundColor: tema.info[0],
     borderRadius: 20,
     padding: 16,
     flexDirection: 'row',
@@ -331,6 +336,6 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 18,
     fontWeight: '500',
-    color: '#4F3A75',
+    color: tema.info[1],
   },
-});
+}));

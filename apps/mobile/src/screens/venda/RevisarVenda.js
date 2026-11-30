@@ -11,6 +11,7 @@ import {
 
 import Header from '../../components/Header';
 import { espaco, medida, temaAtual, tipo } from '../../../theme';
+import { criarUseEstilos } from '../../hooks/useTema';
 import { formatarCentavos, formatarEntradaDinheiro } from '../../utils/dinheiro';
 
 const formasPagamento = [
@@ -34,9 +35,9 @@ export default function RevisarVenda({
   onRemoverItem,
   onVoltar,
   onConfirmarVenda,
-  onAbrirTroco,
 }) {
   const tema = temaAtual(useColorScheme());
+  const styles = useEstilos();
   const dinheiroAtivo = formaPagamento === 'DINHEIRO';
   const quantidadeTotal = carrinho.reduce((total, item) => total + item.quantidade, 0);
   const recebidoCentavos = Number(valorEntregue.replace(/\D/g, ''));
@@ -153,7 +154,7 @@ export default function RevisarVenda({
             value={dinheiroAtivo && valorEntregue ? `R$ ${valorEntregue}` : ''}
             onChangeText={(texto) => onValorEntregue(formatarEntradaDinheiro(texto))}
             placeholder="R$ 0,00"
-            placeholderTextColor="#A99EAC"
+            placeholderTextColor={tema.placeholder}
             keyboardType="numeric"
             editable={dinheiroAtivo && !bloqueiaEdicao}
             maxLength={17}
@@ -161,11 +162,6 @@ export default function RevisarVenda({
 
           <View style={styles.cabecalhoCampoTroco}>
             <Text style={styles.rotuloCampoTroco}>Troco</Text>
-            {dinheiroAtivo && !bloqueiaEdicao && (
-              <TouchableOpacity accessibilityRole="button" onPress={onAbrirTroco}>
-                <Text style={styles.linkTroco}>Troco sem complicar ›</Text>
-              </TouchableOpacity>
-            )}
           </View>
           <View style={styles.campoTroco}>
             <Text style={styles.valorTroco}>
@@ -194,10 +190,12 @@ export default function RevisarVenda({
   );
 }
 
-const styles = StyleSheet.create({
+// Cores do V4 (Revisar.png): cards em superfície, opções em "elevada" e a escolhida em "seleção",
+// troco no par semântico de sucesso, CTA do tema.
+const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F3F6',
+    backgroundColor: tema.fundo,
   },
   conteudo: {
     paddingHorizontal: 20,
@@ -207,12 +205,12 @@ const styles = StyleSheet.create({
   titulo: {
     fontSize: 25,
     fontWeight: '600',
-    color: '#402044',
+    color: tema.tinta,
     marginTop: 10,
   },
   subtitulo: {
     fontSize: 13,
-    color: '#827787',
+    color: tema.tintaSuave,
     marginTop: 5,
     marginBottom: 18,
   },
@@ -223,7 +221,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   cardProduto: {
-    backgroundColor: '#F8E9CC',
+    backgroundColor: tema.superficie,
     borderRadius: 16,
     padding: 14,
     gap: 6,
@@ -231,35 +229,35 @@ const styles = StyleSheet.create({
   nomeProduto: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#402044',
+    color: tema.tinta,
   },
   precoProduto: {
     fontSize: 12,
-    color: '#827787',
+    color: tema.tintaSuave,
   },
   cardTotal: {
-    backgroundColor: '#063D2E',
+    backgroundColor: tema.superficie,
     borderRadius: 17,
     padding: 17,
     marginTop: 18,
   },
   rotuloTotal: {
     fontSize: 12,
-    color: '#FFFFFF',
+    color: tema.tintaSuave,
   },
   valorTotal: {
     fontSize: 28,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: tema.tinta,
     marginTop: 8,
   },
   descricaoTotal: {
     fontSize: 11,
-    color: '#FFFFFF',
+    color: tema.tintaFraca,
     marginTop: 8,
   },
   cardRecebimento: {
-    backgroundColor: '#EFE3F4',
+    backgroundColor: tema.superficie,
     borderRadius: 16,
     padding: 15,
     marginTop: 12,
@@ -267,11 +265,11 @@ const styles = StyleSheet.create({
   tituloRecebimento: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#402044',
+    color: tema.tinta,
   },
   subtituloRecebimento: {
     fontSize: 12,
-    color: '#827787',
+    color: tema.tintaSuave,
     marginTop: 5,
     marginBottom: 14,
   },
@@ -283,26 +281,26 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 11,
     borderRadius: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.elevada,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: 'transparent',
   },
   opcaoSelecionada: {
-    backgroundColor: '#063D2E',
-    borderColor: '#063D2E',
+    backgroundColor: tema.selecao,
+    borderColor: tema.selecao,
   },
   textoOpcao: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#402044',
+    color: tema.tinta,
   },
   textoOpcaoSelecionada: {
-    color: '#FFFFFF',
+    color: tema.selecaoTexto,
   },
   separadorDinheiro: {
     height: 1,
-    backgroundColor: '#D8C9DC',
+    backgroundColor: tema.linha,
     marginTop: 16,
     marginBottom: 2,
   },
@@ -312,45 +310,45 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     paddingHorizontal: 22,
     borderRadius: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.elevada,
     borderWidth: 1,
     borderColor: 'transparent',
     marginTop: 14,
   },
   opcaoDinheiroAtiva: {
-    backgroundColor: '#063D2E',
-    borderColor: '#063D2E',
+    backgroundColor: tema.selecao,
+    borderColor: tema.selecao,
   },
   textoDinheiro: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#402044',
+    color: tema.tinta,
   },
   textoDinheiroAtivo: {
-    color: '#FFFFFF',
+    color: tema.selecaoTexto,
   },
 
   // Campo Recebido
   rotuloCampo: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#402044',
+    color: tema.tinta,
     marginTop: 14,
     marginBottom: 7,
   },
   campoRecebido: {
-    backgroundColor: '#E5DCE8',
+    backgroundColor: tema.elevada,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 11,
     fontSize: 14,
-    color: '#402044',
+    color: tema.tinta,
     borderWidth: 1,
     borderColor: 'transparent',
   },
   campoRecebidoAtivo: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#063D2E',
+    backgroundColor: tema.superficie,
+    borderColor: tema.tinta,
   },
 
   // Campo Troco
@@ -364,15 +362,10 @@ const styles = StyleSheet.create({
   rotuloCampoTroco: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#402044',
-  },
-  linkTroco: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#063D2E',
+    color: tema.tinta,
   },
   campoTroco: {
-    backgroundColor: '#E5DCE8',
+    backgroundColor: tema.sucesso[0],
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 11,
@@ -380,16 +373,16 @@ const styles = StyleSheet.create({
   valorTroco: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#063D2E',
+    color: tema.sucesso[1],
   },
 
   areaBotao: {
     paddingHorizontal: 20,
     paddingVertical: 12,
-    backgroundColor: '#F5F3F6',
+    backgroundColor: tema.fundo,
   },
   botaoConfirmar: {
-    backgroundColor: '#063D2E',
+    backgroundColor: tema.cta,
     borderRadius: 13,
     paddingVertical: 14,
     alignItems: 'center',
@@ -397,6 +390,6 @@ const styles = StyleSheet.create({
   textoBotaoConfirmar: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: tema.ctaTexto,
   },
-});
+}));

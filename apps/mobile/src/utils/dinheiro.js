@@ -1,6 +1,6 @@
 // Valores monetários no formulário: o texto digitado é a fonte; nenhum cálculo é feito no cliente.
 
-/** Máscara de centavos ("450" → "4,50"); sem dígitos → "" (mesma lógica de TrocoScreen). */
+/** Máscara de centavos ("450" → "4,50"); sem dígitos → "". */
 export function formatarEntradaDinheiro(valor) {
   const numeros = String(valor).replace(/\D/g, '');
 

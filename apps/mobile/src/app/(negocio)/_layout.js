@@ -1,20 +1,20 @@
-import { useCallback, useState } from 'react';
-import { router } from 'expo-router';
+import { useState } from 'react';
+import { router, Stack } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import App from '../../App';
-import { espaco, temaAtual, tipo } from '../../theme';
-import { useSessao } from '../auth/ProvedorSessao';
+import { espaco, temaAtual, tipo } from '../../../theme';
+import { useSessao } from '../../auth/ProvedorSessao';
+import { useMovimentoReduzido } from '../../hooks/useMovimentoReduzido';
+import { ProvedorNegocio } from '../../negocio/ProvedorNegocio';
 
-export default function Negocio() {
+// Deep link direto para uma tela interna (ex.: /vender) ainda deixa Produtos embaixo para o "voltar".
+export const unstable_settings = { initialRouteName: '(abas)/produtos/index' };
+
+export default function LayoutNegocio() {
   const sessao = useSessao();
-  const { requisitar, conta } = sessao;
-  const contaId = conta?.contaId;
-  const requisitarNoNegocio = useCallback(
-    (caminho, opcoes) => requisitar(caminho, { ...opcoes, contaEsperada: contaId }),
-    [requisitar, contaId]
-  );
+  const contaId = sessao.conta?.contaId;
   const tema = temaAtual(useColorScheme());
+  const movimentoReduzido = useMovimentoReduzido();
   const { top, left, right } = useSafeAreaInsets();
   const [acao, definirAcao] = useState(null);
   const [mensagem, definirMensagem] = useState('');
@@ -39,6 +39,7 @@ export default function Negocio() {
         </View>
       )}
       <View style={[styles.tela, sessao.revalidando && styles.oculto]}>
+        {/* Temporário: conta, biometria, sair e trocar negócio vão para Ajustes (7.1) quando ela existir. */}
         <View style={styles.cabecalho}>
           <Text accessibilityRole="header" numberOfLines={2} style={[tipo.corpoForte, styles.nome, { color: tema.tinta }]}>
             {sessao.conta?.nome}
@@ -62,11 +63,14 @@ export default function Negocio() {
           </Pressable>
         )}
         {mensagem ? <Text accessibilityLiveRegion="polite" style={[tipo.apoio, styles.mensagem, { color: tema.textoErro }]}>{mensagem}</Text> : null}
-        <Text style={[tipo.apoio, styles.mensagem, { color: tema.tintaSuave }]}>
-          Análises exibem dados de demonstração.
-        </Text>
         <View style={styles.tela}>
-          <App key={contaId} requisitar={requisitarNoNegocio} />
+          <ProvedorNegocio key={contaId}>
+            <Stack screenOptions={{
+              headerShown: false,
+              animation: movimentoReduzido ? 'none' : 'default',
+              contentStyle: { backgroundColor: tema.fundo },
+            }} />
+          </ProvedorNegocio>
         </View>
       </View>
     </View>

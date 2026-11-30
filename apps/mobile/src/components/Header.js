@@ -1,4 +1,5 @@
 import { View, Text, TouchableOpacity, Image, StyleSheet } from 'react-native';
+import { criarUseEstilos } from '../hooks/useTema';
 
 export default function Header({
   onVoltar,
@@ -7,6 +8,8 @@ export default function Header({
   modoVoltar = false,
   usarChevronVoltar = false,
 }) {
+  const styles = useEstilos();
+
   return (
     <View style={styles.container}>
 
@@ -66,7 +69,8 @@ export default function Header({
   );
 }
 
-const styles = StyleSheet.create({
+// Os ícones são PNG de traço escuro: tintColor os pinta com a tinta do tema (aparecem no escuro).
+const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   container: {
     width: '100%',
     height: 66,
@@ -79,13 +83,13 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     alignItems: 'center',
     justifyContent: 'center',
   },
   setaVoltar: {
     fontSize: 32,
-    color: '#063D2E',
+    color: tema.link,
     lineHeight: 36,
     marginTop: -3,
   },
@@ -94,7 +98,7 @@ const styles = StyleSheet.create({
     height: 10,
     borderLeftWidth: 2,
     borderBottomWidth: 2,
-    borderColor: '#402044',
+    borderColor: tema.tinta,
     transform: [{ rotate: '45deg' }],
     marginLeft: 3,
   },
@@ -106,16 +110,18 @@ const styles = StyleSheet.create({
   iconeCasa: {
     width: 22,
     height: 22,
+    tintColor: tema.tinta,
   },
   iconeNotificacao: {
     width: 20,
     height: 20,
+    tintColor: tema.tinta,
   },
   botaoIA: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#EFE3F4',
+    backgroundColor: tema.info[0],
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 20,
@@ -123,10 +129,11 @@ const styles = StyleSheet.create({
   iconeIA: {
     width: 16,
     height: 16,
+    tintColor: tema.info[1],
   },
   textoIA: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#402044',
+    color: tema.info[1],
   },
-});
+}));

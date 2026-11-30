@@ -27,6 +27,7 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 
 import { useSessao } from '../auth/ProvedorSessao';
+import { criarUseEstilos, useTema } from '../hooks/useTema';
 import { listarCategorias } from '../services/categorias';
 import { cadastrarProduto, editarProduto, novaChaveOperacao } from '../services/produtos';
 import { formatarEntradaData, paraDataApi } from '../utils/data';
@@ -70,6 +71,8 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
     PlusJakartaSans_700Bold,
   });
   const { requisitar } = useSessao();
+  const styles = useEstilos();
+  const CORES = useCores();
 
   const [formulario, setFormulario] = useState(() =>
     editando ? paraFormularioProduto(produtoEmEdicao) : FORMULARIO_VAZIO
@@ -438,7 +441,7 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
             accessibilityRole="button"
             accessibilityState={{ disabled: salvando, busy: salvando }}
           >
-            {salvando ? <ActivityIndicator color="#FFFFFF" style={styles.indicador} /> : null}
+            {salvando ? <ActivityIndicator color={CORES.ctaTexto} style={styles.indicador} /> : null}
             <Text style={styles.botaoSalvarTexto}>{salvando ? 'Salvando…' : 'Salvar produto'}</Text>
           </TouchableOpacity>
         </View>
@@ -448,6 +451,7 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
 }
 
 function Rotulo({ texto, obrigatorio = false }) {
+  const styles = useEstilos();
   return (
     <Text style={styles.rotulo}>
       {texto}
@@ -457,6 +461,7 @@ function Rotulo({ texto, obrigatorio = false }) {
 }
 
 function TextoAjuda({ children, erro }) {
+  const styles = useEstilos();
   if (erro) {
     return (
       <Text style={[styles.ajuda, styles.ajudaErro]} accessibilityLiveRegion="polite">
@@ -468,6 +473,8 @@ function TextoAjuda({ children, erro }) {
 }
 
 function CampoDinheiro({ valor, onAlterar, placeholder, comErro, rotulo }) {
+  const styles = useEstilos();
+  const CORES = useCores();
   return (
     <View style={[styles.campo, styles.campoDinheiro, comErro && styles.campoComErro]}>
       <Text style={styles.prefixoMoeda}>R$</Text>
@@ -485,6 +492,8 @@ function CampoDinheiro({ valor, onAlterar, placeholder, comErro, rotulo }) {
 }
 
 function SeletorCategoria({ categorias, selecionada, onSelecionar, onTentarDeNovo }) {
+  const styles = useEstilos();
+  const CORES = useCores();
   if (categorias.estado === 'carregando' && categorias.lista.length === 0) {
     return (
       <View style={styles.estadoCategorias}>
@@ -538,19 +547,30 @@ function SeletorCategoria({ categorias, selecionada, onSelecionar, onTentarDeNov
   );
 }
 
-const CORES = {
-  fundo: '#F0EFED',
-  superficie: '#FFFFFF',
-  superficieClara: '#F6F5F3',
-  texto: '#141414',
-  textoSecundario: '#6E6E6E',
-  placeholder: '#A3A3A3',
-  icone: '#8A4A1E',
-  fundoIcone: '#FBE3C6',
-  link: '#0B4A2E',
-  erro: '#B3261E',
-  fundoErro: '#FBEAE8',
-};
+// Papéis de cor desta tela → tokens do theme.js (claro e escuro).
+function coresDoTema(tema) {
+  return {
+    fundo: tema.fundo,
+    superficie: tema.superficie,
+    superficieClara: tema.elevada,
+    texto: tema.tinta,
+    textoSecundario: tema.tintaSuave,
+    placeholder: tema.placeholder,
+    icone: tema.categoria.salgados[1],
+    fundoIcone: tema.categoria.salgados[0],
+    link: tema.link,
+    erro: tema.textoErro,
+    fundoErro: tema.erro[0],
+    selecao: tema.selecao,
+    selecaoTexto: tema.selecaoTexto,
+    cta: tema.cta,
+    ctaTexto: tema.ctaTexto,
+  };
+}
+
+function useCores() {
+  return coresDoTema(useTema());
+}
 
 const FONTES = {
   regular: 'PlusJakartaSans_400Regular',
@@ -559,7 +579,9 @@ const FONTES = {
   negrito: 'PlusJakartaSans_700Bold',
 };
 
-const styles = StyleSheet.create({
+const useEstilos = criarUseEstilos((tema) => {
+  const CORES = coresDoTema(tema);
+  return StyleSheet.create({
   flex: {
     flex: 1,
   },
@@ -721,7 +743,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   chipAtivo: {
-    backgroundColor: CORES.texto,
+    backgroundColor: CORES.selecao,
   },
   chipTexto: {
     fontFamily: FONTES.medio,
@@ -729,7 +751,7 @@ const styles = StyleSheet.create({
     color: CORES.texto,
   },
   chipTextoAtivo: {
-    color: '#FFFFFF',
+    color: CORES.selecaoTexto,
     fontFamily: FONTES.semiNegrito,
   },
   estadoCategorias: {
@@ -788,7 +810,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     height: 54,
     borderRadius: 27,
-    backgroundColor: CORES.texto,
+    backgroundColor: CORES.cta,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -801,6 +823,7 @@ const styles = StyleSheet.create({
   botaoSalvarTexto: {
     fontFamily: FONTES.semiNegrito,
     fontSize: 15,
-    color: '#FFFFFF',
+    color: CORES.ctaTexto,
   },
+  });
 });

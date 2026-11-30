@@ -8,19 +8,21 @@ import {
 } from 'react-native';
 
 import Header from '../../components/Header';
-import BottomNavigation from '../../components/BottomNavigation';
+import { criarUseEstilos } from '../../hooks/useTema';
 import { formatarCentavos } from '../../utils/dinheiro';
 
 export default function VendaRegistrada({
   totalCentavos,
   registro,
   onNovaVenda,
-  onNavegar,
+  onVoltar,
 }) {
+  const styles = useEstilos();
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.conteudo}>
-        <Header />
+        <Header onVoltar={onVoltar} modoVoltar />
 
         <Text style={styles.titulo}>
           Venda registrada!
@@ -82,18 +84,15 @@ export default function VendaRegistrada({
         </View>
       </View>
 
-      <BottomNavigation
-        telaAtiva="vender"
-        onNavegar={onNavegar}
-      />
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+// Cores do V4 (Sucesso.png / EscuroSucesso.png): fundo do tema, selo verde suave e CTA do tema.
+const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#063D2E',
+    backgroundColor: tema.fundo,
   },
 
   conteudo: {
@@ -105,13 +104,13 @@ const styles = StyleSheet.create({
   titulo: {
     fontSize: 25,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: tema.tinta,
     marginTop: 15,
   },
 
   subtitulo: {
     fontSize: 13,
-    color: '#FFFFFF',
+    color: tema.tintaSuave,
     marginTop: 5,
   },
 
@@ -124,7 +123,7 @@ const styles = StyleSheet.create({
     width: 112,
     height: 112,
     borderRadius: 25,
-    backgroundColor: '#39C900',
+    backgroundColor: tema.destaque,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -132,27 +131,27 @@ const styles = StyleSheet.create({
   check: {
     fontSize: 76,
     fontWeight: '500',
-    color: '#063D2E',
+    color: tema.destaqueTexto,
     lineHeight: 85,
   },
 
   textoSucesso: {
     fontSize: 12,
-    color: '#FFFFFF',
+    color: tema.tintaSuave,
     marginTop: 28,
   },
 
   valorTotal: {
     fontSize: 32,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: tema.tinta,
     textAlign: 'center',
     marginTop: 8,
   },
 
   descricaoPagamento: {
     fontSize: 11,
-    color: '#FFFFFF',
+    color: tema.tintaFraca,
     textAlign: 'center',
     marginTop: 8,
   },
@@ -164,12 +163,12 @@ const styles = StyleSheet.create({
   registro: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: tema.tinta,
   },
 
   descricaoRegistro: {
     fontSize: 12,
-    color: '#FFFFFF',
+    color: tema.tintaSuave,
     marginTop: 8,
   },
 
@@ -180,7 +179,7 @@ const styles = StyleSheet.create({
   },
 
   botaoNovaVenda: {
-    backgroundColor: '#39C900',
+    backgroundColor: tema.cta,
     borderRadius: 30,
     paddingVertical: 14,
     alignItems: 'center',
@@ -189,11 +188,11 @@ const styles = StyleSheet.create({
   textoBotaoNovaVenda: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#063D2E',
+    color: tema.ctaTexto,
   },
 
   botaoHistorico: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tema.superficie,
     borderRadius: 30,
     paddingVertical: 14,
     alignItems: 'center',
@@ -202,6 +201,6 @@ const styles = StyleSheet.create({
   textoBotaoHistorico: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#063D2E',
+    color: tema.tinta,
   },
-});
+}));
