@@ -514,14 +514,14 @@ function CatalogoVazio({ onVoltar, onCadastrar, onNavegar, fontRegular, fontMedi
   );
 }
 
-function BarraNavegacaoFlutuante({ abaAtiva = 'produtos', onNavegar, fontMedium, fontSemiBold }) {
+export function BarraNavegacaoFlutuante({ abaAtiva = 'produtos', onNavegar, fontMedium, fontSemiBold }) {
   const tema = useTema();
   const styles = useEstilos();
   const abas = [
     { id: 'inicio', rotulo: 'Início' },
     { id: 'vender', rotulo: 'Vender' },
     { id: 'produtos', rotulo: 'Produtos' },
-    { id: 'analises', rotulo: 'Análises' },
+    { id: 'historicoVendas', rotulo: 'Histórico' },
     { id: 'ajustes', rotulo: 'Ajustes' },
   ];
 
@@ -530,7 +530,7 @@ function BarraNavegacaoFlutuante({ abaAtiva = 'produtos', onNavegar, fontMedium,
     if (id === 'inicio') return <IconeNavInicio cor={cor} />;
     if (id === 'vender') return <IconeNavVender cor={cor} />;
     if (id === 'produtos') return <IconeCaixa cor={cor} tamanho={18} />;
-    if (id === 'analises') return <IconeNavAnalises cor={cor} />;
+    if (id === 'historicoVendas') return <IconeNavAnalises cor={cor} />;
     return <IconeNavAjustes cor={cor} fundo={ativo ? tema.destaque : tema.superficie} />;
   }
 

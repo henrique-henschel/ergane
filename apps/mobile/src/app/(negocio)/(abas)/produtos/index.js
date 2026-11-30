@@ -21,6 +21,7 @@ export default function RotaProdutos() {
       onNavegar={(aba) => {
         if (aba === 'vender') router.push('/vender');
         if (aba === 'ajustes') router.push('/ajustes');
+        if (aba === 'historicoVendas') router.push('/historico');
       }}
     />
   );

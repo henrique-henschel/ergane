@@ -65,7 +65,7 @@ public class ConsultaVendasService {
                         item.diferenciador(), item.quantidade(), item.precoUnitario(), item.custoUnitario()))
                 .toList();
         return new VendaDetalheResponse(linha.id(), linha.dataOcorrencia(), linha.horaOcorrencia(),
-                linha.fusoOcorrencia(), linha.totalRegistrado(),
+                linha.fusoOcorrencia(), linha.totalRegistrado(), linha.totalRecebido(), linha.saldoEmAberto(),
                 linha.origem(), linha.situacao(), linha.formaPagamentoInformada(),
                 linha.encomendaOrigemId(), !itens.isEmpty(), itens,
                 CoberturaHistoricoResponse.desconhecida());
