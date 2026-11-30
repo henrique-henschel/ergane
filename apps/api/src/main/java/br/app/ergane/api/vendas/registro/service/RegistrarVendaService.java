@@ -82,6 +82,14 @@ public class RegistrarVendaService {
         Venda venda = vendas.saveAndFlush(new Venda(contextoConta.getContaId(), autorId, ocorrencia,
                 SituacaoVenda.VALIDA, OrigemVenda.ATENDIMENTO, total, dados.formaPagamentoInformada(), null, itens,
                 dados.localizacao() == null ? null : dados.localizacao().paraModelo()));
+
+        // Baixa do estoque: agrupa as quantidades por produto e subtrai do saldo
+        Map<UUID, BigDecimal> quantidadesPorProduto = new java.util.HashMap<>();
+        for (RegistrarVendaRequest.Item item : dados.itens()) {
+            quantidadesPorProduto.merge(item.produtoId(), item.quantidade(), BigDecimal::add);
+        }
+        produtos.baixarEstoque(quantidadesPorProduto);
+
         VendaRegistradaResponse resultado = VendaRegistradaResponse.de(venda);
         auditoria.registrarCriacao(TipoEntidadeAuditada.VENDA, venda.getId(), venda.getVersao(), autorId,
                 new CriacaoAuditada(ocorrencia, venda.getOrigem(), venda.getFormaPagamentoInformada(), resultado));
