@@ -88,6 +88,7 @@ class RegistroVendaRotasTests {
                 .andExpect(jsonPath("$.dataOcorrencia").value(OCORRENCIA))
                 .andExpect(jsonPath("$.horaOcorrencia").value(nullValue()))
                 .andExpect(jsonPath("$.origem").value("ATENDIMENTO"))
+                .andExpect(jsonPath("$.localizacao").value(nullValue()))
                 .andExpect(jsonPath("$.formaPagamentoInformada").value(nullValue()))
                 .andExpect(jsonPath("$.totalRegistrado").value(9.0))
                 .andExpect(jsonPath("$.itens[0].produtoId").value(cafe.toString()))
@@ -198,6 +199,47 @@ class RegistroVendaRotasTests {
         assertThat(contarLinhasDaConta("vendas")).isEqualTo(1);
         assertThat(contarLinhasDaConta("operacoes_idempotentes")).isEqualTo(1);
         assertThat(contarLinhasDaConta("alteracoes_auditadas")).isEqualTo(1);
+    }
+
+    @Test
+    void guardaLocalizacaoSomenteNaVendaAutorizadaERepeteSemDuplicar() throws Exception {
+        UUID cafe = produto(conta, "Café", null, "4.50", null);
+        String corpo = corpoLocalizado(cafe, "-20.12345", "10.54321", "19.6");
+        String chave = novaChave();
+        JsonNode primeira = dados(registrar(chave, corpo).andExpect(status().isCreated()));
+        JsonNode repetida = dados(registrar(chave, corpo).andExpect(status().isCreated()));
+        assertThat(repetida).isEqualTo(primeira);
+        assertThat(contarLinhasDaConta("vendas")).isEqualTo(1);
+        assertThat(primeira.has("localizacao")).isFalse();
+        UUID id = UUID.fromString(primeira.get("id").stringValue());
+        mvc.perform(get(VENDAS + "/{id}", id).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.localizacao.latitude").value(-20.12345))
+                .andExpect(jsonPath("$.localizacao.longitude").value(10.54321))
+                .andExpect(jsonPath("$.localizacao.precisaoMetros").value(19.6))
+                .andExpect(jsonPath("$.localizacao.capturadaEm").value("2026-01-10T12:30:00Z"))
+                .andExpect(jsonPath("$.localizacao.origem").value("DISPOSITIVO"));
+        var outroToken = cenario.tokenComContaSelecionada(cenario.usuario("Outra pessoa"), cenario.conta("Outra loja"));
+        mvc.perform(get(VENDAS + "/{id}", id).header("Authorization", "Bearer " + outroToken))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void rejeitaCoordenadasForaDoIntervaloTiposInvalidosEPrecisaoInsuficiente() throws Exception {
+        UUID cafe = produto(conta, "Café", null, "4.50", null);
+        registrar(novaChave(), corpoLocalizado(cafe, "91", "15", "12")).andExpect(status().isBadRequest());
+        registrar(novaChave(), corpoLocalizado(cafe, "10", "-181", "12")).andExpect(status().isBadRequest());
+        registrar(novaChave(), corpoLocalizado(cafe, "\"10\"", "15", "12")).andExpect(status().isBadRequest());
+        registrar(novaChave(), corpoLocalizado(cafe, "10", "15", "1200")).andExpect(status().isBadRequest());
+        assertThat(contarLinhasDaConta("vendas")).isZero();
+    }
+
+    private static String corpoLocalizado(UUID produto, String latitude, String longitude, String precisao) {
+        return """
+                {"ocorrencia":{"data":"%s"},"itens":[%s],"localizacao":{
+                  "latitude":%s,"longitude":%s,"precisaoMetros":%s,"capturadaEm":"2026-01-10T12:30:00Z"
+                }}
+                """.formatted(OCORRENCIA, item(produto, 1, 0), latitude, longitude, precisao);
     }
 
     private int contarLinhasDaConta(String tabela) {

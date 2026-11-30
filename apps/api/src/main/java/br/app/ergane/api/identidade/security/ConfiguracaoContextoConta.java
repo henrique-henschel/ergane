@@ -19,6 +19,7 @@ public class ConfiguracaoContextoConta implements WebMvcConfigurer {
                 "/api/categorias", "/api/categorias/**",
                 "/api/produtos", "/api/produtos/**",
                 "/api/vendas", "/api/vendas/**",
+                "/api/alertas",
                 "/api/encomendas", "/api/encomendas/**");
     }
 }

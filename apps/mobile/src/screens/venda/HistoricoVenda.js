@@ -93,8 +93,9 @@ export default function VendasIntegrada({
     onExportar,
     estadoInicial,
     onPersistirEstado,
+    periodoOrigem,
 }) {
-    const [periodoAtivo, setPeriodoAtivo] = useState(() => estadoInicial?.periodoAtivo ?? 'hoje');
+    const [periodoAtivo, setPeriodoAtivo] = useState(() => periodoOrigem ? 'origem' : (estadoInicial?.periodoAtivo ?? 'hoje'));
     const [situacao, setSituacao] = useState(() => estadoInicial?.situacao ?? '');
     const [pagamento, setPagamento] = useState(() => estadoInicial?.pagamento ?? '');
     const [situacaoRascunho, setSituacaoRascunho] = useState(() => estadoInicial?.situacao ?? '');
@@ -108,7 +109,8 @@ export default function VendasIntegrada({
     const [detalhe, setDetalhe] = useState(null);
     const [carregandoDetalhe, setCarregandoDetalhe] = useState(false);
 
-    const periodo = useMemo(() => obterPeriodo(periodoAtivo), [periodoAtivo]);
+    const { de, ate } = periodoOrigem ?? {};
+    const periodo = useMemo(() => periodoAtivo === 'origem' ? { de, ate } : obterPeriodo(periodoAtivo), [periodoAtivo, de, ate]);
     const filtros = useMemo(
         () => ({
             ...periodo,
@@ -120,7 +122,8 @@ export default function VendasIntegrada({
     const registros = resultado?.registros ?? [];
     const paginas = resultado?.totalPaginas ?? 0;
     const tituloPeriodo =
-        periodos.find((item) => item.id === periodoAtivo)?.titulo ?? 'Vendas';
+        periodoAtivo === 'origem' ? `Vendas de ${dataHora(de)} a ${dataHora(ate)}`
+            : (periodos.find((item) => item.id === periodoAtivo)?.titulo ?? 'Vendas');
 
     useEffect(() => {
         onPersistirEstado?.({ periodoAtivo, situacao, pagamento, pagina });

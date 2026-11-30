@@ -64,10 +64,14 @@ public class ConsultaVendasService {
                 .map(item -> new ItemVendaResponse(item.id(), item.produtoId(), item.nome(),
                         item.diferenciador(), item.quantidade(), item.precoUnitario(), item.custoUnitario()))
                 .toList();
+        var posicao = linha.localizacao();
+        var localizacao = posicao == null ? null : new VendaDetalheResponse.Localizacao(
+                posicao.latitude(), posicao.longitude(), posicao.precisaoMetros(), posicao.capturadaEm(),
+                "DISPOSITIVO");
         return new VendaDetalheResponse(linha.id(), linha.dataOcorrencia(), linha.horaOcorrencia(),
                 linha.fusoOcorrencia(), linha.totalRegistrado(), linha.totalRecebido(), linha.saldoEmAberto(),
                 linha.origem(), linha.situacao(), linha.formaPagamentoInformada(),
                 linha.encomendaOrigemId(), !itens.isEmpty(), itens,
-                CoberturaHistoricoResponse.desconhecida());
+                CoberturaHistoricoResponse.desconhecida(), localizacao);
     }
 }

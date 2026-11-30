@@ -113,7 +113,7 @@ export function ProvedorNegocio({ children }) {
   }
 
   /** Devolve a venda registrada (a rota decide para onde ir) ou null se não registrou. */
-  async function confirmarVenda() {
+  async function confirmarVenda(localizacao) {
     if (revisaoDesatualizada || !carrinho.length
       || carrinho.some(({ produto }) => produto.indisponivel)) return null;
     const venda = await executarAcaoVenda(async () => {
@@ -122,7 +122,7 @@ export function ProvedorNegocio({ children }) {
         const itens = carrinho.map(({ produto, quantidade }) => ({
           produtoId: produto.id, quantidade, versaoProduto: produto.versao,
         }));
-        const registrada = await registroVenda.confirmar(itens, formaPagamento);
+        const registrada = await registroVenda.confirmar(itens, formaPagamento, localizacao);
         if (!registrada) return null;
         setVendaRegistrada(registrada);
         setCarrinho([]);
