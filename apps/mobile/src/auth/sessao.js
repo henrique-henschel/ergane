@@ -246,6 +246,22 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
     });
   }
 
+  function requisitarAutenticado(nome, requisicao, contaEsperada) {
+    if (estado.estado !== 'autorizado') return Promise.reject(semNegocioAutorizado());
+    return executar(`${nome}:${++requisicoes}`, async () => {
+      if (estado.estado !== 'autorizado') throw semNegocioAutorizado();
+      if (contaEsperada && contaEsperada !== estado.conta?.contaId) {
+        throw new Error('A conta ativa foi alterada. Abra o negócio para continuar.');
+      }
+      try {
+        return await comToken(requisicao);
+      } catch (erro) {
+        if (erro.status === 401) await limparSessao(erro);
+        throw erro;
+      }
+    });
+  }
+
   return {
     obterEstado: () => estado,
     inscrever(ouvinte) {
@@ -267,19 +283,16 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
     // Chamada autenticada à API no negócio selecionado. Passa pela mesma fila das demais operações,
     // então a renovação do token nunca corre em paralelo; sessão expirada volta para o login.
     requisitar(caminho, opcoes) {
-      if (estado.estado !== 'autorizado') return Promise.reject(semNegocioAutorizado());
-      return executar(`requisitar:${++requisicoes}`, async () => {
-        if (estado.estado !== 'autorizado') throw semNegocioAutorizado();
-        if (opcoes?.contaEsperada && opcoes.contaEsperada !== estado.conta?.contaId) {
-          throw new Error('A conta ativa foi alterada. Abra o negócio para continuar.');
-        }
-        try {
-          return await comToken((token) => api.requisitar(token, caminho, opcoes));
-        } catch (erro) {
-          if (erro.status === 401) await limparSessao(erro);
-          throw erro;
-        }
-      });
+      return requisitarAutenticado('requisitar', (token) => api.requisitar(token, caminho, opcoes), opcoes?.contaEsperada);
+    },
+    consultarVendas(filtros) {
+      return requisitarAutenticado('consultarVendas', (token) => api.listarVendas(token, filtros));
+    },
+    detalharVenda(vendaId) {
+      return requisitarAutenticado('detalharVenda', (token) => api.detalharVenda(token, vendaId));
+    },
+    registrarRecebimento(dados) {
+      return requisitarAutenticado('registrarRecebimento', (token) => api.registrarRecebimento(token, dados));
     },
     cadastrar(dados) {
       return executar('cadastrar', async () => {
