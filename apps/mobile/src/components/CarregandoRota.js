@@ -1,9 +1,10 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
-import { espaco, raio, temaAtual, tipo } from '../../theme';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { espaco, raio, tipo } from '../../theme';
+import { useTema } from '../ajustes/ProvedorAparencia';
 
 /** Espera de uma rota que ainda busca seus dados (ex.: produto aberto por deep link). */
 export default function CarregandoRota({ erro, onTentar, onVoltar }) {
-  const tema = temaAtual(useColorScheme());
+  const tema = useTema();
 
   if (!erro) {
     return (

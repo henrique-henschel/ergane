@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import br.app.ergane.api.identidade.exception.FalhaAutenticacaoException;
 import br.app.ergane.api.identidade.exception.LoginBloqueadoException;
+import br.app.ergane.api.identidade.exception.SenhaConfirmacaoInvalidaException;
 import br.app.ergane.api.identidade.service.SessaoService;
 import br.app.ergane.api.identidade.service.SessaoService.ResultadoLogin;
 import jakarta.validation.Valid;
@@ -78,7 +79,7 @@ public class SessaoController {
 
     private <T> ResponseEntity<T> responderGestao(ResultadoAcao<T> resultado) {
         switch (resultado.situacao()) {
-            case INVALIDO -> throw new FalhaAutenticacaoException();
+            case INVALIDO -> throw new SenhaConfirmacaoInvalidaException();
             case BLOQUEADO -> throw new LoginBloqueadoException(resultado.segundosEspera());
             default -> {
                 return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header(HttpHeaders.PRAGMA, "no-cache")

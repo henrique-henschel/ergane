@@ -55,14 +55,11 @@ public class Usuario {
     }
 
     public Usuario(String nome, String email, String senhaHash) {
-        if (nome == null || nome.isBlank()) {
-            throw new IllegalArgumentException("O nome do usuário é obrigatório.");
-        }
+        renomear(nome);
         String emailNormalizado = email == null ? null : email.trim();
         if (emailNormalizado == null || emailNormalizado.isBlank()) {
             throw new IllegalArgumentException("O email do usuário é obrigatório.");
         }
-        this.nome = nome;
         this.email = emailNormalizado;
         this.senhaHash = senhaHash;
     }
@@ -73,6 +70,13 @@ public class Usuario {
 
     public String getNome() {
         return nome;
+    }
+
+    public void renomear(String nome) {
+        if (nome == null || nome.isBlank()) {
+            throw new IllegalArgumentException("O nome do usuário é obrigatório.");
+        }
+        this.nome = nome;
     }
 
     public String getEmail() {

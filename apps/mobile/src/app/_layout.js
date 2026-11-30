@@ -3,20 +3,19 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { useAparencia, ProvedorAparencia } from '../ajustes/ProvedorAparencia';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ProvedorSessao, useSessao } from '../auth/ProvedorSessao';
 import { useMovimentoReduzido } from '../hooks/useMovimentoReduzido';
-import { temaAtual } from '../../theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Rotas({ fontePronta }) {
   const { estado } = useSessao();
-  const esquema = useColorScheme();
+  const { tema, pronta: aparenciaPronta } = useAparencia();
   const movimentoReduzido = useMovimentoReduzido();
   const [raizMontada, definirRaizMontada] = useState(false);
-  const pronta = fontePronta && estado !== 'inicial';
+  const pronta = fontePronta && aparenciaPronta && estado !== 'inicial';
 
   useEffect(() => {
     if (pronta && !raizMontada) {
@@ -29,11 +28,11 @@ function Rotas({ fontePronta }) {
 
   return (
     <>
-      <StatusBar style={esquema === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={tema.nome === 'escuro' ? 'light' : 'dark'} />
       <Stack screenOptions={{
         headerShown: false,
         animation: movimentoReduzido ? 'none' : 'default',
-        contentStyle: { backgroundColor: temaAtual(esquema).fundo },
+        contentStyle: { backgroundColor: tema.fundo },
       }}>
         <Stack.Screen name="index" />
         <Stack.Protected guard={estado === 'visitante'}>
@@ -42,6 +41,7 @@ function Rotas({ fontePronta }) {
         </Stack.Protected>
         <Stack.Protected guard={estado === 'autorizado'}>
           <Stack.Screen name="(negocio)" />
+          <Stack.Screen name="ajustes" />
           <Stack.Screen name="trocar-negocio" />
         </Stack.Protected>
       </Stack>
@@ -53,9 +53,11 @@ export default function Layout() {
   const [fontes, erro] = useFonts({ PlusJakartaSans_500Medium, PlusJakartaSans_700Bold });
   return (
     <SafeAreaProvider>
-      <ProvedorSessao>
-        <Rotas fontePronta={fontes || Boolean(erro)} />
-      </ProvedorSessao>
+      <ProvedorAparencia>
+        <ProvedorSessao>
+          <Rotas fontePronta={fontes || Boolean(erro)} />
+        </ProvedorSessao>
+      </ProvedorAparencia>
     </SafeAreaProvider>
   );
 }

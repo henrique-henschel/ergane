@@ -6,11 +6,11 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  useColorScheme,
 } from 'react-native';
 
 import Header from '../../components/Header';
-import { espaco, medida, temaAtual, tipo } from '../../../theme';
+import { espaco, medida, tipo } from '../../../theme';
+import { useTema } from '../../ajustes/ProvedorAparencia';
 import { criarUseEstilos } from '../../hooks/useTema';
 import { formatarCentavos, formatarEntradaDinheiro } from '../../utils/dinheiro';
 
@@ -36,7 +36,7 @@ export default function RevisarVenda({
   onVoltar,
   onConfirmarVenda,
 }) {
-  const tema = temaAtual(useColorScheme());
+  const tema = useTema();
   const styles = useEstilos();
   const dinheiroAtivo = formaPagamento === 'DINHEIRO';
   const quantidadeTotal = carrinho.reduce((total, item) => total + item.quantidade, 0);

@@ -1,5 +1,6 @@
 const prazoSenha = 30 * 24 * 60 * 60 * 1000;
 const margemAccessToken = 15000;
+const senhaDeConfirmacaoInvalida = (erro) => erro.codigo === 'SENHA_CONFIRMACAO_INVALIDA';
 
 export function criarSessao({ api, armazenamento, verificarBiometria, agora = Date.now }) {
   let estado = {
@@ -128,7 +129,7 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
       try {
         return await requisicao(credenciais.accessToken);
       } catch (erro) {
-        if (erro.status !== 401) throw erro;
+        if (erro.status !== 401 || senhaDeConfirmacaoInvalida(erro)) throw erro;
       }
     }
     await renovar();
@@ -256,7 +257,7 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
       try {
         return await comToken(requisicao);
       } catch (erro) {
-        if (erro.status === 401) await limparSessao(erro);
+        if (erro.status === 401 && !senhaDeConfirmacaoInvalida(erro)) await limparSessao(erro);
         throw erro;
       }
     });
@@ -383,6 +384,26 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
           throw new Error('Não foi possível ativar a biometria. Tente de novo.');
         }
         modo = 'biometria';
+        publicar(estado.estado, estado);
+      });
+    },
+    desativarBiometria() {
+      return executar('desativarBiometria', async () => {
+        if (estado.estado !== 'autorizado' || modo !== 'biometria' || !registroValido(registro)) return;
+        gravandoBiometria = true;
+        try {
+          // A leitura exige autenticação nativa antes de mover a credencial ao modo senha.
+          const confirmacao = await armazenamento.ler('biometria');
+          if (confirmacao?.refreshToken !== registro.refreshToken) {
+            throw new Error('A sessão biométrica não pôde ser confirmada.');
+          }
+          await armazenamento.gravar('senha', registro);
+        } catch {
+          throw new Error('Não foi possível confirmar e desativar a biometria. Tente de novo.');
+        } finally {
+          gravandoBiometria = false;
+        }
+        modo = 'senha';
         publicar(estado.estado, estado);
       });
     },
