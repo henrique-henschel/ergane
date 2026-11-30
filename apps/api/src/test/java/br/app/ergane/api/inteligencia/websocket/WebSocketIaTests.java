@@ -1,9 +1,11 @@
-package br.app.ergane.api.inteligencia;
+package br.app.ergane.api.inteligencia.websocket;
 
 import br.app.ergane.api.identidade.repository.SessaoRepository;
 import br.app.ergane.api.identidade.service.TokenSessaoService;
 import br.app.ergane.api.suporte.CenarioDeAcesso;
 import br.app.ergane.api.suporte.ChavesJwtDeTeste;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.UserMessage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,6 +16,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -26,6 +29,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -34,6 +38,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
 @SpringBootTest(webEnvironment = RANDOM_PORT, properties = {
@@ -51,6 +56,8 @@ class WebSocketIaTests {
     @Autowired private ObjectMapper json;
     @Autowired private SessaoRepository sessoes;
     @Autowired private TokenSessaoService tokens;
+    /** Mantém o prompt real e troca apenas o provedor por um modelo simulado nos testes de chat. */
+    @MockitoSpyBean private ModelosIa modelos;
 
     private final List<WebSocket> sockets = new ArrayList<>();
     private final HttpClient cliente = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
@@ -130,6 +137,10 @@ class WebSocketIaTests {
         assertThat(ouvidor.proximo().path("errorCode").asText()).isEqualTo("MENSAGEM_INVALIDA");
         String requestId = UUID.randomUUID().toString();
         socket.sendText(ping(requestId).replace("system.ping", "chat.message.send"), true).join();
+        assertThat(ouvidor.proximo().path("errorCode").asText()).isEqualTo("MENSAGEM_INVALIDA");
+        socket.sendText(mensagemChat(requestId, UUID.randomUUID().toString(), "   "), true).join();
+        assertThat(ouvidor.proximo().path("errorCode").asText()).isEqualTo("TEXTO_INVALIDO");
+        socket.sendText(ping(requestId).replace("system.ping", "agenda.sync"), true).join();
         var desconhecido = ouvidor.proximo();
         assertThat(desconhecido.path("type").asText()).isEqualTo("connection.error");
         assertThat(desconhecido.path("errorCode").asText()).isEqualTo("EVENTO_DESCONHECIDO");
@@ -139,6 +150,91 @@ class WebSocketIaTests {
         assertThat(ouvidor.proximo().path("errorCode").asText()).isEqualTo("MENSAGEM_INVALIDA");
         socket.sendText(mensagem.replace("\"version\":1", "\"version\":2"), true).join();
         assertThat(ouvidor.proximo().path("errorCode").asText()).isEqualTo("VERSAO_INCOMPATIVEL");
+    }
+
+    @Test
+    void conversaComStreamingEMemoriaSemEnviarCredencialOuIdentificadoresAoProvedor() throws Exception {
+        var modelo = new ModeloSimulado();
+        doReturn(modelo).when(modelos).obter();
+        Ouvidor ouvidor = new Ouvidor();
+        var socket = abrir(nativo(token), ouvidor);
+        ouvidor.proximo();
+
+        String requestId = UUID.randomUUID().toString();
+        String messageId = UUID.randomUUID().toString();
+        socket.sendText(mensagemChat(requestId, messageId, "Como divulgar meus bolos na feira?"), true).join();
+        var aceite = ouvidor.proximo();
+        assertThat(aceite.path("type").asText()).isEqualTo("chat.message.accepted");
+        assertThat(aceite.path("requestId").asText()).isEqualTo(requestId);
+        assertThat(aceite.path("inReplyTo").asText()).isEqualTo(messageId);
+
+        var chamada = modelo.proxima();
+        assertThat(chamada.mensagens().getFirst()).isEqualTo(modelos.instrucoes());
+        assertThat(chamada.mensagens().getLast()).isEqualTo(UserMessage.from("Como divulgar meus bolos na feira?"));
+        assertThat(chamada.mensagens()).hasSize(2);
+        assertThat(chamada.mensagens().toString()).doesNotContain(token, usuario.toString(), conta.toString(),
+                requestId, messageId);
+
+        chamada.trecho("Ofereça ");
+        chamada.trecho("degustação.");
+        var primeiro = ouvidor.proximo();
+        assertThat(primeiro.path("type").asText()).isEqualTo("chat.response.delta");
+        assertThat(primeiro.path("sequence").intValue()).isEqualTo(1);
+        assertThat(primeiro.path("payload").path("text").asText()).isEqualTo("Ofereça ");
+        assertThat(ouvidor.proximo().path("payload").path("text").asText()).isEqualTo("degustação.");
+        chamada.concluir("Ofereça degustação.");
+        var fim = ouvidor.proximo();
+        assertThat(fim.path("type").asText()).isEqualTo("chat.response.completed");
+        assertThat(fim.path("generationId").asText()).isEqualTo(aceite.path("generationId").asText());
+
+        socket.sendText(mensagemChat(UUID.randomUUID().toString(), UUID.randomUUID().toString(), "E nas redes?"), true)
+                .join();
+        assertThat(ouvidor.proximo().path("conversationId").asText()).isEqualTo(aceite.path("conversationId").asText());
+        assertThat(modelo.proxima().mensagens()).containsExactly(modelos.instrucoes(),
+                UserMessage.from("Como divulgar meus bolos na feira?"), AiMessage.from("Ofereça degustação."),
+                UserMessage.from("E nas redes?"));
+    }
+
+    @Test
+    void cancelaGeracaoEInterrompeProvedorAoDesconectar() throws Exception {
+        var modelo = new ModeloSimulado();
+        doReturn(modelo).when(modelos).obter();
+        Ouvidor ouvidor = new Ouvidor();
+        var socket = abrir(nativo(token), ouvidor);
+        ouvidor.proximo();
+
+        socket.sendText(mensagemChat(UUID.randomUUID().toString(), UUID.randomUUID().toString(), "Pergunta"), true).join();
+        String geracao = ouvidor.proximo().path("generationId").asText();
+        var chamada = modelo.proxima();
+        chamada.trecho("Começo");
+        ouvidor.proximo();
+        socket.sendText("{\"version\":1,\"type\":\"chat.response.cancel\",\"requestId\":\"" + UUID.randomUUID()
+                + "\",\"generationId\":\"" + geracao + "\"}", true).join();
+        var cancelada = ouvidor.proximo();
+        assertThat(cancelada.path("type").asText()).isEqualTo("chat.response.failed");
+        assertThat(cancelada.path("errorCode").asText()).isEqualTo("GERACAO_CANCELADA");
+        assertThat(chamada.isCancelled()).isTrue();
+        chamada.trecho(" atrasado");
+
+        socket.sendText(mensagemChat(UUID.randomUUID().toString(), UUID.randomUUID().toString(), "Outra"), true).join();
+        assertThat(ouvidor.proximo().path("type").asText()).isEqualTo("chat.message.accepted");
+        var segunda = modelo.proxima();
+        segunda.trecho("Parcial");
+        assertThat(ouvidor.proximo().path("type").asText()).isEqualTo("chat.response.delta");
+        socket.sendClose(WebSocket.NORMAL_CLOSURE, "").join();
+        assertThat(ouvidor.fechamento.get(10, TimeUnit.SECONDS)).isEqualTo(1000);
+        long limite = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (!segunda.isCancelled() && System.nanoTime() < limite) Thread.onSpinWait();
+        assertThat(segunda.isCancelled()).isTrue();
+    }
+
+    @Test
+    void informaQuandoIaNaoEstaConfigurada() throws Exception {
+        Ouvidor ouvidor = new Ouvidor();
+        var socket = abrir(nativo(token), ouvidor);
+        ouvidor.proximo();
+        socket.sendText(mensagemChat(UUID.randomUUID().toString(), UUID.randomUUID().toString(), "Olá"), true).join();
+        assertThat(ouvidor.proximo().path("errorCode").asText()).isEqualTo("IA_INDISPONIVEL");
     }
 
     @Test
@@ -194,6 +290,11 @@ class WebSocketIaTests {
 
     private static String ping(String id) {
         return "{\"version\":1,\"type\":\"system.ping\",\"requestId\":\"" + id + "\"}";
+    }
+
+    private String mensagemChat(String requestId, String messageId, String texto) {
+        return json.writeValueAsString(Map.of("version", 1, "type", "chat.message.send",
+                "requestId", requestId, "messageId", messageId, "payload", Map.of("text", texto)));
     }
 
     private WebSocket.Builder nativo(String credencial) {

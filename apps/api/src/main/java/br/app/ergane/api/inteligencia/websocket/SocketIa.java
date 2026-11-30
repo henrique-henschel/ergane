@@ -17,6 +17,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -39,20 +40,25 @@ class SocketIa extends TextWebSocketHandler implements SubProtocolCapable {
     private final ProtocoloIa protocolo;
     private final ValidacaoSessaoService sessoes;
     private final ContaService contas;
+    private final ModelosIa modelos;
+    private final Duration tempoLimiteResposta;
     private final int maximo;
     private final int maximoPorUsuario;
     private final long ociosidadeNanos;
 
-    SocketIa(ObjectMapper json, ValidacaoSessaoService sessoes, ContaService contas,
+    SocketIa(ObjectMapper json, ValidacaoSessaoService sessoes, ContaService contas, ModelosIa modelos,
              @Value("${ergane.ia.websocket.maximo:128}") int maximo,
              @Value("${ergane.ia.websocket.maximo-por-usuario:4}") int maximoPorUsuario,
-             @Value("${ergane.ia.websocket.ociosidade-segundos:60}") int ociosidadeSegundos) {
-        if (maximo < 1 || maximoPorUsuario < 1 || ociosidadeSegundos < 1) {
+             @Value("${ergane.ia.websocket.ociosidade-segundos:60}") int ociosidadeSegundos,
+             @Value("${ergane.ia.chat.tempo-limite-segundos:90}") int tempoLimiteSegundos) {
+        if (maximo < 1 || maximoPorUsuario < 1 || ociosidadeSegundos < 1 || tempoLimiteSegundos < 1) {
             throw new IllegalArgumentException("Os limites do WebSocket devem ser positivos.");
         }
         this.protocolo = new ProtocoloIa(json);
         this.sessoes = sessoes;
         this.contas = contas;
+        this.modelos = modelos;
+        this.tempoLimiteResposta = Duration.ofSeconds(tempoLimiteSegundos);
         this.maximo = maximo;
         this.maximoPorUsuario = maximoPorUsuario;
         this.ociosidadeNanos = TimeUnit.SECONDS.toNanos(ociosidadeSegundos);
@@ -83,6 +89,8 @@ class SocketIa extends TextWebSocketHandler implements SubProtocolCapable {
         sessao.setTextMessageSizeLimit(LIMITE_BYTES);
         sessao.setBinaryMessageSizeLimit(LIMITE_BYTES);
         var conexao = new Conexao(new ConcurrentWebSocketSessionDecorator(sessao, 2000, LIMITE_BYTES * 2), acesso);
+        conexao.conversa = new ConversaIa(modelos.obter(), modelos.instrucoes(), protocolo, tempoLimiteResposta,
+                evento -> enviar(conexao, evento));
         if (!admitir(conexao)) {
             sessao.close(CloseStatus.SERVICE_OVERLOAD);
             return;
@@ -128,7 +136,12 @@ class SocketIa extends TextWebSocketHandler implements SubProtocolCapable {
             return;
         }
         conexao.ultimoPing = System.nanoTime();
-        enviar(conexao, "system.pong", evento.requestId(), null);
+        switch (evento.tipo()) {
+            case ProtocoloIa.ENVIAR_MENSAGEM ->
+                    conexao.conversa.responder(evento.requestId(), evento.messageId(), evento.texto());
+            case ProtocoloIa.CANCELAR_RESPOSTA -> conexao.conversa.cancelar(evento.requestId(), evento.generationId());
+            default -> enviar(conexao, "system.pong", evento.requestId(), null);
+        }
     }
 
     @Override
@@ -139,7 +152,8 @@ class SocketIa extends TextWebSocketHandler implements SubProtocolCapable {
 
     @Override
     public void afterConnectionClosed(WebSocketSession sessao, CloseStatus status) {
-        conexoes.remove(sessao.getId());
+        Conexao conexao = conexoes.remove(sessao.getId());
+        if (conexao != null) conexao.conversa.encerrar();
     }
 
     private synchronized boolean admitir(Conexao candidata) {
@@ -156,12 +170,17 @@ class SocketIa extends TextWebSocketHandler implements SubProtocolCapable {
         conexoes.values().forEach(conexao -> {
             if (!conexao.acesso.expira().isAfter(agora)) fechar(conexao, SEM_CREDENCIAL);
             else if (monotono - conexao.ultimoPing >= ociosidadeNanos) fechar(conexao, OCIOSO);
+            else conexao.conversa.verificarTempoLimite();
         });
     }
 
     private void enviar(Conexao conexao, String tipo, String pedido, String codigo) {
+        enviar(conexao, protocolo.serializar(tipo, pedido, codigo));
+    }
+
+    private void enviar(Conexao conexao, String evento) {
         try {
-            conexao.sessao.sendMessage(new TextMessage(protocolo.serializar(tipo, pedido, codigo)));
+            conexao.sessao.sendMessage(new TextMessage(evento));
         } catch (IOException | RuntimeException ex) {
             fechar(conexao, CloseStatus.SERVER_ERROR);
         }
@@ -169,6 +188,7 @@ class SocketIa extends TextWebSocketHandler implements SubProtocolCapable {
 
     private void fechar(Conexao conexao, CloseStatus status) {
         if (!conexoes.remove(conexao.sessao.getId(), conexao)) return;
+        conexao.conversa.encerrar();
         try {
             conexao.sessao.close(status);
         } catch (IOException | RuntimeException ignored) {
@@ -181,6 +201,7 @@ class SocketIa extends TextWebSocketHandler implements SubProtocolCapable {
     private static final class Conexao {
         private final WebSocketSession sessao;
         private final Acesso acesso;
+        private ConversaIa conversa;
         private volatile long ultimoPing = System.nanoTime();
         private long inicioJanela = ultimoPing;
         private int eventos;

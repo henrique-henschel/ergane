@@ -1,30 +1,51 @@
-# Ergane AI · Preparação dos provedores
+# Ergane AI · Chat com Claude e Gemini
 
-Os adaptadores de streaming estão configurados e cobertos por testes com HTTP simulado. A ligação entre mensagens do WebSocket e provedores externos ainda está pendente. O endpoint atual continua operando com os eventos da primeira etapa.
+O WebSocket `/ws/inteligencia` encaminha as mensagens do chat ao provedor configurado e transmite a resposta em fragmentos. Usa o subprotocolo `ergane.ai.v1` e as credenciais da etapa 1.
 
 ## Configuração da API
 
 | Variável | Valores |
 | --- | --- |
-| `ERGANE_IA_PROVEDOR` | `claude` ou `gemini`. Sem configuração, o chat fica desativado. |
+| `ERGANE_IA_PROVEDOR` | `claude` ou `gemini`. Sem configuração, o chat fica desativado e responde `IA_INDISPONIVEL`. |
 | `ANTHROPIC_API_KEY` | Credencial do backend quando Claude for selecionado. |
 | `GEMINI_API_KEY` | Credencial do backend quando Gemini for selecionado. |
 | `ERGANE_IA_MODELO` | Opcional. Padrões `claude-haiku-5-5` e `gemini-3.5-flash`, respectivamente. |
+| `ERGANE_IA_CHAT_TEMPO_LIMITE_SEGUNDOS` | Opcional. Duração máxima de uma resposta. Padrão 90. |
 
-A API pode iniciar com ou sem chave. A seleção permanece no backend. Nenhuma mensagem é encaminhada aos provedores pelo WebSocket nesta versão.
+A API pode iniciar com ou sem chave. O projeto usa `langchain4j-anthropic` e `langchain4j-google-ai-gemini` **1.24.1**, com timeout HTTP de 45 segundos e até 2.048 tokens de saída.
 
-O projeto usa os módulos `langchain4j-anthropic` e `langchain4j-google-ai-gemini` **1.24.1** no Java 21 e Spring Boot 4.1.2. Os adaptadores configuram timeout de 45 segundos e até 2.048 tokens de saída. [Claude Haiku 5.5](https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide) · [Gemini 3.5 Flash](https://ai.google.dev/gemini-api/docs/models) · [Streaming LangChain4j](https://docs.langchain4j.dev/tutorials/response-streaming/)
+O prompt de sistema fica em `apps/api/src/main/resources/prompts/ergane-ai.md` e é usado pelos dois provedores.
 
-## Contrato previsto para o chat
+## O que é enviado ao provedor
 
-O chat deverá usar `/ws/inteligencia`, o subprotocolo público `ergane.ai.v1` e as credenciais da etapa 1. Exemplo de mensagem prevista após `connection.ready`:
+Somente o prompt fixo, o texto digitado pela pessoa e até seis turnos anteriores da mesma conexão. JWT, identificadores de usuário, negócio, sessão ou mensagem e dados do negócio não são enviados.
 
-    {"version":1,"type":"chat.message.send","requestId":"9d5e756a-9f0b-4f81-83ca-a1b3477eabee","messageId":"e5501064-d404-4b65-890d-3d2d84da41b4","payload":{"text":"Como divulgar meus bolos na feira?"}}
+## Eventos
 
-O aceite deverá informar `conversationId`, `generationId`, preservar `requestId` e indicar a mensagem original em `inReplyTo`. Cada callback textual do provedor deverá produzir `chat.response.delta`, com `sequence` a partir de 1 e texto em `payload.text`. O término deverá emitir `chat.response.completed` ou `chat.response.failed` com código sanitizado.
+Cliente → servidor, após `connection.ready`:
 
-O desenho previsto limita a memória aos seis últimos turnos completos de uma mesma conversa, no socket autenticado. Após reconectar, a pessoa inicia uma conversa nova. O comando de cancelamento reservado usa `chat.response.cancel` e identifica a geração no contexto atual.
+    {"version":1,"type":"chat.message.send","requestId":"<uuid>","messageId":"<uuid>","payload":{"text":"Como divulgar meus bolos na feira?"}}
+    {"version":1,"type":"chat.response.cancel","requestId":"<uuid>","generationId":"<uuid>"}
+
+O texto tem até 2.000 caracteres. Servidor → cliente, todos com o `requestId` da mensagem original:
+
+| Evento | Conteúdo |
+| --- | --- |
+| `chat.message.accepted` | `conversationId`, `generationId` e `inReplyTo` (o `messageId` enviado). |
+| `chat.response.delta` | `sequence` a partir de 1 e o fragmento em `payload.text`. |
+| `chat.response.completed` | Fim da resposta. |
+| `chat.response.failed` | `errorCode`: `GERACAO_CANCELADA`, `TEMPO_ESGOTADO`, `LIMITE_PROVEDOR` ou `FALHA_PROVEDOR`. |
+
+Cada geração termina com um único evento `completed` ou `failed`. Depois disso, nenhum fragmento atrasado é enviado. Erros de uso chegam como `connection.error`: `GERACAO_EM_ANDAMENTO` (uma resposta por vez em cada conexão), `GERACAO_NAO_ENCONTRADA`, `TEXTO_INVALIDO` e `IA_INDISPONIVEL`.
+
+## Memória
+
+Cada conexão é uma conversa. Ela guarda em memória os seis últimos turnos concluídos. Respostas canceladas ou com falha não entram no histórico. Ao reconectar, começa uma conversa nova. Como a conexão já está presa ao usuário e ao negócio autenticados, conversas de pessoas ou negócios diferentes nunca se misturam. Ao desconectar, a geração em andamento é cancelada no provedor.
 
 ## Validação
 
-`WebSocketIaTests` valida o handshake e ping/pong da primeira etapa contra a API e o PostgreSQL reais. `ModelosIaTests` exercita os adaptadores oficiais com respostas HTTP de streaming simuladas no loopback e comprova que o primeiro fragmento chega antes do fim da resposta HTTP. A suíte não chama contas externas nem usa créditos.
+- `ConversaIaTests`: streaming, memória de seis turnos, isolamento, cancelamento, falhas, tempo limite e desconexão, com um modelo simulado.
+- `WebSocketIaTests`: handshake, autenticação e o chat completo contra a API e o PostgreSQL reais, com o provedor substituído pelo modelo simulado.
+- `ModelosIaTests`: adaptadores oficiais com respostas HTTP de streaming simuladas no loopback, além do carregamento do prompt.
+
+A suíte não chama contas externas nem usa créditos.
