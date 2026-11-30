@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -18,27 +18,8 @@ import {
 
 import Header from '../components/Header';
 
-// Dados ficticios de demonstracao para visualizacao da interface (UC30).
-// Nao representam resultados reais nem decisao definitiva de D02/D05/D08/D09.
-const ANALISE_DEMONSTRACAO = {
-  periodo: 'Últimos 30 dias (demonstração)',
-  fusoHorario: 'America/Sao_Paulo (demonstração)',
-  totalVendasDetalhadas: 40,
-  dadosSuficientes: true,
-  motivoInsuficiencia:
-    'Ainda não há vendas detalhadas suficientes no período para sugerir combinações com segurança.',
-  combinacoes: [
-    {
-      id: 'comb-demo-001',
-      titulo: 'Pastel + suco',
-      ocorrencias: 12,
-      base: 40,
-    },
-  ],
-};
-
 export default function CombinacoesScreen({
-  analise = ANALISE_DEMONSTRACAO,
+  analise,
   onVoltar,
   onConversarComIA,
 }) {
@@ -48,7 +29,7 @@ export default function CombinacoesScreen({
     PlusJakartaSans_600SemiBold,
   });
 
-  const opacidadeEntrada = useRef(new Animated.Value(0)).current;
+  const [opacidadeEntrada] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (fontesCarregadas) {
@@ -68,15 +49,13 @@ export default function CombinacoesScreen({
     dadosSuficientes,
     motivoInsuficiencia,
     combinacoes = [],
-  } = analise;
+  } = analise ?? {};
+  const contexto = formatarContextoConsulta(periodo, fusoHorario);
 
   function formatarContextoConsulta(periodoValor, fusoValor) {
-    const periodoLimpo = (periodoValor || '')
-      .replace(/\s*\(demonstração\)/gi, '')
-      .trim();
+    const periodoLimpo = (periodoValor || '').trim();
 
     const fusoLimpo = (fusoValor || '')
-      .replace(/\s*\(demonstração\)/gi, '')
       .replace('America/Sao_Paulo', 'Horário de Brasília')
       .trim();
 
@@ -130,18 +109,16 @@ export default function CombinacoesScreen({
           <View style={styles.blocoTitulo}>
             <Text style={styles.titulo}>Boas combinações</Text>
 
-            <Text style={styles.subtitulo}>
-              Sugestões para você avaliar.
-            </Text>
-
-            <Text style={styles.contextoAnalise}>
-              {formatarContextoConsulta(periodo, fusoHorario)}
-            </Text>
+            {contexto ? <Text style={styles.contextoAnalise}>{contexto}</Text> : null}
           </View>
 
           <View style={styles.containerCards}>
             <View style={styles.lista}>
-              {!dadosSuficientes ? (
+              {!analise ? (
+                <View style={styles.cardEstado}>
+                  <Text style={styles.cardTitulo}>Análise indisponível</Text>
+                </View>
+              ) : !dadosSuficientes ? (
                 <View style={styles.cardEstado}>
                   <Text style={styles.cardTitulo}>
                     Dados insuficientes no período
@@ -181,30 +158,33 @@ export default function CombinacoesScreen({
               )}
             </View>
 
-            <View style={styles.cardInformativo}>
-              <Text style={styles.cardInformativoTitulo}>
-                Teste no seu ritmo
-              </Text>
+            {dadosSuficientes && combinacoes.length > 0 ? (
+              <View style={styles.cardInformativo}>
+                <Text style={styles.cardInformativoTitulo}>
+                  Teste no seu ritmo
+                </Text>
 
-              <Text style={styles.cardInformativoDescricao}>
-                A associação não garante demanda nem define desconto.
-              </Text>
-            </View>
+                <Text style={styles.cardInformativoDescricao}>
+                  A associação não garante demanda nem define desconto.
+                </Text>
+              </View>
+            ) : null}
           </View>
         </ScrollView>
 
-        <View style={styles.rodape}>
-          <TouchableOpacity
-            style={styles.botaoIA}
-            onPress={onConversarComIA}
-            disabled={!onConversarComIA}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.botaoIATexto}>
-              Conversar com a IA
-            </Text>
-          </TouchableOpacity>
-        </View>
+        {onConversarComIA && (
+          <View style={styles.rodape}>
+            <TouchableOpacity
+              style={styles.botaoIA}
+              onPress={onConversarComIA}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.botaoIATexto}>
+                Conversar com a IA
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </Animated.View>
     </SafeAreaView>
   );
@@ -239,13 +219,6 @@ const styles = StyleSheet.create({
     fontSize: 32,
     lineHeight: 40,
     fontWeight: '600',
-    color: '#341539',
-  },
-  subtitulo: {
-    fontFamily: 'PlusJakartaSans_400Regular',
-    fontSize: 16,
-    lineHeight: 24,
-    fontWeight: '400',
     color: '#341539',
   },
   contextoAnalise: {

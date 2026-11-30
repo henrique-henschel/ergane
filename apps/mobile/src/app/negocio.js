@@ -62,9 +62,6 @@ export default function Negocio() {
           </Pressable>
         )}
         {mensagem ? <Text accessibilityLiveRegion="polite" style={[tipo.apoio, styles.mensagem, { color: tema.textoErro }]}>{mensagem}</Text> : null}
-        <Text style={[tipo.apoio, styles.mensagem, { color: tema.tintaSuave }]}>
-          Análises exibem dados de demonstração.
-        </Text>
         <View style={styles.tela}>
           <App key={contaId} requisitar={requisitarNoNegocio} />
         </View>

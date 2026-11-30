@@ -73,22 +73,18 @@ export default function AjustarEstoque({
 }) {
   const [montado, setMontado] = useState(visivel);
   const [tipoAjuste, setTipoAjuste] = useState('Entrada');
-  const [valor, setValor] = useState(20);
+  const [valor, setValor] = useState(null);
 
   const animacao = useRef(new Animated.Value(0)).current;
 
   const saldoAtual = produto?.quantidade?.saldo;
   const possuiSaldo = saldoAtual !== null && saldoAtual !== undefined;
-  const estoqueAtual = possuiSaldo
-    ? Number(saldoAtual)
-    : produto && produto.controlaEstoque && produto.quantidade !== null && produto.quantidade !== undefined
-    ? Number(produto.quantidade)
-    : 0;
+  const estoqueAtual = possuiSaldo ? Number(saldoAtual) : null;
 
   useEffect(() => {
     if (visivel) {
-      setTipoAjuste('Entrada');
-      setValor(20);
+      setTipoAjuste(possuiSaldo ? 'Entrada' : 'Contagem');
+      setValor(null);
       setMontado(true);
       Animated.timing(animacao, {
         toValue: 1,
@@ -108,7 +104,7 @@ export default function AjustarEstoque({
         }
       });
     }
-  }, [visivel]);
+  }, [visivel, possuiSaldo]);
 
   if (!montado || !produto) {
     return null;
@@ -116,45 +112,44 @@ export default function AjustarEstoque({
 
   function selecionarTipo(novoTipo) {
     setTipoAjuste(novoTipo);
-    if (novoTipo === 'Entrada') {
-      setValor(20);
-    } else if (novoTipo === 'Perda') {
-      setValor(Math.min(estoqueAtual, 1));
-    } else {
-      setValor(estoqueAtual);
-    }
+    setValor(novoTipo === 'Contagem' ? estoqueAtual : null);
   }
 
   function diminuir() {
-    setValor((atual) => Math.max(0, arredondarSaldo(atual - 1)));
+    setValor((atual) => Math.max(0, arredondarSaldo((atual ?? 0) - 1)));
   }
 
   function aumentar() {
     setValor((atual) => {
+      const proximo = arredondarSaldo((atual ?? 0) + 1);
       if (tipoAjuste === 'Perda') {
-        return Math.min(estoqueAtual, arredondarSaldo(atual + 1));
+        return Math.min(estoqueAtual, proximo);
       }
-      return arredondarSaldo(atual + 1);
+      return proximo;
     });
   }
 
   function aplicarAtalho(delta) {
     if (tipoAjuste === 'Perda') {
-      setValor((atual) => Math.min(estoqueAtual, arredondarSaldo(atual + delta)));
+      setValor((atual) => Math.min(estoqueAtual, arredondarSaldo((atual ?? 0) + delta)));
       return;
     }
-    setValor((atual) => arredondarSaldo(atual + delta));
+    setValor((atual) => arredondarSaldo((atual ?? 0) + delta));
   }
 
-  const novoEstoque =
-    tipoAjuste === 'Entrada'
+  const ajusteValido = valor !== null &&
+    (tipoAjuste === 'Contagem' || (possuiSaldo && valor > 0));
+  const novoEstoque = !ajusteValido
+    ? null
+    : tipoAjuste === 'Entrada'
       ? arredondarSaldo(estoqueAtual + valor)
       : tipoAjuste === 'Perda'
       ? Math.max(0, arredondarSaldo(estoqueAtual - valor))
       : arredondarSaldo(valor);
 
-  const textoPrincipal =
-    tipoAjuste === 'Entrada'
+  const textoPrincipal = valor === null
+    ? '—'
+    : tipoAjuste === 'Entrada'
       ? `+${formatarSaldo(valor)}`
       : tipoAjuste === 'Perda'
       ? `-${formatarSaldo(valor)}`
@@ -185,7 +180,7 @@ export default function AjustarEstoque({
   }
 
   function confirmar() {
-    if (!salvando && onConfirmar) {
+    if (!salvando && ajusteValido && onConfirmar) {
       onConfirmar({
         tipoAjuste,
         valor,
@@ -245,13 +240,15 @@ export default function AjustarEstoque({
           <View style={styles.tiposLinha}>
             {TIPOS_AJUSTE.map((tipo) => {
               const ativo = tipoAjuste === tipo;
+              const desabilitado = salvando || (!possuiSaldo && tipo !== 'Contagem');
               return (
                 <TouchableOpacity
                   key={tipo}
                   activeOpacity={0.8}
                   style={[styles.tipoBotao, ativo && styles.tipoBotaoAtivo]}
                   onPress={() => selecionarTipo(tipo)}
-                  disabled={salvando}
+                  disabled={desabilitado}
+                  accessibilityState={{ disabled: desabilitado, selected: ativo }}
                 >
                   <Text
                     style={[
@@ -316,14 +313,16 @@ export default function AjustarEstoque({
           </View>
 
           {/* Resultado previsto */}
-          <View style={styles.bannerResultado}>
-            <Text style={[styles.textoFicaCom, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
-              Fica com
-            </Text>
-            <Text style={[styles.textoResultadoUn, fontBold ? { fontFamily: fontBold } : null]}>
-              {formatarSaldo(novoEstoque)} un.
-            </Text>
-          </View>
+          {ajusteValido && (
+            <View style={styles.bannerResultado}>
+              <Text style={[styles.textoFicaCom, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+                Fica com
+              </Text>
+              <Text style={[styles.textoResultadoUn, fontBold ? { fontFamily: fontBold } : null]}>
+                {formatarSaldo(novoEstoque)} un.
+              </Text>
+            </View>
+          )}
 
           {erro ? (
             <View style={styles.cardErro} accessibilityLiveRegion="polite">
@@ -336,11 +335,11 @@ export default function AjustarEstoque({
           {/* Botão confirmar */}
           <TouchableOpacity
             activeOpacity={0.85}
-            style={[styles.botaoConfirmar, salvando && styles.botaoConfirmarDesabilitado]}
+            style={[styles.botaoConfirmar, (salvando || !ajusteValido) && styles.botaoConfirmarDesabilitado]}
             onPress={confirmar}
-            disabled={salvando}
+            disabled={salvando || !ajusteValido}
             accessibilityRole="button"
-            accessibilityState={{ busy: salvando }}
+            accessibilityState={{ busy: salvando, disabled: salvando || !ajusteValido }}
           >
             {salvando ? (
               <ActivityIndicator color="#FFFFFF" accessibilityLabel="Salvando ajuste de estoque" />

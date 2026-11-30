@@ -7,23 +7,18 @@ import {
 } from 'react-native';
 import {
   useFonts,
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
   PlusJakartaSans_600SemiBold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 
 import Header from '../components/Header';
 import BottomNavigation from '../components/BottomNavigation';
 
-// Tela temporaria apenas para testar o acesso a UC30 no Expo enquanto a V3/065 nao existe.
 export default function EntradaScreen({
   onAbrirCombinacoes,
   onVoltarInicio,
   onNavegar,
 }) {
   const [fontesCarregadas] = useFonts({
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
   });
 
@@ -33,7 +28,7 @@ export default function EntradaScreen({
         <Header onVoltar={onVoltarInicio} />
 
         <Text style={styles.titulo}>
-          Acesso de desenvolvimento
+          Análises
         </Text>
 
         {fontesCarregadas && (
@@ -45,10 +40,6 @@ export default function EntradaScreen({
             >
               <Text style={styles.cardTitulo}>
                 {'Produtos que\ncombinam ›'}
-              </Text>
-
-              <Text style={styles.cardDescricao}>
-                Descubra combinações com dados suficientes.
               </Text>
             </TouchableOpacity>
           </View>
@@ -104,15 +95,5 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 24,
     color: '#341539',
-  },
-  cardDescricao: {
-    width: 144,
-    maxWidth: '100%',
-    minHeight: 60,
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontWeight: '500',
-    fontSize: 14,
-    lineHeight: 20,
-    color: '#655C69',
   },
 });

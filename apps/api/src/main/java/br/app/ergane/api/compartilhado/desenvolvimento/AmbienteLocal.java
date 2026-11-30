@@ -7,9 +7,7 @@ import java.net.URI;
 import java.util.Set;
 
 /**
- * Facilidades de desenvolvimento (chaves JWT temporárias, dados de demonstração) só valem com o perfil
- * {@code local} E o banco em localhost. Assim, mesmo um deploy que esqueça de definir o perfil, mas aponte
- * para um banco remoto, nunca ganha chaves geradas nem usuário com senha conhecida.
+ * A geração de chaves JWT temporárias exige o perfil {@code local} e um banco em localhost.
  */
 public final class AmbienteLocal {
 
