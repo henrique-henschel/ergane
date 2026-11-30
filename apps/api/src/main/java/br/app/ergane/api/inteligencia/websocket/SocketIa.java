@@ -3,6 +3,7 @@ package br.app.ergane.api.inteligencia.websocket;
 import br.app.ergane.api.compartilhado.security.UsuarioAutenticado;
 import br.app.ergane.api.identidade.exception.FalhaAutenticacaoException;
 import br.app.ergane.api.identidade.service.ContaService;
+import br.app.ergane.api.identidade.service.PerfilService;
 import br.app.ergane.api.identidade.service.ValidacaoSessaoService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -41,12 +42,13 @@ class SocketIa extends TextWebSocketHandler implements SubProtocolCapable {
     private final ValidacaoSessaoService sessoes;
     private final ContaService contas;
     private final ModelosIa modelos;
+    private final PerfilService perfil;
     private final Duration tempoLimiteResposta;
     private final int maximo;
     private final int maximoPorUsuario;
     private final long ociosidadeNanos;
 
-    SocketIa(ObjectMapper json, ValidacaoSessaoService sessoes, ContaService contas, ModelosIa modelos,
+    SocketIa(ObjectMapper json, ValidacaoSessaoService sessoes, ContaService contas, ModelosIa modelos, PerfilService perfil,
              @Value("${ergane.ia.websocket.maximo:128}") int maximo,
              @Value("${ergane.ia.websocket.maximo-por-usuario:4}") int maximoPorUsuario,
              @Value("${ergane.ia.websocket.ociosidade-segundos:60}") int ociosidadeSegundos,
@@ -58,6 +60,7 @@ class SocketIa extends TextWebSocketHandler implements SubProtocolCapable {
         this.sessoes = sessoes;
         this.contas = contas;
         this.modelos = modelos;
+        this.perfil = perfil;
         this.tempoLimiteResposta = Duration.ofSeconds(tempoLimiteSegundos);
         this.maximo = maximo;
         this.maximoPorUsuario = maximoPorUsuario;
@@ -89,8 +92,9 @@ class SocketIa extends TextWebSocketHandler implements SubProtocolCapable {
         sessao.setTextMessageSizeLimit(LIMITE_BYTES);
         sessao.setBinaryMessageSizeLimit(LIMITE_BYTES);
         var conexao = new Conexao(new ConcurrentWebSocketSessionDecorator(sessao, 2000, LIMITE_BYTES * 2), acesso);
-        conexao.conversa = new ConversaIa(modelos.obter(), modelos.instrucoes(), protocolo, tempoLimiteResposta,
-                evento -> enviar(conexao, evento));
+        conexao.conversa = new ConversaIa(modelos.obter(),
+                () -> modelos.instrucoes(perfil.consultarPreferenciasThiago(acesso.usuario())),
+                protocolo, tempoLimiteResposta, evento -> enviar(conexao, evento));
         if (!admitir(conexao)) {
             sessao.close(CloseStatus.SERVICE_OVERLOAD);
             return;
@@ -128,19 +132,17 @@ class SocketIa extends TextWebSocketHandler implements SubProtocolCapable {
                 fechar(conexao, SEM_ACESSO);
                 return;
             }
+            conexao.ultimoPing = System.nanoTime();
+            switch (evento.tipo()) {
+                case ProtocoloIa.ENVIAR_MENSAGEM ->
+                        conexao.conversa.responder(evento.requestId(), evento.messageId(), evento.texto());
+                case ProtocoloIa.CANCELAR_RESPOSTA -> conexao.conversa.cancelar(evento.requestId(), evento.generationId());
+                default -> enviar(conexao, "system.pong", evento.requestId(), null);
+            }
         } catch (FalhaAutenticacaoException ex) {
             fechar(conexao, SEM_CREDENCIAL);
-            return;
         } catch (RuntimeException ex) {
             fechar(conexao, CloseStatus.SERVER_ERROR);
-            return;
-        }
-        conexao.ultimoPing = System.nanoTime();
-        switch (evento.tipo()) {
-            case ProtocoloIa.ENVIAR_MENSAGEM ->
-                    conexao.conversa.responder(evento.requestId(), evento.messageId(), evento.texto());
-            case ProtocoloIa.CANCELAR_RESPOSTA -> conexao.conversa.cancelar(evento.requestId(), evento.generationId());
-            default -> enviar(conexao, "system.pong", evento.requestId(), null);
         }
     }
 

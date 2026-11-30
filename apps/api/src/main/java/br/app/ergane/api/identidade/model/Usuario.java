@@ -9,6 +9,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -41,6 +42,10 @@ public class Usuario {
 
     @Column(name = "ultima_conta_id")
     private UUID ultimaContaId;
+
+    @JsonIgnore
+    @Embedded
+    private PreferenciasThiago preferenciasThiago = PreferenciasThiago.PADRAO;
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
@@ -98,6 +103,15 @@ public class Usuario {
 
     public void registrarUltimaConta(UUID contaId) {
         this.ultimaContaId = contaId;
+    }
+
+    @JsonIgnore
+    public PreferenciasThiago getPreferenciasThiago() {
+        return preferenciasThiago;
+    }
+
+    public void atualizarPreferenciasThiago(PreferenciasThiago preferencias) {
+        this.preferenciasThiago = preferencias;
     }
 
     public Instant getCriadoEm() {
