@@ -1,4 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { router } from 'expo-router';
+import { useAudioPlayer } from 'expo-audio';
 import { StatusBar } from 'expo-status-bar';
 
 import Produtos from './src/screens/gestao/Produtos';
@@ -19,9 +21,16 @@ import { novaChaveOperacao } from './src/services/produtos';
 import { calcularTotalVenda, atualizarItensDaVenda } from './src/services/catalogoVenda';
 import { criarRegistroVenda, exigeRevisarCatalogo } from './src/services/vendas';
 import { paraCentavos } from './src/utils/dinheiro';
+import { usePreferenciasVendas, useTema } from './src/ajustes/ProvedorAparencia';
 
-export default function App({ requisitar }) {
+const somConfirmacaoVenda = require('./assets/venda-confirmada.wav');
+const telasDeDestino = { produtos: 'gestao', inicio: 'gestao', vender: 'vender' };
+
+export default function App({ requisitar, contaId, destino, navegacao }) {
   const [telaAtual, setTelaAtual] = useState('gestao');
+  const tema = useTema();
+  const preferencias = usePreferenciasVendas(contaId)?.valores;
+  const audio = useAudioPlayer(preferencias?.somVenda ? somConfirmacaoVenda : null);
   const [produtoSelecionado, setProdutoSelecionado] = useState(null);
   // UC07: null = nova categoria; objeto = categoria em edição
   const [categoriaEmEdicao, setCategoriaEmEdicao] = useState(null);
@@ -39,9 +48,18 @@ export default function App({ requisitar }) {
   const [filtrosProdutos, setFiltrosProdutos] = useState(FILTROS_PRODUTOS_INICIAIS);
 
   const [carrinho, setCarrinho] = useState([]);
-  const [formaPagamento, setFormaPagamento] = useState(null);
+  const [pagamentoEscolhido, setFormaPagamento] = useState(undefined);
+  const formaPagamento = pagamentoEscolhido === undefined
+    ? preferencias?.pagamentoPadrao ?? null
+    : pagamentoEscolhido;
   const [valorEntregue, setValorEntregue] = useState('');
   const totalCentavos = calcularTotalVenda(carrinho);
+
+  useEffect(() => {
+    if (typeof destino !== 'string' || !Object.hasOwn(telasDeDestino, destino)
+      || registroVenda.temTentativaPendente()) return;
+    setTelaAtual(telasDeDestino[destino]);
+  }, [destino, navegacao, registroVenda]);
 
   function abrirCombinacoes() {
     setTelaAtual('combinacoes');
@@ -138,6 +156,10 @@ export default function App({ requisitar }) {
 
   function navegarPara(tela) {
     if (acaoVenda.current || registroVenda.temTentativaPendente()) return;
+    if (tela === 'ajustes') {
+      router.push('/ajustes');
+      return;
+    }
     if (tela === 'gestao' || tela === 'produtos') {
       setTelaAtual('gestao');
     }
@@ -202,9 +224,13 @@ export default function App({ requisitar }) {
         if (!venda) return;
         setVendaRegistrada(venda);
         setCarrinho([]);
-        setFormaPagamento(null);
+        setFormaPagamento(undefined);
         setValorEntregue('');
         setTelaAtual('vendaRegistrada');
+        if (preferencias?.somVenda) {
+          // Reproduzir o som é independente da confirmação que a API já devolveu.
+          Promise.resolve().then(() => audio.seekTo(0)).then(() => audio.play()).catch(() => {});
+        }
       } catch (erro) {
         if (exigeRevisarCatalogo(erro)) {
           setRevisaoDesatualizada(true);
@@ -224,7 +250,7 @@ export default function App({ requisitar }) {
 
   function iniciarNovaVenda() {
     setCarrinho([]);
-    setFormaPagamento(null);
+    setFormaPagamento(undefined);
     setValorEntregue('');
     setMensagemVenda(null);
     setTelaAtual('vender');
@@ -233,7 +259,7 @@ export default function App({ requisitar }) {
   return (
     <>
       <StatusBar
-        style={telaAtual === 'vendaRegistrada' ? 'light' : 'dark'}
+        style={telaAtual === 'vendaRegistrada' || tema.nome === 'escuro' ? 'light' : 'dark'}
       />
 
       {telaAtual === 'entrada' && (

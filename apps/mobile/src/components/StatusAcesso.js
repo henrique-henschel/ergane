@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { espaco, raio, temaAtual, tipo } from '../../theme';
+import { espaco, raio, tipo } from '../../theme';
+import { useTema } from '../ajustes/ProvedorAparencia';
 
 export default function StatusAcesso({ erro, onTentar, onSair }) {
-  const tema = temaAtual(useColorScheme());
+  const tema = useTema();
   const [aguardando, definirAguardando] = useState(false);
   const [mensagem, definirMensagem] = useState('');
 

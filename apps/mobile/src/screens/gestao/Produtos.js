@@ -20,6 +20,8 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 
 import { useSessao } from '../../auth/ProvedorSessao';
+import { useTema } from '../../ajustes/ProvedorAparencia';
+import { grade, temas } from '../../../theme';
 import { listarCategorias } from '../../services/categorias';
 import { listarProdutos } from '../../services/produtos';
 import { FILTROS_PRODUTOS_INICIAIS, filtrosProdutosAtivos } from '../../utils/filtrosProdutos';
@@ -434,7 +436,9 @@ function IconeVoltar({ cor = '#171716' }) {
 }
 
 // UC04: estado vazio do catálogo (negócio ainda sem produtos), conforme o protótipo
-function CatalogoVazio({ onVoltar, onCadastrar, fontRegular, fontSemiBold, fontBold }) {
+function CatalogoVazio({ onVoltar, onCadastrar, onNavegar, fontRegular, fontMedium, fontSemiBold, fontBold }) {
+  const tema = useTema();
+  const styles = estilosProdutos(tema);
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.vazioConteudo} showsVerticalScrollIndicator={false}>
@@ -447,7 +451,7 @@ function CatalogoVazio({ onVoltar, onCadastrar, fontRegular, fontSemiBold, fontB
               accessibilityRole="button"
               accessibilityLabel="Voltar"
             >
-              <IconeVoltar />
+              <IconeVoltar cor={tema.tinta} />
             </TouchableOpacity>
           ) : (
             <View style={styles.vazioBotaoEspaco} />
@@ -500,11 +504,14 @@ function CatalogoVazio({ onVoltar, onCadastrar, fontRegular, fontSemiBold, fontB
           </Text>
         </TouchableOpacity>
       </ScrollView>
+      <BarraNavegacaoFlutuante onNavegar={onNavegar} fontMedium={fontMedium} fontSemiBold={fontSemiBold} />
     </SafeAreaView>
   );
 }
 
 function BarraNavegacaoFlutuante({ abaAtiva = 'produtos', onNavegar, fontMedium, fontSemiBold }) {
+  const tema = useTema();
+  const styles = estilosProdutos(tema);
   const abas = [
     { id: 'inicio', rotulo: 'Início' },
     { id: 'vender', rotulo: 'Vender' },
@@ -514,7 +521,7 @@ function BarraNavegacaoFlutuante({ abaAtiva = 'produtos', onNavegar, fontMedium,
   ];
 
   function renderIcone(id, ativo) {
-    const cor = ativo ? '#142912' : '#73736E';
+    const cor = ativo ? tema.destaqueTexto : tema.navInativo;
     if (id === 'inicio') return <IconeNavInicio cor={cor} />;
     if (id === 'vender') return <IconeNavVender cor={cor} />;
     if (id === 'produtos') return <IconeCaixa cor={cor} tamanho={18} />;
@@ -531,6 +538,8 @@ function BarraNavegacaoFlutuante({ abaAtiva = 'produtos', onNavegar, fontMedium,
             <TouchableOpacity
               key={aba.id}
               activeOpacity={0.8}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: ativo }}
               style={[styles.dockItem, ativo && styles.dockItemAtivo]}
               onPress={() => onNavegar && onNavegar(aba.id)}
             >
@@ -562,6 +571,8 @@ export default function Produtos({
   onVoltarVazio,
   onNavegar,
 }) {
+  const tema = useTema();
+  const styles = estilosProdutos(tema);
   const [fontesCarregadas] = useFonts({
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
@@ -693,7 +704,9 @@ export default function Produtos({
       <CatalogoVazio
         onVoltar={onVoltarVazio}
         onCadastrar={onNovoProduto}
+        onNavegar={onNavegar}
         fontRegular={fontRegular}
+        fontMedium={fontMedium}
         fontSemiBold={fontSemiBold}
         fontBold={fontBold}
       />
@@ -717,7 +730,7 @@ export default function Produtos({
     if (lista.estado === 'carregando') {
       return (
         <View style={styles.estadoVazio}>
-          <ActivityIndicator color="#171716" accessibilityLabel="Carregando produtos" />
+          <ActivityIndicator color={tema.tinta} accessibilityLabel="Carregando produtos" />
         </View>
       );
     }
@@ -858,7 +871,7 @@ export default function Produtos({
             onPress={onNovoProduto}
             accessibilityRole="button"
           >
-            <IconeMais cor="#FFFFFF" tamanho={11} />
+            <IconeMais cor={tema.ctaTexto} tamanho={11} />
             <Text style={[styles.textoBotaoNovoProduto, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
               Novo produto
             </Text>
@@ -873,7 +886,7 @@ export default function Produtos({
             onPress={onAbrirCategorias}
             accessibilityRole="button"
           >
-            <IconeEtiqueta cor="#1A1A18" />
+            <IconeEtiqueta cor={tema.tinta} />
             <Text style={[styles.textoBotaoAcao, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
               Categorias
             </Text>
@@ -882,11 +895,11 @@ export default function Produtos({
 
         {/* Campo de busca */}
         <View style={styles.buscaContainer}>
-          <IconeLupa cor="#8B8B86" />
+          <IconeLupa cor={tema.tintaFraca} />
           <TextInput
             style={[styles.buscaInput, fontRegular ? { fontFamily: fontRegular } : null]}
             placeholder="Buscar por nome"
-            placeholderTextColor="#969690"
+            placeholderTextColor={tema.placeholder}
             value={busca}
             onChangeText={setBusca}
             onSubmitEditing={() => alterarFiltros({ nome: busca })}
@@ -971,7 +984,7 @@ export default function Produtos({
               accessibilityState={{ busy: carregandoMais }}
             >
               {carregandoMais ? (
-                <ActivityIndicator color="#171716" />
+                <ActivityIndicator color={tema.tinta} />
               ) : (
                 <Text style={[styles.textoBotaoEstado, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
                   {erroMais ? 'Tentar de novo' : 'Carregar mais'}
@@ -1268,7 +1281,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingHorizontal: 18,
     paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 14,
-    paddingBottom: 32,
+    paddingBottom: grade.rodapeComNav,
   },
   vazioTopo: {
     flexDirection: 'row',
@@ -1366,3 +1379,42 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
 });
+
+const escuro = temas.escuro;
+const coresEscuras = {
+  container: { backgroundColor: escuro.fundo },
+  botaoNovoProduto: { backgroundColor: escuro.cta },
+  textoBotaoNovoProduto: { color: escuro.ctaTexto },
+  chipAtivo: { backgroundColor: escuro.selecao },
+  chipTextoAtivo: { color: escuro.selecaoTexto },
+  badgeEstoqueBaixo: { backgroundColor: escuro.atencao[0] },
+  textoBadgeEstoqueBaixo: { color: escuro.atencao[1] },
+  badgeSemEstoque: { backgroundColor: escuro.neutro[0] },
+  textoBadgeSemEstoque: { color: escuro.neutro[1] },
+  divisor: { backgroundColor: escuro.linha },
+  botaoEstado: { backgroundColor: escuro.elevada },
+  dock: { backgroundColor: escuro.navFundo },
+  dockItemAtivo: { backgroundColor: escuro.destaque },
+  dockTexto: { color: escuro.navInativo },
+  dockTextoAtivo: { color: escuro.destaqueTexto },
+  vazioBotaoCadastrar: { backgroundColor: escuro.cta },
+  vazioTextoCadastrar: { color: escuro.ctaTexto },
+};
+for (const nome of ['botaoAcaoSecundaria', 'buscaContainer', 'chip', 'cardLista', 'vazioBotaoVoltar']) {
+  coresEscuras[nome] = { backgroundColor: escuro.superficie };
+}
+for (const nome of ['titulo', 'textoBotaoAcao', 'buscaInput', 'chipTexto', 'contadorProdutos', 'nomeProduto',
+  'precoProduto', 'textoBotaoEstado', 'vazioTituloTopo', 'vazioTitulo']) {
+  coresEscuras[nome] = { color: escuro.tinta };
+}
+for (const nome of ['ordenarTexto', 'subinfoTexto', 'estadoVazioTexto', 'vazioTexto']) {
+  coresEscuras[nome] = { color: escuro.tintaSuave };
+}
+const estilosEscuros = {
+  ...styles,
+  ...Object.fromEntries(Object.entries(coresEscuras).map(([nome, cor]) => [nome, [styles[nome], cor]])),
+};
+
+function estilosProdutos(tema) {
+  return tema.nome === 'escuro' ? estilosEscuros : styles;
+}

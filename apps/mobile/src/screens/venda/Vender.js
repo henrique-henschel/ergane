@@ -9,12 +9,12 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  useColorScheme,
 } from 'react-native';
 
 import Header from '../../components/Header';
 import BottomNavigation from '../../components/BottomNavigation';
-import { espaco, medida, temaAtual, tipo } from '../../../theme';
+import { espaco, medida, tipo } from '../../../theme';
+import { useTema } from '../../ajustes/ProvedorAparencia';
 import { listarCategorias } from '../../services/categorias';
 import { listarProdutos } from '../../services/produtos';
 import { paraProdutoDaVenda } from '../../services/catalogoVenda';
@@ -35,7 +35,7 @@ export default function Vender({
   onRevisarVenda,
   onNavegar,
 }) {
-  const tema = temaAtual(useColorScheme());
+  const tema = useTema();
   const [categorias, setCategorias] = useState([]);
   const [lista, setLista] = useState({ produtos: [], carregando: true });
   const [recarga, setRecarga] = useState(0);

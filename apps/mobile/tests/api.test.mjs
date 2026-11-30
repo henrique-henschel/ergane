@@ -73,6 +73,18 @@ test('preserva o status e os campos de validação de ProblemDetail', async () =
   await assert.rejects(api.cadastrar({}), { status: 400, campos });
 });
 
+test('preserva o código de senha de confirmação que distingue o erro de sessão inválida', async () => {
+  const codigo = 'SENHA_CONFIRMACAO_INVALIDA';
+  const api = criarApi({
+    url: 'https://ergane.example',
+    requisitar: async () => Response.json({ status: 401, codigo }, { status: 401 }),
+  });
+
+  await assert.rejects(api.requisitar('acesso-ficticio', '/api/sessoes/outra/revogar', {
+    metodo: 'POST', corpo: { senha: 'incorreta' },
+  }), { status: 401, codigo });
+});
+
 test('lê o tempo de espera retornado com o bloqueio temporário de login', async () => {
   const api = criarApi({
     url: 'https://ergane.example',

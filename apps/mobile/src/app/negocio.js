@@ -1,20 +1,22 @@
 import { useCallback, useState } from 'react';
-import { router } from 'expo-router';
-import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import App from '../../App';
-import { espaco, temaAtual, tipo } from '../../theme';
+import { espaco, tipo } from '../../theme';
+import { useTema } from '../ajustes/ProvedorAparencia';
 import { useSessao } from '../auth/ProvedorSessao';
 
 export default function Negocio() {
   const sessao = useSessao();
+  const { destino, navegacao } = useLocalSearchParams();
   const { requisitar, conta } = sessao;
   const contaId = conta?.contaId;
   const requisitarNoNegocio = useCallback(
     (caminho, opcoes) => requisitar(caminho, { ...opcoes, contaEsperada: contaId }),
     [requisitar, contaId]
   );
-  const tema = temaAtual(useColorScheme());
+  const tema = useTema();
   const { top, left, right } = useSafeAreaInsets();
   const [acao, definirAcao] = useState(null);
   const [mensagem, definirMensagem] = useState('');
@@ -66,7 +68,8 @@ export default function Negocio() {
           Análises exibem dados de demonstração.
         </Text>
         <View style={styles.tela}>
-          <App key={contaId} requisitar={requisitarNoNegocio} />
+          <App key={contaId} contaId={contaId} requisitar={requisitarNoNegocio}
+            destino={destino} navegacao={navegacao} />
         </View>
       </View>
     </View>
