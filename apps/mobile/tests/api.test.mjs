@@ -38,6 +38,28 @@ test('envia os métodos, caminhos e credenciais previstos pelo contrato UC01', a
   ]);
 });
 
+test('abre WebSocket WSS autenticado pelo subprotocolo sem colocar o JWT na URL', () => {
+  let requisicao;
+  class WebSocketFalso {
+    constructor(url, protocolos) {
+      requisicao = { url, protocolos };
+    }
+  }
+  const api = criarApi({ url: 'https://api-staging.ergane.app.br/', WebSocketConstructor: WebSocketFalso });
+
+  api.abrirWebSocket('cabecalho.payload.assinatura', '/ws/inteligencia', 'ergane.ai.v1');
+
+  assert.equal(requisicao.url, 'wss://api-staging.ergane.app.br/ws/inteligencia');
+  assert.deepEqual(requisicao.protocolos, ['ergane.ai.v1', 'bearer.cabecalho.payload.assinatura']);
+  assert.equal(requisicao.url.includes('cabecalho'), false);
+});
+
+test('recusa caminho ou protocolo fora do contrato do assistente', () => {
+  const api = criarApi({ url: 'https://api-staging.ergane.app.br', WebSocketConstructor: class {} });
+  assert.throws(() => api.abrirWebSocket('cabecalho.payload.assinatura', '/ws/outro', 'ergane.ai.v1'));
+  assert.throws(() => api.abrirWebSocket('cabecalho.payload.assinatura', '/ws/inteligencia', 'outro'));
+});
+
 test('requisição genérica envia token, corpo e cabeçalhos extras sem sobrescrever a autorização', async () => {
   let enviada;
   const api = criarApi({

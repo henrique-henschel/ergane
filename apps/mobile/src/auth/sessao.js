@@ -263,6 +263,18 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
     });
   }
 
+  function conectarWebSocket(caminho, protocolo, contaEsperada) {
+    if (estado.estado !== 'autorizado' || !contaEsperada || estado.conta?.contaId !== contaEsperada) {
+      return Promise.reject(semNegocioAutorizado());
+    }
+    return executar(`websocket:${contaEsperada}`, async () => {
+      if (estado.estado !== 'autorizado' || estado.conta?.contaId !== contaEsperada) {
+        throw semNegocioAutorizado();
+      }
+      return comToken((token) => api.abrirWebSocket(token, caminho, protocolo));
+    });
+  }
+
   return {
     obterEstado: () => estado,
     inscrever(ouvinte) {
@@ -286,6 +298,7 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
     requisitar(caminho, opcoes) {
       return requisitarAutenticado('requisitar', (token) => api.requisitar(token, caminho, opcoes), opcoes?.contaEsperada);
     },
+    conectarWebSocket,
     consultarVendas(filtros) {
       return requisitarAutenticado('consultarVendas', (token) => api.listarVendas(token, filtros));
     },

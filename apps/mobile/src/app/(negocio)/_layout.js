@@ -45,6 +45,17 @@ export default function LayoutNegocio() {
           <Text accessibilityRole="header" numberOfLines={2} style={[tipo.corpoForte, styles.nome, { color: tema.tinta }]}>
             {sessao.conta?.nome}
           </Text>
+          {caminho !== '/assistente' && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Abrir Thiago, assistente de IA"
+              onPress={() => router.push('/assistente')}
+              style={[styles.assistente, { backgroundColor: tema.info[0] }]}
+            >
+              <Image source={require('../../../assets/brilhar.png')} style={[styles.iconeAssistente, { tintColor: tema.info[1] }]} />
+              <Text style={[tipo.apoioForte, { color: tema.info[1] }]}>IA</Text>
+            </Pressable>
+          )}
           {caminho === '/produtos' && (
             <Pressable accessibilityRole="button" accessibilityLabel="Notificações"
               onPress={() => router.push('/alertas')} style={styles.notificacoes}>
@@ -85,6 +96,8 @@ const styles = StyleSheet.create({
   nome: { flex: 1, minWidth: 0 },
   acao: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
   notificacoes: { minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center' },
+  assistente: { minHeight: 48, minWidth: 48, flexDirection: 'row', gap: 4, paddingHorizontal: 10, borderRadius: 24, justifyContent: 'center', alignItems: 'center' },
+  iconeAssistente: { width: 16, height: 16, resizeMode: 'contain' },
   sino: { width: 20, height: 20, resizeMode: 'contain' },
   mensagem: { paddingHorizontal: espaco.x6 },
 });
