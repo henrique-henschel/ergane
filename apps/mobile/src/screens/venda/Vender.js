@@ -3,7 +3,6 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {
   ActivityIndicator,
   FlatList,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
@@ -11,8 +10,10 @@ import {
   View,
 } from 'react-native';
 
-import Header from '../../components/Header';
-import { espaco, medida, tipo } from '../../../theme';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { espaco, grade, medida, numero, raio, temas, tipo } from '../../../theme';
+import { BotaoIcone } from '../../components/TelaV4';
+import { Icone } from '../acesso/componentes';
 import { useTema } from '../../ajustes/ProvedorAparencia';
 import { criarUseEstilos } from '../../hooks/useTema';
 import { listarCategorias } from '../../services/categorias';
@@ -119,8 +120,8 @@ export default function Vender({
   function renderizarCabecalho() {
     return (
       <View>
-        <Header onVoltar={onVoltar} modoVoltar />
-        <Text style={styles.titulo}>Vender</Text>
+        <BotaoIcone nome="back" rotulo="Voltar" onPress={onVoltar} tema={tema} />
+        <Text accessibilityRole="header" style={styles.titulo}>Nova venda</Text>
         <Text style={styles.subtitulo}>Selecione os produtos e suas quantidades.</Text>
         <TextInput
           style={styles.busca}
@@ -136,7 +137,7 @@ export default function Vender({
               key={id}
               accessibilityRole="button"
               accessibilityState={{ selected: categoria === id }}
-              style={styles.filtro}
+              style={[styles.filtro, categoria === id && styles.filtroAtivo]}
               onPress={() => onAlterarFiltros({ categoria: id })}
             >
               <Text style={[styles.filtroTexto, categoria === id && styles.filtroTextoAtivo]}>
@@ -229,8 +230,9 @@ export default function Vender({
   }
 
   const carrinhoVazio = carrinho.length === 0;
+  const quantidadeTotal = carrinho.reduce((total, item) => total + item.quantidade, 0);
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['bottom']} style={styles.container}>
       <FlatList
         data={lista.produtos}
         keyExtractor={(item) => item.id}
@@ -246,17 +248,24 @@ export default function Vender({
       />
 
       <View style={styles.areaCarrinho}>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityState={{ disabled: carrinhoVazio }}
-          style={[styles.botaoRevisar, carrinhoVazio && styles.botaoDesativado]}
-          disabled={carrinhoVazio}
-          onPress={onRevisarVenda}
-        >
-          <Text style={styles.textoBotaoRevisar}>
-            {carrinhoVazio ? 'Ver carrinho - vazio' : `Revisar · ${formatarCentavos(totalCentavos)}`}
-          </Text>
-        </TouchableOpacity>
+        <View style={styles.barraCarrinho}>
+          <View style={styles.resumoCarrinho}>
+            <Text style={styles.itensCarrinho}>{carrinhoVazio ? 'Carrinho vazio'
+              : `${quantidadeTotal} ${quantidadeTotal === 1 ? 'item' : 'itens'}`}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={styles.valorCarrinho}>{formatarCentavos(totalCentavos)}</Text>
+          </View>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Revisar venda"
+            accessibilityState={{ disabled: carrinhoVazio }}
+            style={[styles.botaoRevisar, carrinhoVazio && styles.botaoDesativado]}
+            disabled={carrinhoVazio}
+            onPress={onRevisarVenda}
+          >
+            <Text maxFontSizeMultiplier={1.3} style={styles.textoBotaoRevisar}>Revisar</Text>
+            <Icone nome="chev" cor={tema.destaqueTexto} />
+          </TouchableOpacity>
+        </View>
       </View>
 
     </SafeAreaView>
@@ -271,19 +280,19 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   },
 
   conteudo: {
-    paddingHorizontal: 20,
-    paddingTop: 15,
-    paddingBottom: 15,
+    paddingHorizontal: grade.margem,
+    paddingTop: espaco.x2,
+    paddingBottom: espaco.x4,
   },
 
   titulo: {
-    fontSize: 25,
-    fontWeight: '600',
+    ...tipo.titulo,
     color: tema.tinta,
+    marginTop: espaco.x6,
   },
 
   subtitulo: {
-    fontSize: 13,
+    ...tipo.apoio,
     color: tema.tintaSuave,
     marginTop: 5,
     marginBottom: 15,
@@ -291,33 +300,34 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
 
   busca: {
     backgroundColor: tema.superficie,
-    borderRadius: 16,
-    height: 48,
-    paddingHorizontal: 15,
-    fontSize: 14,
-    marginBottom: 18,
+    borderRadius: raio.r26,
+    minHeight: medida.campo,
+    paddingHorizontal: espaco.x4,
+    ...tipo.corpo,
+    marginBottom: espaco.x4,
     color: tema.tinta,
   },
 
   filtros: {
     flexWrap: 'wrap',
     flexDirection: 'row',
-    gap: 15,
-    marginBottom: 18,
-    paddingHorizontal: 5,
+    gap: espaco.x2,
+    marginBottom: espaco.x4,
   },
 
-  filtro: { minHeight: medida.alvoMinimo, justifyContent: 'center' },
+  filtro: { minHeight: medida.chip, justifyContent: 'center', paddingHorizontal: espaco.x4,
+    borderRadius: raio.pilula, backgroundColor: tema.superficie },
+  filtroAtivo: { backgroundColor: tema.selecao },
   estadoCatalogo: { paddingVertical: espaco.x3 },
   tentarCatalogo: { minHeight: medida.alvoMinimo, justifyContent: 'center', alignSelf: 'flex-start' },
   filtroTexto: {
-    fontSize: 12,
+    ...tipo.apoio,
     color: tema.tinta,
   },
 
   filtroTextoAtivo: {
-    fontWeight: '700',
-    textDecorationLine: 'underline',
+    ...tipo.apoioForte,
+    color: tema.selecaoTexto,
   },
 
   linhaProdutos: {
@@ -327,9 +337,9 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   cardProduto: {
     width: '48%',
     minHeight: 155,
-    borderRadius: 16,
-    padding: 12,
-    marginBottom: 10,
+    borderRadius: raio.r28,
+    padding: espaco.x3,
+    marginBottom: espaco.x4,
     justifyContent: 'space-between',
   },
 
@@ -353,13 +363,13 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   },
 
   nomeProduto: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...tipo.corpoForte,
     color: tema.tinta,
   },
 
   precoProduto: {
-    fontSize: 12,
+    ...tipo.corpo,
+    ...numero,
     color: tema.tintaSuave,
     marginTop: 5,
   },
@@ -372,18 +382,18 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   },
 
   botaoMenos: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
+    width: medida.alvoMinimo,
+    height: medida.alvoMinimo,
+    borderRadius: raio.r14,
     backgroundColor: tema.selecao,
     alignItems: 'center',
     justifyContent: 'center',
   },
 
   botaoMais: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
+    width: medida.alvoMinimo,
+    height: medida.alvoMinimo,
+    borderRadius: raio.r14,
     backgroundColor: tema.selecao,
     alignItems: 'center',
     justifyContent: 'center',
@@ -394,14 +404,13 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   },
 
   textoBotaoQuantidade: {
-    fontSize: 21,
-    fontWeight: '600',
+    ...tipo.secao,
     color: tema.selecaoTexto,
   },
 
   numeroQuantidade: {
-    fontSize: 16,
-    fontWeight: '600',
+    ...tipo.corpoForte,
+    ...numero,
     color: tema.tinta,
   },
 
@@ -415,25 +424,40 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
 
   mensagemVaziaTexto: {
     color: tema.tintaSuave,
-    fontSize: 13,
+    ...tipo.apoio,
   },
 
   areaCarrinho: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
+    paddingHorizontal: grade.margem,
+    paddingVertical: espaco.x2,
     backgroundColor: tema.fundo,
   },
-
+  barraCarrinho: {
+    backgroundColor: tema.nome === 'escuro' ? tema.elevada : tema.cta,
+    paddingVertical: espaco.x2,
+    paddingRight: espaco.x2,
+    paddingLeft: espaco.x6,
+    borderRadius: raio.pilula,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espaco.x2,
+  },
+  resumoCarrinho: { flex: 1, minWidth: 0 },
+  itensCarrinho: { ...tipo.apoio, color: temas.escuro.tintaSuave },
+  valorCarrinho: { ...tipo.secao, ...numero, color: temas.escuro.tinta },
   botaoRevisar: {
-    backgroundColor: tema.cta,
-    borderRadius: 13,
-    paddingVertical: 13,
+    backgroundColor: tema.destaque,
+    borderRadius: raio.pilula,
+    minHeight: medida.botaoMedio,
+    flexDirection: 'row',
+    gap: espaco.x1,
+    justifyContent: 'center',
+    paddingHorizontal: espaco.x4,
     alignItems: 'center',
   },
 
   textoBotaoRevisar: {
-    color: tema.ctaTexto,
-    fontSize: 13,
-    fontWeight: '600',
+    color: tema.destaqueTexto,
+    ...tipo.corpoForte,
   },
 }));

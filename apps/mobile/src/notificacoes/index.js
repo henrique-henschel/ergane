@@ -7,10 +7,10 @@ const android = Platform.OS === 'android';
 
 if (android) {
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: false,
+    handleNotification: async ({ request }) => ({
+      shouldShowBanner: request.content.data?.testeDesenvolvedor === true,
       shouldShowList: true,
-      shouldPlaySound: false,
+      shouldPlaySound: request.content.data?.testeDesenvolvedor === true,
       shouldSetBadge: false,
     }),
   });
@@ -18,13 +18,13 @@ if (android) {
 
 export const notificacoesDoSistema = criarEntregaNotificacoes({
   disponivel: android,
-  prepararCanal: async ({ id, nome }) => {
+  prepararCanal: async ({ id, nome, teste }) => {
     const canal = await Notifications.setNotificationChannelAsync(id, {
       name: nome,
-      importance: AndroidImportance.LOW,
+      importance: teste ? AndroidImportance.HIGH : AndroidImportance.LOW,
       lockscreenVisibility: AndroidNotificationVisibility.PRIVATE,
       enableVibrate: false,
-      sound: null,
+      sound: teste ? 'default' : null,
     });
     return canal?.importance !== AndroidImportance.NONE;
   },

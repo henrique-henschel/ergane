@@ -12,8 +12,9 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { espaco, medida, numero, raio, tipo } from '../../../theme';
 import { criarUseEstilos, useTema } from '../../hooks/useTema';
 import { useMovimentoReduzido } from '../../hooks/useMovimentoReduzido';
 import { formatarSaldo } from '../../utils/produtoExibicao';
@@ -71,13 +72,10 @@ export default function AjustarEstoque({
   erro = null,
   onFechar,
   onConfirmar,
-  fontRegular,
-  fontMedium,
-  fontSemiBold,
-  fontBold,
 }) {
   const tema = useTema();
   const styles = useEstilos();
+  const { bottom, left, right } = useSafeAreaInsets();
   const movimentoReduzido = useMovimentoReduzido();
   const [montado, setMontado] = useState(visivel);
   const [tipoAjuste, setTipoAjuste] = useState('Entrada');
@@ -244,23 +242,27 @@ export default function AjustarEstoque({
           <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={fecharSeguro} />
         </Animated.View>
 
-        <Animated.View accessibilityViewIsModal style={[styles.sheet, { transform: [{ translateY: Animated.add(translateY, arrasto) }] }]}>
+        <Animated.View accessibilityViewIsModal style={[styles.sheet, {
+          paddingBottom: Math.max(bottom, espaco.x6),
+          paddingLeft: medida.sheet.padding + left,
+          paddingRight: medida.sheet.padding + right,
+          transform: [{ translateY: Animated.add(translateY, arrasto) }],
+        }]}>
           {/* Alça superior */}
           <View style={styles.handleWrapper} {...gestoAlca.panHandlers}>
             <View style={styles.handle} />
           </View>
-          <SafeAreaView edges={['bottom']} style={styles.conteudoRolavel}>
           <ScrollView style={styles.conteudoRolavel} bounces={false}>
 
           {/* Cabeçalho do modal */}
           <View style={styles.cabecalho}>
             <View style={styles.cabecalhoTexto}>
-              <Text accessibilityRole="header" style={[styles.titulo, fontBold ? { fontFamily: fontBold } : null]}>
+              <Text accessibilityRole="header" style={styles.titulo}>
                 Ajustar estoque
               </Text>
               <Text
                 numberOfLines={1}
-                style={[styles.subtitulo, fontRegular ? { fontFamily: fontRegular } : null]}
+                style={styles.subtitulo}
               >
                 {produto.nomeExibicao || produto.nome} · {subtituloEstoque}
               </Text>
@@ -281,7 +283,7 @@ export default function AjustarEstoque({
           </View>
 
           {/* Tipo de ajuste */}
-          <Text style={[styles.rotuloSecao, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+          <Text style={styles.rotuloSecao}>
             Tipo de ajuste
           </Text>
 
@@ -298,12 +300,10 @@ export default function AjustarEstoque({
                   accessibilityRole="radio"
                   accessibilityState={{ checked: ativo, disabled: salvando }}
                 >
-                  <Text
+                  <Text numberOfLines={1} maxFontSizeMultiplier={1.3}
                     style={[
                       styles.tipoTexto,
-                      fontMedium ? { fontFamily: fontMedium } : null,
                       ativo && styles.tipoTextoAtivo,
-                      ativo && fontSemiBold ? { fontFamily: fontSemiBold } : null,
                     ]}
                   >
                     {tipo}
@@ -327,10 +327,10 @@ export default function AjustarEstoque({
             </TouchableOpacity>
 
             <View style={styles.valorCentro} accessibilityLiveRegion="polite">
-              <Text style={[styles.valorPrincipal, fontBold ? { fontFamily: fontBold } : null]}>
+              <Text style={styles.valorPrincipal}>
                 {textoPrincipal}
               </Text>
-              <Text style={[styles.valorUnidades, fontRegular ? { fontFamily: fontRegular } : null]}>
+              <Text style={styles.valorUnidades}>
                 {valor === 1 ? 'unidade' : 'unidades'}
               </Text>
             </View>
@@ -357,7 +357,7 @@ export default function AjustarEstoque({
                 onPress={() => aplicarAtalho(item)}
                 disabled={salvando}
               >
-                <Text style={[styles.textoAtalho, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+                <Text style={styles.textoAtalho}>
                   {tipoAjuste === 'Perda' ? `-${item}` : `+${item}`}
                 </Text>
               </TouchableOpacity>
@@ -366,17 +366,17 @@ export default function AjustarEstoque({
 
           {/* Resultado previsto */}
           <View style={styles.bannerResultado}>
-            <Text style={[styles.textoFicaCom, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+            <Text style={styles.textoFicaCom}>
               Fica com
             </Text>
-            <Text style={[styles.textoResultadoUn, fontBold ? { fontFamily: fontBold } : null]}>
+            <Text style={styles.textoResultadoUn}>
               {formatarSaldo(novoEstoque)} un.
             </Text>
           </View>
 
           {erro ? (
             <View style={styles.cardErro} accessibilityLiveRegion="polite">
-              <Text style={[styles.cardErroTexto, fontMedium ? { fontFamily: fontMedium } : null]}>
+              <Text style={styles.cardErroTexto}>
                 {erro}
               </Text>
             </View>
@@ -394,13 +394,12 @@ export default function AjustarEstoque({
             {salvando ? (
               <ActivityIndicator color={tema.ctaTexto} accessibilityLabel="Salvando ajuste de estoque" />
             ) : (
-              <Text style={[styles.textoConfirmar, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+              <Text style={styles.textoConfirmar}>
                 Confirmar ajuste
               </Text>
             )}
           </TouchableOpacity>
           </ScrollView>
-          </SafeAreaView>
         </Animated.View>
       </View>
     </Modal>
@@ -422,11 +421,9 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   sheet: {
     maxHeight: '96%',
     backgroundColor: tema.fundo,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 26,
+    borderTopLeftRadius: medida.sheet.raio,
+    borderTopRightRadius: medida.sheet.raio,
+    paddingTop: espaco.x2,
   },
   handleWrapper: {
     alignItems: 'center',
@@ -435,9 +432,9 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   },
   conteudoRolavel: { flexGrow: 0, flexShrink: 1 },
   handle: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
+    width: medida.sheet.alca.largura,
+    height: medida.sheet.alca.altura,
+    borderRadius: raio.pilula,
     backgroundColor: tema.alcaSheet,
   },
   cabecalho: {
@@ -451,27 +448,24 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     paddingRight: 12,
   },
   titulo: {
-    fontSize: 20,
-    fontWeight: '700',
+    ...tipo.secao,
     color: tema.tinta,
-    letterSpacing: -0.3,
   },
   subtitulo: {
-    fontSize: 13,
+    ...tipo.corpo,
     color: tema.tintaSuave,
     marginTop: 3,
   },
   botaoFechar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: medida.botaoIcone,
+    height: medida.botaoIcone,
+    borderRadius: raio.r24,
     backgroundColor: tema.superficie,
     alignItems: 'center',
     justifyContent: 'center',
   },
   rotuloSecao: {
-    fontSize: 12.5,
-    fontWeight: '600',
+    ...tipo.apoioForte,
     color: tema.tinta,
     marginBottom: 10,
   },
@@ -482,8 +476,8 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   },
   tipoBotao: {
     flex: 1,
-    height: 40,
-    borderRadius: 999,
+    minHeight: medida.chip,
+    borderRadius: raio.pilula,
     backgroundColor: tema.superficie,
     alignItems: 'center',
     justifyContent: 'center',
@@ -492,13 +486,12 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     backgroundColor: tema.selecao,
   },
   tipoTexto: {
-    fontSize: 13,
-    fontWeight: '500',
+    ...tipo.apoioForte,
     color: tema.tinta,
   },
   tipoTextoAtivo: {
+    ...tipo.apoioForte,
     color: tema.selecaoTexto,
-    fontWeight: '600',
   },
   cardStepper: {
     backgroundColor: tema.superficie,
@@ -531,13 +524,12 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     justifyContent: 'center',
   },
   valorPrincipal: {
-    fontSize: 34,
-    fontWeight: '700',
+    ...tipo.titulo,
+    ...numero,
     color: tema.tinta,
-    letterSpacing: -0.8,
   },
   valorUnidades: {
-    fontSize: 12,
+    ...tipo.apoio,
     color: tema.tintaSuave,
     marginTop: -2,
   },
@@ -548,15 +540,14 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   },
   botaoAtalho: {
     flex: 1,
-    height: 38,
-    borderRadius: 999,
+    minHeight: medida.chip,
+    borderRadius: raio.pilula,
     backgroundColor: tema.superficie,
     alignItems: 'center',
     justifyContent: 'center',
   },
   textoAtalho: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...tipo.apoioForte,
     color: tema.tinta,
   },
   bannerResultado: {
@@ -570,13 +561,12 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     marginBottom: 14,
   },
   textoFicaCom: {
-    fontSize: 14,
-    fontWeight: '600',
+    ...tipo.corpoForte,
     color: tema.sucesso[1],
   },
   textoResultadoUn: {
-    fontSize: 17,
-    fontWeight: '700',
+    ...tipo.secao,
+    ...numero,
     color: tema.sucesso[1],
   },
   cardErro: {
@@ -587,14 +577,12 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     marginBottom: 12,
   },
   cardErroTexto: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '500',
+    ...tipo.apoio,
     color: tema.erro[1],
   },
   botaoConfirmar: {
-    height: 52,
-    borderRadius: 999,
+    minHeight: medida.botao,
+    borderRadius: raio.pilula,
     backgroundColor: tema.cta,
     alignItems: 'center',
     justifyContent: 'center',
@@ -603,8 +591,7 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     opacity: 0.7,
   },
   textoConfirmar: {
-    fontSize: 15,
-    fontWeight: '600',
+    ...tipo.corpoForte,
     color: tema.ctaTexto,
   },
 }));

@@ -8,7 +8,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -17,14 +16,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import {
-  useFonts,
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-} from '@expo-google-fonts/plus-jakarta-sans';
 
+import { espaco, grade, medida, raio, tipo } from '../../../theme';
 import { useSessao } from '../../auth/ProvedorSessao';
 import { criarUseEstilos, useTema } from '../../hooks/useTema';
 import { useProtegerFormulario } from '../../hooks/useProtegerFormulario';
@@ -34,12 +27,6 @@ import { estiloDaCategoria, textoQuantidade } from './Categorias';
 const LIMITE_NOME = 100;
 
 export default function CategoriaFormulario({ categoria = null, onVoltar, onSalva, onExcluida }) {
-  useFonts({
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-  });
   const { requisitar } = useSessao();
   const tema = useTema();
   const styles = useEstilos();
@@ -144,7 +131,7 @@ export default function CategoriaFormulario({ categoria = null, onVoltar, onSalv
             >
               <MaterialCommunityIcons name="chevron-left" size={24} color={CORES.texto} />
             </TouchableOpacity>
-            <Text style={styles.tituloTela} accessibilityRole="header">
+            <Text style={styles.tituloTela} accessibilityRole="header" numberOfLines={1}>
               {editando ? 'Editar categoria' : 'Nova categoria'}
             </Text>
             <View style={styles.espacoCabecalho} />
@@ -287,12 +274,6 @@ function coresDoTema(tema) {
   };
 }
 
-const FONTES = {
-  regular: 'PlusJakartaSans_400Regular',
-  medio: 'PlusJakartaSans_500Medium',
-  semiNegrito: 'PlusJakartaSans_600SemiBold',
-};
-
 const useEstilos = criarUseEstilos((tema) => {
   const CORES = coresDoTema(tema);
   return StyleSheet.create({
@@ -304,40 +285,42 @@ const useEstilos = criarUseEstilos((tema) => {
     backgroundColor: CORES.fundo,
   },
   conteudo: {
-    paddingHorizontal: 20,
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 20 : 20,
+    paddingHorizontal: grade.margem,
     paddingBottom: 120,
   },
   cabecalho: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 20,
+    marginBottom: espaco.x6,
+    gap: espaco.x2,
   },
   botaoVoltar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: medida.botaoIcone,
+    height: medida.botaoIcone,
+    borderRadius: raio.r24,
     backgroundColor: CORES.superficie,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tituloTela: {
-    fontFamily: FONTES.semiNegrito,
-    fontSize: 18,
+    ...tipo.secao,
     color: CORES.texto,
+    flex: 1,
+    minWidth: 0,
+    textAlign: 'center',
   },
   espacoCabecalho: {
-    width: 40,
+    width: medida.botaoIcone,
   },
   cardPrevia: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: CORES.superficie,
-    borderRadius: 20,
-    padding: 12,
-    gap: 14,
-    marginBottom: 20,
+    borderRadius: raio.r28,
+    padding: espaco.x4,
+    gap: espaco.x4,
+    marginBottom: espaco.x6,
   },
   icone: {
     width: 64,
@@ -351,18 +334,15 @@ const useEstilos = criarUseEstilos((tema) => {
     gap: 4,
   },
   previaNome: {
-    fontFamily: FONTES.semiNegrito,
-    fontSize: 15,
+    ...tipo.corpoForte,
     color: CORES.texto,
   },
   previaDescricao: {
-    fontFamily: FONTES.regular,
-    fontSize: 12,
+    ...tipo.apoio,
     color: CORES.textoSecundario,
   },
   rotulo: {
-    fontFamily: FONTES.semiNegrito,
-    fontSize: 12,
+    ...tipo.apoioForte,
     color: CORES.texto,
     marginBottom: 8,
   },
@@ -370,12 +350,11 @@ const useEstilos = criarUseEstilos((tema) => {
     color: CORES.erro,
   },
   campo: {
+    ...tipo.corpo,
     backgroundColor: CORES.superficie,
-    borderRadius: 24,
-    minHeight: 48,
-    paddingHorizontal: 16,
-    fontFamily: FONTES.regular,
-    fontSize: 14,
+    borderRadius: raio.r26,
+    minHeight: medida.campo,
+    paddingHorizontal: espaco.x5,
     color: CORES.texto,
     borderWidth: 1,
     borderColor: 'transparent',
@@ -384,9 +363,7 @@ const useEstilos = criarUseEstilos((tema) => {
     borderColor: CORES.erro,
   },
   ajuda: {
-    fontFamily: FONTES.regular,
-    fontSize: 11,
-    lineHeight: 16,
+    ...tipo.apoio,
     color: CORES.textoSecundario,
     marginTop: 6,
     marginBottom: 16,
@@ -404,10 +381,8 @@ const useEstilos = criarUseEstilos((tema) => {
     marginBottom: 16,
   },
   erroGeralTexto: {
+    ...tipo.apoio,
     flex: 1,
-    fontFamily: FONTES.medio,
-    fontSize: 12,
-    lineHeight: 18,
     color: CORES.erro,
   },
   cardExcluir: {
@@ -417,14 +392,11 @@ const useEstilos = criarUseEstilos((tema) => {
     gap: 10,
   },
   tituloExcluir: {
-    fontFamily: FONTES.semiNegrito,
-    fontSize: 14,
+    ...tipo.corpoForte,
     color: CORES.texto,
   },
   textoExcluir: {
-    fontFamily: FONTES.regular,
-    fontSize: 12,
-    lineHeight: 18,
+    ...tipo.apoio,
     color: CORES.textoSecundario,
   },
   linhaConfirmacao: {
@@ -440,8 +412,7 @@ const useEstilos = criarUseEstilos((tema) => {
     paddingHorizontal: 18,
   },
   botaoSecundarioTexto: {
-    fontFamily: FONTES.semiNegrito,
-    fontSize: 13,
+    ...tipo.apoioForte,
     color: CORES.texto,
   },
   textoPerigo: {
@@ -456,20 +427,19 @@ const useEstilos = criarUseEstilos((tema) => {
     justifyContent: 'center',
   },
   botaoPerigoTexto: {
-    fontFamily: FONTES.semiNegrito,
-    fontSize: 13,
+    ...tipo.apoioForte,
     color: CORES.perigoTexto,
   },
   rodape: {
     position: 'absolute',
-    left: 20,
-    right: 20,
+    left: grade.margem,
+    right: grade.margem,
     bottom: 16,
   },
   botaoSalvar: {
     flexDirection: 'row',
-    height: 54,
-    borderRadius: 27,
+    minHeight: medida.botao,
+    borderRadius: raio.r28,
     backgroundColor: CORES.cta,
     alignItems: 'center',
     justifyContent: 'center',
@@ -481,8 +451,7 @@ const useEstilos = criarUseEstilos((tema) => {
     marginRight: 10,
   },
   botaoSalvarTexto: {
-    fontFamily: FONTES.semiNegrito,
-    fontSize: 15,
+    ...tipo.corpoForte,
     color: CORES.ctaTexto,
   },
   });

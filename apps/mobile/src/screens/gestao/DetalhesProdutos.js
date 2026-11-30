@@ -1,25 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Platform,
-  SafeAreaView,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import {
-  useFonts,
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-} from '@expo-google-fonts/plus-jakarta-sans';
 
 import AjustarEstoque from './AjustarEstoque';
-import { marca } from '../../../theme';
+import { espaco, grade, marca, medida, numero, raio, tipo } from '../../../theme';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSessao } from '../../auth/ProvedorSessao';
 import { criarUseEstilos, useTema } from '../../hooks/useTema';
 import { ajustarQuantidadeProduto, arquivarProduto, buscarProduto, novaChaveOperacao } from '../../services/produtos';
@@ -265,13 +256,7 @@ function DesenhoProduto({ tipo, cor, escala = 1 }) {
 
 // UC04: o detalhe chega com o produto já conhecido (lista ou cadastro) e atualiza pela API.
 // "Vendidos em…" (indicadores) volta quando esse UC for feito.
-export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, onEditar, onArquivado }) {
-  const [fontesCarregadas] = useFonts({
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-  });
+export default function DetalhesProdutos({ produto: produtoInicial, iniciarAjuste, onFecharAjuste, onVoltar, onEditar, onArquivado }) {
   const { requisitar } = useSessao();
   const tema = useTema();
   const styles = useEstilos();
@@ -280,7 +265,7 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState(null);
   const [tentativa, setTentativa] = useState(0);
-  const [modalEstoqueVisivel, setModalEstoqueVisivel] = useState(false);
+  const [modalEstoqueVisivel, setModalEstoqueVisivel] = useState(Boolean(iniciarAjuste));
   const [salvandoEstoque, setSalvandoEstoque] = useState(false);
   const [erroEstoque, setErroEstoque] = useState(null);
 
@@ -314,10 +299,6 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
     return null;
   }
 
-  const fontRegular = fontesCarregadas ? 'PlusJakartaSans_400Regular' : undefined;
-  const fontMedium = fontesCarregadas ? 'PlusJakartaSans_500Medium' : undefined;
-  const fontSemiBold = fontesCarregadas ? 'PlusJakartaSans_600SemiBold' : undefined;
-  const fontBold = fontesCarregadas ? 'PlusJakartaSans_700Bold' : undefined;
 
   const tipoIcone = obterTipoIcone(produto);
   const [fundoHero, corHero] = tema.categoria[PALETA_HERO[tipoIcone] || 'outros'];
@@ -357,12 +338,17 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
       const resposta = await ajustarQuantidadeProduto(requisitar, produto.id, novoEstoque);
       const mesmaCategoria = resposta.categoriaId === produto.categoriaId;
       setProduto(paraProdutoDasTelas(resposta, mesmaCategoria ? produto.categoria : null));
-      setModalEstoqueVisivel(false);
+      fecharAjusteEstoque();
     } catch (falha) {
       setErroEstoque(falha.message || 'Não foi possível atualizar o estoque.');
     } finally {
       setSalvandoEstoque(false);
     }
+  }
+
+  function fecharAjusteEstoque() {
+    setModalEstoqueVisivel(false);
+    onFecharAjuste?.();
   }
 
   const possuiCusto = produto.custo !== null && produto.custo !== undefined;
@@ -381,7 +367,7 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
   ];
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['bottom']} style={styles.container}>
       <ScrollView
         contentContainerStyle={styles.conteudo}
         showsVerticalScrollIndicator={false}
@@ -416,7 +402,7 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
           <View style={styles.cardErro}>
             <Text
               accessibilityLiveRegion="polite"
-              style={[styles.cardErroTexto, fontMedium ? { fontFamily: fontMedium } : null]}
+              style={styles.cardErroTexto}
             >
               {erro}
             </Text>
@@ -426,7 +412,7 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
               onPress={() => setTentativa((atual) => atual + 1)}
               accessibilityRole="button"
             >
-              <Text style={[styles.botaoTentarTexto, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+              <Text style={styles.botaoTentarTexto}>
                 Tentar de novo
               </Text>
             </TouchableOpacity>
@@ -443,7 +429,6 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
                 style={[
                   styles.heroBadgeTexto,
                   { color: badgeCor },
-                  fontSemiBold ? { fontFamily: fontSemiBold } : null,
                 ]}
               >
                 {badgeTexto}
@@ -463,14 +448,14 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
         {/* Nome, categoria e preço */}
         <Text
           accessibilityRole="header"
-          style={[styles.titulo, fontBold ? { fontFamily: fontBold } : null]}
+          style={styles.titulo}
         >
           {produto.nomeExibicao}
         </Text>
 
-        <Text style={[styles.subtitulo, fontRegular ? { fontFamily: fontRegular } : null]}>
+        <Text style={styles.subtitulo}>
           {categoriaExibicao} ·{' '}
-          <Text style={[styles.subtituloPreco, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+          <Text style={styles.subtituloPreco}>
             {formatarPreco(produto.preco)}
           </Text>
           {produto.arquivado ? ' · Arquivado' : ''}
@@ -489,7 +474,7 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
             accessibilityRole="button"
             accessibilityLabel="Ajustar estoque"
           >
-            <Text style={[styles.metricaRotulo, fontMedium ? { fontFamily: fontMedium } : null]}>
+            <Text style={styles.metricaRotulo}>
               Em estoque
             </Text>
 
@@ -498,7 +483,6 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
                 style={[
                   styles.metricaNumero,
                   estoqueEmAlerta && styles.metricaNumeroAlerta,
-                  fontBold ? { fontFamily: fontBold } : null,
                 ]}
               >
                 {possuiSaldo ? formatarSaldo(estoque.saldo) : '—'}
@@ -508,7 +492,6 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
                   style={[
                     styles.metricaUnidade,
                     estoqueEmAlerta && styles.metricaNumeroAlerta,
-                    fontBold ? { fontFamily: fontBold } : null,
                   ]}
                 >
                   un.
@@ -516,7 +499,7 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
               )}
             </View>
 
-            <Text style={[styles.metricaAcaoVerde, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+            <Text style={styles.metricaAcaoVerde}>
               {rodapeEstoque}
             </Text>
           </TouchableOpacity>
@@ -524,19 +507,19 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
 
         {/* Card lilás de preço - custo */}
         <View style={styles.cardMargem}>
-          <Text style={[styles.cardMargemRotulo, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+          <Text style={styles.cardMargemRotulo}>
             Preço – custo · estimado
           </Text>
 
-          <Text style={[styles.cardMargemValor, fontBold ? { fontFamily: fontBold } : null]}>
+          <Text style={styles.cardMargemValor}>
             {possuiCusto
               ? `${formatarPreco(diferenca)} por unidade (${percentual}%)`
               : 'Custo ainda não informado'}
           </Text>
 
-          <Text style={[styles.cardMargemDescricao, fontRegular ? { fontFamily: fontRegular } : null]}>
+          <Text style={styles.cardMargemDescricao}>
             {possuiCusto
-              ? `Custo informado: ${formatarPreco(produto.custo)}. Não inclui outras despesas, então não é lucro.`
+              ? `Custo informado: ${formatarPreco(produto.custo)}. Outras despesas ficam fora da estimativa.`
               : 'Informe o custo do produto para visualizar a diferença estimada entre preço e custo.'}
           </Text>
         </View>
@@ -548,14 +531,13 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
               key={item.rotulo}
               style={[styles.informacaoLinha, index > 0 && styles.informacaoDivisor]}
             >
-              <Text style={[styles.informacaoRotulo, fontMedium ? { fontFamily: fontMedium } : null]}>
+              <Text style={styles.informacaoRotulo}>
                 {item.rotulo}
               </Text>
               <Text
                 style={[
                   styles.informacaoValor,
                   item.valor === NAO_INFORMADO && styles.informacaoAusente,
-                  fontSemiBold ? { fontFamily: fontSemiBold } : null,
                 ]}
               >
                 {item.valor}
@@ -567,7 +549,7 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
         {/* Aviso informativo inferior */}
         <View style={styles.cardAviso}>
           <IconeInfo cor={tema.info[1]} />
-          <Text style={[styles.cardAvisoTexto, fontMedium ? { fontFamily: fontMedium } : null]}>
+          <Text style={styles.cardAvisoTexto}>
             Mudar o preço vale para as próximas vendas. As vendas já registradas guardam o preço da época.
           </Text>
         </View>
@@ -575,28 +557,23 @@ export default function DetalhesProdutos({ produto: produtoInicial, onVoltar, on
         <CartaoArquivar
           produto={produto}
           onArquivado={onArquivado}
-          fontes={{ regular: fontRegular, semiBold: fontSemiBold }}
         />
       </ScrollView>
 
       <AjustarEstoque
-        visivel={modalEstoqueVisivel}
+        visivel={modalEstoqueVisivel && !carregando && !erro}
         produto={produto}
         salvando={salvandoEstoque}
         erro={erroEstoque}
-        onFechar={() => setModalEstoqueVisivel(false)}
+        onFechar={fecharAjusteEstoque}
         onConfirmar={confirmarAjusteEstoque}
-        fontRegular={fontRegular}
-        fontMedium={fontMedium}
-        fontSemiBold={fontSemiBold}
-        fontBold={fontBold}
       />
     </SafeAreaView>
   );
 }
 
 // UC06: sem protótipo no Figma; segue a confirmação em dois passos de "Excluir categoria" (CategoriaFormulario)
-function CartaoArquivar({ produto, onArquivado, fontes }) {
+function CartaoArquivar({ produto, onArquivado }) {
   const { requisitar } = useSessao();
   const tema = useTema();
   const styles = useEstilos();
@@ -606,14 +583,12 @@ function CartaoArquivar({ produto, onArquivado, fontes }) {
   // RT03: mesma chave ao repetir após falha de rede; nova chave a cada nova confirmação
   const chave = useRef(null);
 
-  const textoRegular = fontes.regular ? { fontFamily: fontes.regular } : null;
-  const textoSemiBold = fontes.semiBold ? { fontFamily: fontes.semiBold } : null;
 
   if (produto.arquivado) {
     return (
       <View style={styles.cardArquivar}>
-        <Text style={[styles.tituloArquivar, textoSemiBold]}>Produto arquivado</Text>
-        <Text style={[styles.textoArquivar, textoRegular]}>
+        <Text style={styles.tituloArquivar}>Produto arquivado</Text>
+        <Text style={styles.textoArquivar}>
           Não aparece na lista nem em novas vendas. As vendas e encomendas já registradas continuam no histórico.
         </Text>
       </View>
@@ -651,10 +626,10 @@ function CartaoArquivar({ produto, onArquivado, fontes }) {
 
   return (
     <View style={styles.cardArquivar}>
-      <Text style={[styles.tituloArquivar, textoSemiBold]}>Arquivar produto</Text>
+      <Text style={styles.tituloArquivar}>Arquivar produto</Text>
       {confirmando ? (
         <>
-          <Text style={[styles.textoArquivar, textoRegular]}>
+          <Text style={styles.textoArquivar}>
             {`Arquivar “${produto.nomeExibicao || produto.nome}”? Ele sai da lista e de novas vendas.`}
           </Text>
           <View style={styles.linhaConfirmacao}>
@@ -664,7 +639,7 @@ function CartaoArquivar({ produto, onArquivado, fontes }) {
               disabled={arquivando}
               accessibilityRole="button"
             >
-              <Text style={[styles.botaoSecundarioTexto, textoSemiBold]}>Cancelar</Text>
+              <Text style={styles.botaoSecundarioTexto}>Cancelar</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.botaoPerigo, styles.flex1, arquivando && styles.botaoOcupado]}
@@ -674,7 +649,7 @@ function CartaoArquivar({ produto, onArquivado, fontes }) {
               accessibilityState={{ disabled: arquivando, busy: arquivando }}
             >
               {arquivando ? <ActivityIndicator color={tema.erro[0]} style={styles.indicador} /> : null}
-              <Text style={[styles.botaoPerigoTexto, textoSemiBold]}>
+              <Text style={styles.botaoPerigoTexto}>
                 {arquivando ? 'Arquivando…' : 'Arquivar'}
               </Text>
             </TouchableOpacity>
@@ -682,16 +657,16 @@ function CartaoArquivar({ produto, onArquivado, fontes }) {
         </>
       ) : (
         <>
-          <Text style={[styles.textoArquivar, textoRegular]}>
+          <Text style={styles.textoArquivar}>
             Some da lista e de novas vendas. As vendas e encomendas já registradas continuam no histórico.
           </Text>
           <TouchableOpacity style={styles.botaoSecundario} onPress={pedirConfirmacao} accessibilityRole="button">
-            <Text style={[styles.botaoSecundarioTexto, styles.textoPerigo, textoSemiBold]}>Arquivar produto</Text>
+            <Text style={[styles.botaoSecundarioTexto, styles.textoPerigo]}>Arquivar produto</Text>
           </TouchableOpacity>
         </>
       )}
       {erro ? (
-        <Text style={[styles.textoArquivar, styles.textoPerigo, textoRegular]} accessibilityLiveRegion="polite">
+        <Text style={[styles.textoArquivar, styles.textoPerigo]} accessibilityLiveRegion="polite">
           {erro}
         </Text>
       ) : null}
@@ -707,31 +682,30 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     backgroundColor: tema.fundo,
   },
   conteudo: {
-    paddingHorizontal: 18,
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 14,
-    paddingBottom: 32,
+    paddingHorizontal: grade.margem,
+    paddingBottom: espaco.x8,
   },
   topo: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 16,
+    marginBottom: espaco.x6,
   },
   botaoCircular: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: medida.botaoIcone,
+    height: medida.botaoIcone,
+    borderRadius: raio.r24,
     backgroundColor: tema.superficie,
     alignItems: 'center',
     justifyContent: 'center',
   },
   heroCard: {
     height: 186,
-    borderRadius: 24,
+    borderRadius: raio.r28,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 20,
+    marginBottom: espaco.x6,
   },
   heroBadge: {
     position: 'absolute',
@@ -743,8 +717,7 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     borderRadius: 999,
   },
   heroBadgeTexto: {
-    fontSize: 12,
-    fontWeight: '600',
+    ...tipo.selo,
   },
   heroIconeCentral: {
     alignItems: 'center',
@@ -757,20 +730,19 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     opacity: 0.14,
   },
   titulo: {
-    fontSize: 27,
-    fontWeight: '700',
+    ...tipo.titulo,
     color: tema.tinta,
-    letterSpacing: -0.5,
   },
   subtitulo: {
-    fontSize: 15,
+    ...tipo.corpo,
     color: tema.tintaSuave,
     marginTop: 4,
     marginBottom: 20,
   },
   subtituloPreco: {
+    ...tipo.corpoForte,
+    ...numero,
     color: tema.tinta,
-    fontWeight: '600',
   },
   metricasLinha: {
     flexDirection: 'row',
@@ -784,8 +756,7 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     padding: 16,
   },
   metricaRotulo: {
-    fontSize: 12.5,
-    fontWeight: '500',
+    ...tipo.apoio,
     color: tema.tintaSuave,
   },
   metricaValorLinha: {
@@ -796,26 +767,23 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     marginBottom: 10,
   },
   metricaNumero: {
-    fontSize: 31,
-    fontWeight: '700',
+    ...tipo.titulo,
+    ...numero,
     color: tema.tinta,
-    letterSpacing: -0.6,
   },
   metricaNumeroAlerta: {
     color: tema.textoErro,
   },
   metricaUnidade: {
-    fontSize: 13,
-    fontWeight: '700',
+    ...tipo.apoioForte,
     color: tema.tinta,
   },
   metricaAcaoVerde: {
-    fontSize: 12,
-    fontWeight: '600',
+    ...tipo.apoioForte,
     color: tema.link,
   },
   metricaRodapeCinza: {
-    fontSize: 12,
+    ...tipo.apoio,
     color: tema.tintaSuave,
   },
   cardMargem: {
@@ -825,20 +793,18 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     marginBottom: 14,
   },
   cardMargemRotulo: {
-    fontSize: 12.5,
-    fontWeight: '600',
+    ...tipo.apoioForte,
     color: marca.lavandaTexto,
   },
   cardMargemValor: {
-    fontSize: 18,
-    fontWeight: '700',
+    ...tipo.secao,
+    ...numero,
     color: marca.lavandaTexto,
     marginTop: 6,
     marginBottom: 6,
   },
   cardMargemDescricao: {
-    fontSize: 12.5,
-    lineHeight: 18,
+    ...tipo.apoio,
     color: marca.lavandaTexto,
   },
   cardErro: {
@@ -850,9 +816,7 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     gap: 10,
   },
   cardErroTexto: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '500',
+    ...tipo.apoio,
     color: tema.erro[1],
   },
   botaoTentar: {
@@ -863,8 +827,7 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     justifyContent: 'center',
   },
   botaoTentarTexto: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...tipo.apoioForte,
     color: tema.tinta,
   },
   cardInformacoes: {
@@ -886,20 +849,18 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     borderTopColor: tema.linha,
   },
   informacaoRotulo: {
-    fontSize: 13,
-    fontWeight: '500',
+    ...tipo.apoio,
     color: tema.tintaSuave,
   },
   informacaoValor: {
+    ...tipo.apoioForte,
     flex: 1,
     textAlign: 'right',
-    fontSize: 13,
-    fontWeight: '600',
     color: tema.tinta,
   },
   informacaoAusente: {
+    ...tipo.apoio,
     color: tema.tintaFraca,
-    fontWeight: '500',
   },
   cardAviso: {
     backgroundColor: tema.info[0],
@@ -910,10 +871,8 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     gap: 12,
   },
   cardAvisoTexto: {
+    ...tipo.apoio,
     flex: 1,
-    fontSize: 12.5,
-    lineHeight: 18,
-    fontWeight: '500',
     color: tema.info[1],
   },
   // Mesmos estilos do card "Excluir categoria" (CategoriaFormulario)
@@ -925,13 +884,11 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     marginTop: 12,
   },
   tituloArquivar: {
-    fontSize: 14,
-    fontWeight: '600',
+    ...tipo.corpoForte,
     color: tema.tinta,
   },
   textoArquivar: {
-    fontSize: 12,
-    lineHeight: 18,
+    ...tipo.apoio,
     color: tema.tintaSuave,
   },
   linhaConfirmacao: {
@@ -950,8 +907,7 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     paddingHorizontal: 18,
   },
   botaoSecundarioTexto: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...tipo.apoioForte,
     color: tema.tinta,
   },
   textoPerigo: {
@@ -966,8 +922,7 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     justifyContent: 'center',
   },
   botaoPerigoTexto: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...tipo.apoioForte,
     color: tema.erro[0],
   },
   botaoOcupado: {

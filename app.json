@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "dfe47426-d5e8-4a5d-bbdc-f55c1f25c4d8"
+      }
+    },
+    "android": {
+      "package": "br.app.ergane.mobile"
+    }
+  }
+}

@@ -13,8 +13,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import Header from '../../components/Header';
-import { espaco, grade, medida, raio, tipo } from '../../../theme';
+import CabecalhoVenda from '../../components/CabecalhoVenda';
+import { espaco, grade, medida, numero, raio, tipo } from '../../../theme';
 import { useTema } from '../../ajustes/ProvedorAparencia';
 import { criarUseEstilos } from '../../hooks/useTema';
 import { formatarCentavos, formatarEntradaDinheiro } from '../../utils/dinheiro';
@@ -115,7 +115,7 @@ export default function RevisarVenda({
     if (novaForma !== 'DINHEIRO') onValorEntregue('');
   }
 
-  let rotuloConfirmar = 'Confirmar venda';
+  let rotuloConfirmar = `Confirmar venda de ${formatarCentavos(totalCentavos)}`;
   if (processando) rotuloConfirmar = 'Aguarde…';
   else if (revisaoDesatualizada) rotuloConfirmar = 'Atualizar produtos';
   else if (tentativaPendente) rotuloConfirmar = 'Verificar registro';
@@ -127,13 +127,7 @@ export default function RevisarVenda({
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Header
-          onVoltar={bloqueiaEdicao ? undefined : onVoltar}
-          onNotificationsPress={bloqueiaEdicao ? null : undefined}
-          modoVoltar
-        />
-
-        <Text accessibilityRole="header" style={styles.titulo}>Revisar venda</Text>
+        <CabecalhoVenda titulo="Revisar venda" onVoltar={onVoltar} voltarDesabilitado={bloqueiaEdicao} tema={tema} />
         <Text style={styles.subtitulo}>Confira os {quantidadeTotal} itens antes de registrar.</Text>
 
         {mensagem && (
@@ -177,7 +171,7 @@ export default function RevisarVenda({
 
         <View style={styles.cardTotal}>
           <Text style={styles.rotuloTotal}>Total da venda</Text>
-          <Text style={styles.valorTotal}>{formatarCentavos(totalCentavos)}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.valorTotal}>{formatarCentavos(totalCentavos)}</Text>
           <Text style={styles.descricaoTotal}>{quantidadeTotal} unidades na venda</Text>
         </View>
 
@@ -281,11 +275,6 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     paddingTop: espaco.x4,
     paddingBottom: espaco.x4,
   },
-  titulo: {
-    ...tipo.secao,
-    color: tema.tinta,
-    marginTop: espaco.x3,
-  },
   subtitulo: {
     ...tipo.apoio,
     color: tema.tintaSuave,
@@ -296,69 +285,69 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   removerItem: { minHeight: medida.alvoMinimo, justifyContent: 'center', alignSelf: 'flex-start' },
   botaoDesativado: { opacity: 0.5 },
   listaProdutos: {
-    gap: 10,
+    gap: espaco.x2,
   },
   cardProduto: {
     backgroundColor: tema.superficie,
-    borderRadius: 16,
-    padding: 14,
-    gap: 6,
+    borderRadius: raio.r28,
+    padding: espaco.x4,
+    gap: espaco.x2,
   },
   nomeProduto: {
-    fontSize: 14,
-    fontWeight: '600',
+    ...tipo.corpoForte,
     color: tema.tinta,
   },
   precoProduto: {
-    fontSize: 12,
+    ...tipo.apoio,
+    ...numero,
     color: tema.tintaSuave,
   },
   cardTotal: {
     backgroundColor: tema.superficie,
-    borderRadius: 17,
-    padding: 17,
-    marginTop: 18,
+    borderRadius: raio.r28,
+    padding: espaco.x4,
+    marginTop: espaco.x4,
   },
   rotuloTotal: {
-    fontSize: 12,
+    ...tipo.apoio,
     color: tema.tintaSuave,
   },
   valorTotal: {
-    fontSize: 28,
-    fontWeight: '600',
+    ...tipo.dinheiro,
     color: tema.tinta,
-    marginTop: 8,
+    marginTop: espaco.x2,
   },
   descricaoTotal: {
-    fontSize: 11,
+    ...tipo.apoio,
     color: tema.tintaFraca,
-    marginTop: 8,
+    marginTop: espaco.x2,
   },
   cardRecebimento: {
     backgroundColor: tema.superficie,
-    borderRadius: 16,
-    padding: 15,
-    marginTop: 12,
+    borderRadius: raio.r28,
+    padding: espaco.x4,
+    marginTop: espaco.x3,
   },
   tituloRecebimento: {
-    fontSize: 14,
-    fontWeight: '600',
+    ...tipo.secao,
     color: tema.tinta,
   },
   subtituloRecebimento: {
-    fontSize: 12,
+    ...tipo.apoio,
     color: tema.tintaSuave,
-    marginTop: 5,
-    marginBottom: 14,
+    marginTop: espaco.x1,
+    marginBottom: espaco.x4,
   },
   opcoesPagamento: {
     flexDirection: 'row',
-    gap: 8,
+    gap: espaco.x2,
   },
   opcaoPagamento: {
     flex: 1,
-    paddingVertical: 11,
-    borderRadius: 10,
+    minHeight: medida.chip,
+    justifyContent: 'center',
+    paddingHorizontal: espaco.x1,
+    borderRadius: raio.r20,
     backgroundColor: tema.elevada,
     alignItems: 'center',
     borderWidth: 1,
@@ -369,8 +358,7 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     borderColor: tema.selecao,
   },
   textoOpcao: {
-    fontSize: 12,
-    fontWeight: '600',
+    ...tipo.apoioForte,
     color: tema.tinta,
   },
   textoOpcaoSelecionada: {
@@ -379,27 +367,27 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   separadorDinheiro: {
     height: 1,
     backgroundColor: tema.linha,
-    marginTop: 16,
-    marginBottom: 2,
+    marginTop: espaco.x4,
+    marginBottom: espaco.x1,
   },
   // Botão Dinheiro
   opcaoDinheiro: {
     alignSelf: 'flex-start',
-    paddingVertical: 11,
-    paddingHorizontal: 22,
-    borderRadius: 10,
+    minHeight: medida.chip,
+    justifyContent: 'center',
+    paddingHorizontal: espaco.x5,
+    borderRadius: raio.pilula,
     backgroundColor: tema.elevada,
     borderWidth: 1,
     borderColor: 'transparent',
-    marginTop: 14,
+    marginTop: espaco.x4,
   },
   opcaoDinheiroAtiva: {
     backgroundColor: tema.selecao,
     borderColor: tema.selecao,
   },
   textoDinheiro: {
-    fontSize: 12,
-    fontWeight: '600',
+    ...tipo.apoioForte,
     color: tema.tinta,
   },
   textoDinheiroAtivo: {
@@ -408,18 +396,18 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
 
   // Campo Recebido
   rotuloCampo: {
-    fontSize: 12,
-    fontWeight: '600',
+    ...tipo.apoioForte,
     color: tema.tinta,
-    marginTop: 14,
-    marginBottom: 7,
+    marginTop: espaco.x4,
+    marginBottom: espaco.x2,
   },
   campoRecebido: {
     backgroundColor: tema.elevada,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    fontSize: 14,
+    minHeight: medida.campo,
+    borderRadius: raio.r26,
+    paddingHorizontal: espaco.x4,
+    ...tipo.corpo,
+    ...numero,
     color: tema.tinta,
     borderWidth: 1,
     borderColor: 'transparent',
@@ -434,23 +422,22 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 14,
-    marginBottom: 7,
+    marginTop: espaco.x4,
+    marginBottom: espaco.x2,
   },
   rotuloCampoTroco: {
-    fontSize: 12,
-    fontWeight: '600',
+    ...tipo.apoioForte,
     color: tema.tinta,
   },
   campoTroco: {
     backgroundColor: tema.sucesso[0],
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
+    borderRadius: raio.r20,
+    paddingHorizontal: espaco.x4,
+    paddingVertical: espaco.x3,
   },
   valorTroco: {
-    fontSize: 14,
-    fontWeight: '600',
+    ...tipo.corpoForte,
+    ...numero,
     color: tema.sucesso[1],
   },
 

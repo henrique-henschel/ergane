@@ -11,7 +11,12 @@ import {
     View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { espaco, grade, medida, numero, raio, tipo } from '../../../theme';
+import { useTema } from '../../ajustes/ProvedorAparencia';
+import { criarUseEstilos } from '../../hooks/useTema';
+import { formatarCentavos } from '../../utils/dinheiro';
 import CabecalhoVenda from '../../components/CabecalhoVenda';
+import { Icone } from '../acesso/componentes';
 
 const formas = [
     { rotulo: 'Pix', valor: 'PIX' },
@@ -24,9 +29,7 @@ const formas = [
 const datas = ['Hoje', 'Ontem', 'Outra data'];
 
 function preco(valor = 0) {
-    return `R$ ${Number(valor ?? 0)
-        .toFixed(2)
-        .replace('.', ',')}`;
+    return formatarCentavos(Math.round(Number(valor ?? 0) * 100));
 }
 
 function formatarCampo(valor) {
@@ -72,6 +75,8 @@ export default function InformarRecebimento({
     onRecebimentoRegistrado,
     onConfirmarRecebimento,
 }) {
+    const styles = useEstilos();
+    const tema = useTema();
     const total = Number(
         venda.totalRegistrado ?? venda.total ?? venda.valor ?? 0
     );
@@ -212,6 +217,8 @@ export default function InformarRecebimento({
                     titulo="Informar recebimento"
                     onVoltar={onVoltar}
                     alinhamento="esquerda"
+                    tema={tema}
+                    voltarDesabilitado={enviando}
                 />
 
                 <View style={styles.cartaoCliente}>
@@ -227,7 +234,7 @@ export default function InformarRecebimento({
                             {venda.itens?.[0]?.nome ?? venda.descricao ?? 'Venda'}
                         </Text>
                     </View>
-                    <Text style={styles.seloReceber}>A receber</Text>
+                    <Text maxFontSizeMultiplier={1.3} style={styles.seloReceber}>A receber</Text>
                 </View>
 
                 <Text style={styles.rotuloCampo}>Valor recebido</Text>
@@ -239,7 +246,7 @@ export default function InformarRecebimento({
                         keyboardType="decimal-pad"
                         value={valorDigitado}
                         placeholder={saldoConhecido ? undefined : 'Saldo indisponível'}
-                        placeholderTextColor="#7A7C7E"
+                        placeholderTextColor={tema.placeholder}
                         onChangeText={(texto) =>
                             setValorDigitado(formatarCampo(lerValor(texto)))
                         }
@@ -249,11 +256,13 @@ export default function InformarRecebimento({
 
                 <View style={styles.atalhosValor}>
                     <TouchableOpacity
+                        accessibilityRole="button"
                         style={styles.atalho}
                         onPress={() => definirValor(faltaAgora)}>
                         <Text style={styles.textoAtalho}>Tudo · {preco(faltaAgora)}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
+                        accessibilityRole="button"
                         style={styles.atalho}
                         onPress={() => definirValor(faltaAgora / 2)}>
                         <Text style={styles.textoAtalho}>
@@ -317,7 +326,7 @@ export default function InformarRecebimento({
                         accessibilityLabel="Data do recebimento"
                         style={styles.campoData}
                         placeholder="DD/MM/AAAA"
-                        placeholderTextColor="#7A7C7E"
+                        placeholderTextColor={tema.placeholder}
                         keyboardType="numbers-and-punctuation"
                         value={dataPersonalizada}
                         onChangeText={setDataPersonalizada}
@@ -327,12 +336,13 @@ export default function InformarRecebimento({
                 <View style={styles.resumoSaldo}>
                     <View>
                         <Text style={styles.rotuloSaldo}>Falta agora</Text>
-                        <Text style={styles.valorSaldo}>{saldoConhecido ? preco(faltaAgora) : '—'}</Text>
+                        <Text maxFontSizeMultiplier={1.3} style={styles.valorSaldo}>{saldoConhecido ? preco(faltaAgora) : '—'}</Text>
                     </View>
-                    <Text style={styles.seta}>›</Text>
+                    <Icone nome="chev" cor={tema.tintaFraca} />
                     <View style={styles.ladoDireito}>
                         <Text style={styles.rotuloSaldo}>Vai faltar</Text>
                         <Text
+                            maxFontSizeMultiplier={1.3}
                             style={[
                                 styles.valorSaldoFinal,
                                 vaiFaltar > 0 && styles.valorPendente,
@@ -343,7 +353,7 @@ export default function InformarRecebimento({
                 </View>
 
                 <View style={styles.aviso}>
-                    <Text style={styles.iconeAviso}>ⓘ</Text>
+                    <Icone nome="info" cor={tema.info[1]} />
                     <Text style={styles.textoAviso}>
                         {saldoConhecido
                             ? 'Você está declarando um pagamento feito fora do app. Ele fica marcado como “declarado”.'
@@ -375,168 +385,153 @@ export default function InformarRecebimento({
     );
 }
 
-const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F2F3F0' },
-    conteudo: { paddingHorizontal: 21, paddingTop: 10, paddingBottom: 16 },
+const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
+    container: { flex: 1, backgroundColor: tema.fundo },
+    conteudo: { paddingHorizontal: grade.margem, paddingTop: espaco.x2, paddingBottom: espaco.x4 },
     cartaoCliente: {
-        minHeight: 56,
-        marginTop: 13,
-        paddingHorizontal: 11,
-        borderRadius: 20,
+        minHeight: medida.linha,
+        marginTop: espaco.x6,
+        padding: espaco.x4,
+        borderRadius: raio.r28,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 9,
-        backgroundColor: '#FFFFFF',
+        gap: espaco.x3,
+        backgroundColor: tema.superficie,
     },
     avatar: {
-        width: 28,
-        height: 28,
-        borderRadius: 14,
+        width: medida.avatar,
+        height: medida.avatar,
+        borderRadius: raio.pilula,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#D6E6FF',
+        backgroundColor: tema.azul[0],
     },
-    avatarTexto: { color: '#1D4E89', fontSize: 9, fontWeight: '700' },
+    avatarTexto: { ...tipo.apoioForte, color: tema.azul[1] },
     dadosCliente: { minWidth: 0, flex: 1 },
-    nomeCliente: { color: '#111216', fontSize: 11, fontWeight: '700' },
-    subtituloCliente: { marginTop: 1, color: '#7A7C7E', fontSize: 9 },
+    nomeCliente: { ...tipo.corpoForte, color: tema.tinta },
+    subtituloCliente: { ...tipo.apoio, color: tema.tintaFraca },
     seloReceber: {
         overflow: 'hidden',
-        paddingHorizontal: 9,
-        paddingVertical: 5,
-        borderRadius: 16,
-        color: '#5E3391',
-        backgroundColor: '#F3ECFB',
-        fontSize: 9,
-        fontWeight: '700',
+        paddingHorizontal: espaco.x2,
+        paddingVertical: espaco.x1,
+        borderRadius: raio.pilula,
+        color: tema.info[1],
+        backgroundColor: tema.info[0],
+        ...tipo.selo,
     },
     rotuloCampo: {
-        marginTop: 15,
-        marginBottom: 5,
-        color: '#111216',
-        fontSize: 10,
-        fontWeight: '700',
+        marginTop: espaco.x6,
+        marginBottom: espaco.x2,
+        color: tema.tinta,
+        ...tipo.apoioForte,
     },
     campoValor: {
-        minHeight: 43,
-        paddingHorizontal: 13,
+        minHeight: medida.campo,
+        paddingHorizontal: espaco.x4,
         borderWidth: 1.5,
-        borderColor: '#111216',
-        borderRadius: 24,
+        borderColor: tema.tinta,
+        borderRadius: raio.r26,
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: tema.superficie,
     },
-    campoErro: { borderColor: '#C42B3F' },
+    campoErro: { borderColor: tema.textoErro },
     prefixoMoeda: {
-        marginRight: 7,
-        color: '#A4A6A6',
-        fontSize: 14,
-        fontWeight: '600',
+        marginRight: espaco.x2,
+        color: tema.tintaFraca,
+        ...tipo.secao,
     },
     inputValor: {
         flex: 1,
         padding: 0,
-        color: '#111216',
-        fontSize: 15,
-        fontWeight: '700',
+        color: tema.tinta,
+        ...tipo.secao,
+        ...numero,
     },
-    atalhosValor: { marginTop: 8, flexDirection: 'row', gap: 7 },
+    atalhosValor: { marginTop: espaco.x3, flexDirection: 'row', gap: espaco.x2 },
     atalho: {
-        minHeight: 32,
+        minHeight: medida.chip,
         flex: 1,
-        borderRadius: 18,
+        borderRadius: raio.pilula,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: tema.superficie,
     },
-    textoAtalho: { color: '#303236', fontSize: 9, fontWeight: '600' },
+    textoAtalho: { ...tipo.apoioForte, ...numero, color: tema.tinta, textAlign: 'center' },
     rotuloPergunta: {
-        marginTop: 15,
-        marginBottom: 6,
-        color: '#111216',
-        fontSize: 10,
-        fontWeight: '700',
+        marginTop: espaco.x6,
+        marginBottom: espaco.x2,
+        color: tema.tinta,
+        ...tipo.apoioForte,
     },
-    opcional: { color: '#7A7C7E', fontWeight: '400' },
+    opcional: { ...tipo.apoio, color: tema.tintaFraca },
     opcoesForma: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        gap: 6,
+        gap: espaco.x2,
     },
-    opcoesData: { flexDirection: 'row', gap: 6 },
+    opcoesData: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco.x2 },
     chip: {
-        minHeight: 31,
-        paddingHorizontal: 12,
-        borderRadius: 18,
+        minHeight: medida.chip,
+        paddingHorizontal: espaco.x4,
+        borderRadius: raio.pilula,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: tema.superficie,
     },
-    chipData: { minWidth: 62 },
-    chipAtivo: { backgroundColor: '#111216' },
-    textoChip: { color: '#34363A', fontSize: 9, fontWeight: '500' },
-    textoChipAtivo: { color: '#FFFFFF', fontWeight: '700' },
+    chipData: { minWidth: medida.botaoMedio },
+    chipAtivo: { backgroundColor: tema.selecao },
+    textoChip: { ...tipo.apoioForte, color: tema.tintaSuave },
+    textoChipAtivo: { color: tema.selecaoTexto },
     campoData: {
-        minHeight: 39,
-        marginTop: 8,
-        paddingHorizontal: 12,
-        borderRadius: 14,
-        backgroundColor: '#FFFFFF',
-        color: '#111216',
-        fontSize: 12,
+        minHeight: medida.campo,
+        marginTop: espaco.x2,
+        paddingHorizontal: espaco.x4,
+        borderRadius: raio.r26,
+        backgroundColor: tema.superficie,
+        color: tema.tinta,
+        ...tipo.corpo,
+        ...numero,
     },
     resumoSaldo: {
-        minHeight: 52,
-        marginTop: 16,
-        paddingHorizontal: 12,
-        borderRadius: 18,
+        minHeight: medida.linha,
+        marginTop: espaco.x8,
+        padding: espaco.x4,
+        borderRadius: raio.r28,
         flexDirection: 'row',
+        justifyContent: 'space-between',
         alignItems: 'center',
-        backgroundColor: '#FFFFFF',
+        gap: espaco.x1,
+        backgroundColor: tema.superficie,
     },
-    rotuloSaldo: { color: '#7A7C7E', fontSize: 9 },
-    valorSaldo: {
-        color: '#111216',
-        fontSize: 14,
-        lineHeight: 18,
-        fontWeight: '700',
-    },
-    seta: { flex: 1, color: '#7A7C7E', fontSize: 23, textAlign: 'center' },
+    rotuloSaldo: { ...tipo.apoio, color: tema.tintaFraca },
+    valorSaldo: { ...tipo.secao, ...numero, color: tema.tinta },
     ladoDireito: { alignItems: 'flex-end' },
-    valorSaldoFinal: {
-        color: '#16733A',
-        fontSize: 14,
-        lineHeight: 18,
-        fontWeight: '700',
-    },
-    valorPendente: { color: '#7A4200' },
+    valorSaldoFinal: { ...tipo.secao, ...numero, color: tema.sucesso[1] },
+    valorPendente: { color: tema.atencao[1] },
     aviso: {
-        minHeight: 50,
-        marginTop: 10,
-        paddingHorizontal: 11,
-        paddingVertical: 9,
-        borderRadius: 16,
+        marginTop: espaco.x4,
+        padding: espaco.x4,
+        borderRadius: raio.r20,
         flexDirection: 'row',
         alignItems: 'flex-start',
-        gap: 8,
-        backgroundColor: '#F3ECFB',
+        gap: espaco.x3,
+        backgroundColor: tema.info[0],
     },
-    iconeAviso: { color: '#5E3391', fontSize: 15, fontWeight: '700' },
-    textoAviso: { flex: 1, color: '#5E3391', fontSize: 9, lineHeight: 13 },
+    textoAviso: { ...tipo.apoio, flex: 1, color: tema.info[1] },
     rodape: {
-        paddingHorizontal: 21,
-        paddingTop: 8,
-        paddingBottom: 11,
-        backgroundColor: '#F2F3F0',
+        paddingHorizontal: grade.margem,
+        paddingTop: espaco.x2,
+        paddingBottom: espaco.x4,
+        backgroundColor: tema.fundo,
     },
     botaoConfirmar: {
-        minHeight: 45,
-        borderRadius: 24,
+        minHeight: medida.botao,
+        borderRadius: raio.pilula,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#111216',
+        backgroundColor: tema.cta,
     },
     botaoDesativado: { opacity: 0.45 },
-    textoBotao: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
-});
+    textoBotao: { ...tipo.corpoForte, color: tema.ctaTexto },
+}));

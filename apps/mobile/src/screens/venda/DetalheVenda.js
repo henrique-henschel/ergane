@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
     Alert,
     Linking,
     Platform,
+    Pressable,
     ScrollView,
     Share,
     StyleSheet,
@@ -15,6 +16,9 @@ import { espaco, grade, medida, numero, raio, tipo } from '../../../theme';
 import CabecalhoVenda from '../../components/CabecalhoVenda';
 import LocalizacaoDaVenda from '../../components/LocalizacaoDaVenda';
 import { criarUseEstilos, useTema } from '../../hooks/useTema';
+import { paraCentavos } from '../../utils/dinheiro';
+import { Icone } from '../acesso/componentes';
+import CancelarVenda from './CancelarVenda';
 
 function formatarPreco(valor = 0) {
     return `R$ ${Number(valor ?? 0)
@@ -79,6 +83,8 @@ export default function DetalheVenda({
 }) {
     const tema = useTema();
     const styles = useEstilos();
+    const [cancelando, setCancelando] = useState(false);
+    const [erroRecibo, setErroRecibo] = useState(null);
     const { bottom } = useSafeAreaInsets();
     const total = Number(
         venda.totalRegistrado ?? venda.total ?? venda.valor ?? 0
@@ -107,15 +113,19 @@ export default function DetalheVenda({
     );
 
     async function compartilhar() {
-        if (onCompartilhar) {
-            onCompartilhar(venda);
-            return;
+        setErroRecibo(null);
+        try {
+            if (onCompartilhar) {
+                await onCompartilhar(venda);
+                return;
+            }
+            await Share.share({
+                title: `Venda #${identificador}`,
+                message: `Venda #${identificador} · ${formatarPreco(total)}`,
+            });
+        } catch {
+            setErroRecibo('Não foi possível compartilhar o recibo neste dispositivo.');
         }
-
-        await Share.share({
-            title: `Venda #${identificador}`,
-            message: `Venda #${identificador} · ${formatarPreco(total)}`,
-        });
     }
 
     return (
@@ -232,6 +242,14 @@ export default function DetalheVenda({
                         ultimo
                     />
                 </View>
+                <Text style={styles.tituloSecao}>Ações</Text>
+                <View style={styles.cardItens}>
+                    <AcaoVenda icone="share" rotulo="Enviar recibo" onPress={compartilhar} />
+                    {!vendaCancelada && (
+                        <AcaoVenda icone="close" rotulo="Cancelar venda" onPress={() => setCancelando(true)} destrutiva />
+                    )}
+                </View>
+                {erroRecibo && <Text accessibilityLiveRegion="polite" style={[tipo.apoio, styles.erro]}>{erroRecibo}</Text>}
                 <View style={styles.localizacao}>
                     <LocalizacaoDaVenda
                         registrada={Boolean(venda.localizacao)}
@@ -256,7 +274,29 @@ export default function DetalheVenda({
                     <Text style={styles.textoBotao}>Informar recebimento</Text>
                 </TouchableOpacity>
             </View>
+            {cancelando && (
+                <CancelarVenda
+                    numeroVenda={identificador}
+                    recebidoCentavos={paraCentavos(recebidoApi)}
+                    onFechar={() => setCancelando(false)}
+                />
+            )}
         </View>
+    );
+}
+
+function AcaoVenda({ icone, rotulo, onPress, destrutiva = false }) {
+    const tema = useTema();
+    const styles = useEstilos();
+    const [fundo, tinta] = destrutiva ? tema.erro : [tema.preenchimento, tema.tinta];
+    return (
+        <Pressable accessibilityRole="button" onPress={onPress} style={[styles.linhaItem, destrutiva && styles.separador]}>
+            <View style={[styles.iconePagamento, { backgroundColor: fundo }]}>
+                <Icone nome={icone} cor={tinta} />
+            </View>
+            <Text style={[tipo.corpoForte, styles.dadosItem, { color: tinta }]}>{rotulo}</Text>
+            <Icone nome="chev" cor={tema.tintaFraca} />
+        </Pressable>
     );
 }
 
@@ -283,6 +323,7 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     container: { flex: 1, backgroundColor: tema.fundo },
     conteudo: { paddingHorizontal: grade.margem, paddingTop: espaco.x2, paddingBottom: espaco.x4 },
     localizacao: { marginTop: grade.secaoTopo },
+    erro: { marginTop: espaco.x2, color: tema.textoErro },
     cartaoVenda: {
         minHeight: 176,
         marginTop: espaco.x6,

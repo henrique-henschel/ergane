@@ -6,6 +6,7 @@ import { FILTROS_PRODUTOS_INICIAIS } from '../utils/filtrosProdutos';
 import { novaChaveOperacao } from '../services/produtos';
 import { calcularTotalVenda, atualizarItensDaVenda } from '../services/catalogoVenda';
 import { criarRegistroVenda, exigeRevisarCatalogo } from '../services/vendas';
+import { paraCentavos } from '../utils/dinheiro';
 
 const ContextoNegocio = createContext(null);
 const somConfirmacaoVenda = require('../../assets/venda-confirmada.wav');
@@ -124,7 +125,18 @@ export function ProvedorNegocio({ children }) {
         }));
         const registrada = await registroVenda.confirmar(itens, formaPagamento, localizacao);
         if (!registrada) return null;
-        setVendaRegistrada(registrada);
+        const entregueCentavos = Number(valorEntregue.replace(/\D/g, ''));
+        const totalRegistradoCentavos = paraCentavos(registrada.totalRegistrado);
+        const trocoCentavos = formaPagamento === 'DINHEIRO' && valorEntregue
+          && Number.isSafeInteger(entregueCentavos) && entregueCentavos >= totalRegistradoCentavos
+          ? entregueCentavos - totalRegistradoCentavos
+          : null;
+        setVendaRegistrada({
+          ...registrada,
+          confirmadaEm: new Date(),
+          trocoCentavos,
+          entregueCentavos: trocoCentavos === null ? null : entregueCentavos,
+        });
         setCarrinho([]);
         setFormaPagamento(undefined);
         setValorEntregue('');
@@ -151,6 +163,7 @@ export function ProvedorNegocio({ children }) {
   }
 
   function iniciarNovaVenda() {
+    setVendaRegistrada(null);
     setCarrinho([]);
     setFormaPagamento(undefined);
     setValorEntregue('');

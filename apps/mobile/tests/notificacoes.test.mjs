@@ -33,6 +33,15 @@ test('a confirmação offline não pede permissão e exige venda e operação co
   assert.deepEqual(chamadas, ['sincronizacao-vendas']);
 });
 
+test('a simulação de desenvolvedor usa canal próprio e permite o banner nativo', async () => {
+  const { entrega, chamadas } = cenario();
+  assert.equal(await entrega.publicarTeste('teste-1'), 'publicada');
+  assert.deepEqual(chamadas.slice(0, 2), ['teste-desenvolvedor', 'pedir']);
+  assert.equal(chamadas[2].trigger.channelId, 'teste-desenvolvedor');
+  assert.equal(chamadas[2].content.sound, 'default');
+  assert.equal(chamadas[2].content.data.testeDesenvolvedor, true);
+});
+
 test('consolida tentativas simultâneas e usa canal próprio para a venda sincronizada', async () => {
   const { entrega, chamadas } = cenario({ consultarPermissao: async () => ({ granted: true }) });
   const confirmacao = { operacaoId: 'op-1', vendaId: 'v-1' };
