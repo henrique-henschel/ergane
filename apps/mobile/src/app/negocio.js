@@ -45,13 +45,6 @@ export default function Negocio() {
           <Text accessibilityRole="header" numberOfLines={2} style={[tipo.corpoForte, styles.nome, { color: tema.tinta }]}>
             {sessao.conta?.nome}
           </Text>
-          {sessao.podeAtivarBiometria && !sessao.biometriaAtiva && (
-            <Pressable accessibilityRole="button" disabled={Boolean(acao)}
-              accessibilityState={{ disabled: Boolean(acao), busy: acao === 'biometria' }}
-              onPress={() => executar('biometria', sessao.ativarBiometria)} style={styles.acao}>
-              <Text style={[tipo.apoioForte, { color: tema.tinta }]}>Ativar biometria</Text>
-            </Pressable>
-          )}
           <Pressable accessibilityRole="button" disabled={Boolean(acao)}
             accessibilityState={{ disabled: Boolean(acao), busy: acao === 'sair' }}
             onPress={() => executar('sair', sessao.sair)} style={styles.acao}>
