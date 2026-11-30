@@ -99,4 +99,16 @@ public class AcompanhamentoQuantidade {
         this.dataReferencia = dataReferencia;
     }
 
+    /**
+     * Subtrai a quantidade vendida do saldo de referência.
+     * Só atualiza se o acompanhamento estiver habilitado e o saldo for conhecido (não nulo).
+     */
+    public void subtrairDoSaldo(BigDecimal quantidade, LocalDate dataMovimentacao) {
+        if (!this.habilitado || this.saldoReferencia == null) {
+            return;
+        }
+        this.saldoReferencia = this.saldoReferencia.subtract(quantidade);
+        this.dataReferencia = dataMovimentacao;
+    }
+
 }

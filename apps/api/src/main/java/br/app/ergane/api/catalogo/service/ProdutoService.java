@@ -88,6 +88,29 @@ public class ProdutoService {
                 .collect(Collectors.toMap(Produto::getId, produto -> produto));
     }
 
+    /**
+     * Subtrai as quantidades vendidas do saldo de referência de cada produto.
+     * Só afeta produtos com acompanhamento habilitado e saldo conhecido.
+     * Deve ser chamado dentro da mesma transação que registra a venda.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void baixarEstoque(Map<UUID, BigDecimal> quantidadesPorProduto) {
+        if (quantidadesPorProduto.isEmpty()) {
+            return;
+        }
+        UUID contaId = contextoConta.getContaId();
+        LocalDate hoje = LocalDate.now();
+        List<AcompanhamentoQuantidade> acompanhamentos = acompanhamentoRepository
+                .findAllByContaIdAndProdutoIdIn(contaId, quantidadesPorProduto.keySet());
+        for (AcompanhamentoQuantidade acompanhamento : acompanhamentos) {
+            BigDecimal quantidade = quantidadesPorProduto.get(acompanhamento.getProdutoId());
+            if (quantidade != null) {
+                acompanhamento.subtrairDoSaldo(quantidade, hoje);
+            }
+        }
+        acompanhamentoRepository.flush();
+    }
+
     /** UC04: detalhe do produto com a situação da quantidade; arquivados também são consultáveis. */
     @Transactional(readOnly = true)
     public ProdutoResponse detalhar(UUID id) {
