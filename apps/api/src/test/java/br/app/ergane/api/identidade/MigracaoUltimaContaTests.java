@@ -41,7 +41,7 @@ class MigracaoUltimaContaTests {
                     VALUES (?, ?, ?, ?, now(), now() + interval '1 day', now() + interval '2 days', ?)
                     """.formatted(schema), sessao, usuario, UUID.randomUUID(), "0".repeat(64), contaAtiva);
 
-            Flyway flyway = Flyway.configure().dataSource(fonte).defaultSchema(schema).load();
+            Flyway flyway = Flyway.configure().dataSource(fonte).defaultSchema(schema).target("26").load();
             assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
             flyway.validate();
 

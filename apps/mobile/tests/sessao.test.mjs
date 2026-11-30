@@ -36,7 +36,7 @@ function prepararSessao({ modoInicial = 'senha', apiExtra = {}, ler, verificarBi
   };
   const armazenamento = {
     modo: async () => modo,
-    ler: ler ?? (async () => registro),
+    ler: async (tipo) => ler ? ler(tipo, registro) : registro,
     gravar: async (novoModo, novoRegistro) => {
       modo = novoModo;
       registro = novoRegistro;
@@ -145,6 +145,37 @@ test('desbloqueio confirma a seleção com o servidor e o retorno ao app volta a
   await sessao.voltarAoApp();
   assert.equal(sessao.obterEstado().estado, 'bloqueado');
   assert.equal(sessao.obterEstado().conta, null);
+});
+
+test('desativar biometria exige leitura protegida e preserva o acesso quando confirmada', async () => {
+  const leituras = [];
+  let cancelar = false;
+  const { sessao, armazenamento, renovacoes } = prepararSessao({
+    modoInicial: 'biometria',
+    ler: async (tipo, registro) => {
+      leituras.push(tipo);
+      if (cancelar) throw new Error('Cancelado no dispositivo');
+      return registro;
+    },
+  });
+  await sessao.iniciar();
+  await sessao.desbloquear();
+  assert.equal(sessao.obterEstado().biometriaAtiva, true);
+
+  cancelar = true;
+  await assert.rejects(sessao.desativarBiometria(), /não foi possível confirmar/i);
+  assert.equal(await armazenamento.modo(), 'biometria');
+  assert.equal(sessao.obterEstado().biometriaAtiva, true);
+  assert.equal(sessao.obterEstado().estado, 'autorizado');
+
+  cancelar = false;
+  await sessao.desativarBiometria();
+  assert.deepEqual(leituras, ['biometria', 'biometria', 'biometria']);
+  assert.deepEqual(renovacoes, ['refresh-original']);
+  assert.equal(await armazenamento.modo(), 'senha');
+  assert.equal((await armazenamento.ler('senha')).refreshToken, credenciais.refreshToken);
+  assert.equal(sessao.obterEstado().biometriaAtiva, false);
+  assert.equal(sessao.obterEstado().conta.contaId, contaAutorizada.contaId);
 });
 
 test('toques simultâneos para restaurar sessão compartilham uma renovação', async () => {
@@ -309,6 +340,36 @@ test('refresh recusado durante uma requisição encerra a sessão local', async 
   await assert.rejects(sessao.requisitar('/api/categorias'), { status: 401 });
   assert.equal(sessao.obterEstado().estado, 'visitante');
   assert.equal(await armazenamento.modo(), null);
+});
+
+test('senha de confirmação incorreta não renova nem encerra a sessão válida', async () => {
+  const chamadas = [];
+  const { sessao, armazenamento, renovacoes } = prepararSessao({
+    apiExtra: {
+      requisitar: async (token, caminho) => {
+        chamadas.push({ token, caminho });
+        if (caminho.endsWith('/revogar')) {
+          throw Object.assign(new Error('Senha de confirmação incorreta.'), {
+            status: 401, codigo: 'SENHA_CONFIRMACAO_INVALIDA',
+          });
+        }
+        return [];
+      },
+    },
+  });
+  await sessao.iniciar();
+
+  await assert.rejects(sessao.requisitar('/api/sessoes/outra/revogar', {
+    metodo: 'POST', corpo: { senha: 'incorreta' },
+  }), { status: 401, codigo: 'SENHA_CONFIRMACAO_INVALIDA' });
+  assert.equal(sessao.obterEstado().estado, 'autorizado');
+  assert.equal((await armazenamento.ler()).refreshToken, credenciais.refreshToken);
+  assert.deepEqual(await sessao.requisitar('/api/sessoes'), []);
+  assert.deepEqual(renovacoes, ['refresh-original']);
+  assert.deepEqual(chamadas, [
+    { token: credenciais.accessToken, caminho: '/api/sessoes/outra/revogar' },
+    { token: credenciais.accessToken, caminho: '/api/sessoes' },
+  ]);
 });
 
 test('sem negócio selecionado a requisição é recusada sem chamar a API', async () => {

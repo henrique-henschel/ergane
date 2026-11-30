@@ -36,6 +36,10 @@ public class Conta {
     }
 
     public Conta(String nome) {
+        renomear(nome);
+    }
+
+    public void renomear(String nome) {
         if (nome == null || nome.isBlank()) {
             throw new IllegalArgumentException("O nome da conta é obrigatório.");
         }

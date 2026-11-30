@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { router, Stack } from 'expo-router';
-import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { espaco, temaAtual, tipo } from '../../../theme';
+import { espaco, tipo } from '../../../theme';
+import { useTema } from '../../ajustes/ProvedorAparencia';
 import { useSessao } from '../../auth/ProvedorSessao';
 import { useMovimentoReduzido } from '../../hooks/useMovimentoReduzido';
 import { ProvedorNegocio } from '../../negocio/ProvedorNegocio';
@@ -13,7 +14,7 @@ export const unstable_settings = { initialRouteName: '(abas)/produtos/index' };
 export default function LayoutNegocio() {
   const sessao = useSessao();
   const contaId = sessao.conta?.contaId;
-  const tema = temaAtual(useColorScheme());
+  const tema = useTema();
   const movimentoReduzido = useMovimentoReduzido();
   const { top, left, right } = useSafeAreaInsets();
   const [acao, definirAcao] = useState(null);
@@ -39,18 +40,10 @@ export default function LayoutNegocio() {
         </View>
       )}
       <View style={[styles.tela, sessao.revalidando && styles.oculto]}>
-        {/* Temporário: conta, biometria, sair e trocar negócio vão para Ajustes (7.1) quando ela existir. */}
         <View style={styles.cabecalho}>
           <Text accessibilityRole="header" numberOfLines={2} style={[tipo.corpoForte, styles.nome, { color: tema.tinta }]}>
             {sessao.conta?.nome}
           </Text>
-          {sessao.podeAtivarBiometria && !sessao.biometriaAtiva && (
-            <Pressable accessibilityRole="button" disabled={Boolean(acao)}
-              accessibilityState={{ disabled: Boolean(acao), busy: acao === 'biometria' }}
-              onPress={() => executar('biometria', sessao.ativarBiometria)} style={styles.acao}>
-              <Text style={[tipo.apoioForte, { color: tema.tinta }]}>Ativar biometria</Text>
-            </Pressable>
-          )}
           <Pressable accessibilityRole="button" disabled={Boolean(acao)}
             accessibilityState={{ disabled: Boolean(acao), busy: acao === 'sair' }}
             onPress={() => executar('sair', sessao.sair)} style={styles.acao}>

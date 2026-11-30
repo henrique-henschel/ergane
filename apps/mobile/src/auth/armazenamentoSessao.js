@@ -37,12 +37,26 @@ export function criarArmazenamentoSessao() {
       }
 
       const modoAnterior = await modo();
-      await SecureStore.setItemAsync(chaves[tipo], JSON.stringify(registro), opcoes[tipo]);
+      const dados = JSON.stringify(registro);
+      await SecureStore.setItemAsync(chaves[tipo], dados, opcoes[tipo]);
       if (modoAnterior === tipo) return;
 
       // Só anunciamos o modo biométrico depois de remover a cópia sem biometria.
-      if (modoAnterior) await SecureStore.deleteItemAsync(chaves[modoAnterior], opcoes[modoAnterior]);
-      await SecureStore.setItemAsync(chaveModo, tipo, dispositivo);
+      let removeuAnterior = false;
+      try {
+        if (modoAnterior) {
+          await SecureStore.deleteItemAsync(chaves[modoAnterior], opcoes[modoAnterior]);
+          removeuAnterior = true;
+        }
+        await SecureStore.setItemAsync(chaveModo, tipo, dispositivo);
+      } catch (erro) {
+        // Em caso de falha, descarte a cópia nova, inclusive quando ela não exige biometria.
+        await SecureStore.deleteItemAsync(chaves[tipo], opcoes[tipo]).catch(() => {});
+        if (removeuAnterior) {
+          await SecureStore.setItemAsync(chaves[modoAnterior], dados, opcoes[modoAnterior]).catch(() => {});
+        }
+        throw erro;
+      }
     },
     async limpar() {
       registroTemporario = null;

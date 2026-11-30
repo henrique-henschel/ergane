@@ -19,8 +19,9 @@ export default function RotaProdutos() {
       onNovoProduto={() => router.push('/produtos/novo')}
       onAbrirCategorias={() => router.push('/categorias')}
       onNavegar={(aba) => {
-        // Início, Análises e Ajustes ainda não existem no V4 implementado; Vender abre em tela cheia.
         if (aba === 'vender') router.push('/vender');
+        if (aba === 'ajustes') router.push('/ajustes');
+        if (aba === 'historicoVendas') router.push('/historico');
       }}
     />
   );

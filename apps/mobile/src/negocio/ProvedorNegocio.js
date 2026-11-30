@@ -1,11 +1,14 @@
 import { createContext, useCallback, useContext, useRef, useState } from 'react';
+import { useAudioPlayer } from 'expo-audio';
 import { useSessao } from '../auth/ProvedorSessao';
+import { usePreferenciasVendas } from '../ajustes/ProvedorAparencia';
 import { FILTROS_PRODUTOS_INICIAIS } from '../utils/filtrosProdutos';
 import { novaChaveOperacao } from '../services/produtos';
 import { calcularTotalVenda, atualizarItensDaVenda } from '../services/catalogoVenda';
 import { criarRegistroVenda, exigeRevisarCatalogo } from '../services/vendas';
 
 const ContextoNegocio = createContext(null);
+const somConfirmacaoVenda = require('../../assets/venda-confirmada.wav');
 
 /**
  * Estado que vive enquanto um negócio está selecionado: filtros, carrinho da venda e o último
@@ -19,6 +22,8 @@ export function ProvedorNegocio({ children }) {
     (caminho, opcoes) => requisitar(caminho, { ...opcoes, contaEsperada: contaId }),
     [requisitar, contaId]
   );
+  const preferencias = usePreferenciasVendas(contaId)?.valores;
+  const audio = useAudioPlayer(preferencias?.somVenda ? somConfirmacaoVenda : null);
 
   // UC04 CA3: filtros de Produtos sobrevivem à ida ao detalhe e à volta.
   const [filtrosProdutos, setFiltrosProdutos] = useState(FILTROS_PRODUTOS_INICIAIS);
@@ -33,7 +38,10 @@ export function ProvedorNegocio({ children }) {
   const [mensagemVenda, setMensagemVenda] = useState(null);
   const [vendaRegistrada, setVendaRegistrada] = useState(null);
   const [carrinho, setCarrinho] = useState([]);
-  const [formaPagamento, setFormaPagamento] = useState(null);
+  const [pagamentoEscolhido, setFormaPagamento] = useState(undefined);
+  const formaPagamento = pagamentoEscolhido === undefined
+    ? preferencias?.pagamentoPadrao ?? null
+    : pagamentoEscolhido;
   const [valorEntregue, setValorEntregue] = useState('');
   const totalCentavos = calcularTotalVenda(carrinho);
 
@@ -118,8 +126,11 @@ export function ProvedorNegocio({ children }) {
         if (!registrada) return null;
         setVendaRegistrada(registrada);
         setCarrinho([]);
-        setFormaPagamento(null);
+        setFormaPagamento(undefined);
         setValorEntregue('');
+        if (preferencias?.somVenda) {
+          Promise.resolve().then(() => audio.seekTo(0)).then(() => audio.play()).catch(() => {});
+        }
         return registrada;
       } catch (erro) {
         if (exigeRevisarCatalogo(erro)) {
@@ -141,7 +152,7 @@ export function ProvedorNegocio({ children }) {
 
   function iniciarNovaVenda() {
     setCarrinho([]);
-    setFormaPagamento(null);
+    setFormaPagamento(undefined);
     setValorEntregue('');
     setMensagemVenda(null);
   }

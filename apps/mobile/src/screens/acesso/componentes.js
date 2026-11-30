@@ -9,16 +9,16 @@ import {
   Text,
   TextInput,
   View,
-  useColorScheme,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { acesso, espaco, grade, marca, medida, raio, temaAtual, tipo } from '../../../theme';
+import { acesso, espaco, grade, marca, medida, raio, tipo } from '../../../theme';
+import { useTema } from '../../ajustes/ProvedorAparencia';
 import { ICONES_PRODUTO, ICONES_UI } from './icones';
 
 export function useTemaAcesso() {
-  return temaAtual(useColorScheme());
+  return useTema();
 }
 
 export function useOperacao() {

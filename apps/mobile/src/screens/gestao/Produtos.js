@@ -19,7 +19,7 @@ import {
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 
-import { SELOS, sombra } from '../../../theme';
+import { SELOS, grade, sombra } from '../../../theme';
 import { useSessao } from '../../auth/ProvedorSessao';
 import { criarUseEstilos, useTema } from '../../hooks/useTema';
 import { listarCategorias } from '../../services/categorias';
@@ -441,7 +441,7 @@ function IconeVoltar({ cor }) {
 }
 
 // UC04: estado vazio do catálogo (negócio ainda sem produtos), conforme o protótipo
-function CatalogoVazio({ onVoltar, onCadastrar, fontRegular, fontSemiBold, fontBold }) {
+function CatalogoVazio({ onVoltar, onCadastrar, onNavegar, fontRegular, fontMedium, fontSemiBold, fontBold }) {
   const tema = useTema();
   const styles = useEstilos();
   return (
@@ -509,18 +509,19 @@ function CatalogoVazio({ onVoltar, onCadastrar, fontRegular, fontSemiBold, fontB
           </Text>
         </TouchableOpacity>
       </ScrollView>
+      <BarraNavegacaoFlutuante onNavegar={onNavegar} fontMedium={fontMedium} fontSemiBold={fontSemiBold} />
     </SafeAreaView>
   );
 }
 
-function BarraNavegacaoFlutuante({ abaAtiva = 'produtos', onNavegar, fontMedium, fontSemiBold }) {
+export function BarraNavegacaoFlutuante({ abaAtiva = 'produtos', onNavegar, fontMedium, fontSemiBold }) {
   const tema = useTema();
   const styles = useEstilos();
   const abas = [
     { id: 'inicio', rotulo: 'Início' },
     { id: 'vender', rotulo: 'Vender' },
     { id: 'produtos', rotulo: 'Produtos' },
-    { id: 'analises', rotulo: 'Análises' },
+    { id: 'historicoVendas', rotulo: 'Histórico' },
     { id: 'ajustes', rotulo: 'Ajustes' },
   ];
 
@@ -529,7 +530,7 @@ function BarraNavegacaoFlutuante({ abaAtiva = 'produtos', onNavegar, fontMedium,
     if (id === 'inicio') return <IconeNavInicio cor={cor} />;
     if (id === 'vender') return <IconeNavVender cor={cor} />;
     if (id === 'produtos') return <IconeCaixa cor={cor} tamanho={18} />;
-    if (id === 'analises') return <IconeNavAnalises cor={cor} />;
+    if (id === 'historicoVendas') return <IconeNavAnalises cor={cor} />;
     return <IconeNavAjustes cor={cor} fundo={ativo ? tema.destaque : tema.superficie} />;
   }
 
@@ -542,6 +543,8 @@ function BarraNavegacaoFlutuante({ abaAtiva = 'produtos', onNavegar, fontMedium,
             <TouchableOpacity
               key={aba.id}
               activeOpacity={0.8}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: ativo }}
               style={[styles.dockItem, ativo && styles.dockItemAtivo]}
               onPress={() => onNavegar && onNavegar(aba.id)}
             >
@@ -706,7 +709,9 @@ export default function Produtos({
       <CatalogoVazio
         onVoltar={onVoltarVazio}
         onCadastrar={onNovoProduto}
+        onNavegar={onNavegar}
         fontRegular={fontRegular}
+        fontMedium={fontMedium}
         fontSemiBold={fontSemiBold}
         fontBold={fontBold}
       />
@@ -1264,7 +1269,7 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     flexGrow: 1,
     paddingHorizontal: 18,
     paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 14,
-    paddingBottom: 32,
+    paddingBottom: grade.rodapeComNav,
   },
   vazioTopo: {
     flexDirection: 'row',

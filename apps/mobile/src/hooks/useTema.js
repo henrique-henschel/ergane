@@ -1,9 +1,9 @@
-import { useColorScheme } from 'react-native';
-import { temaAtual, temas } from '../../theme';
+import { temas } from '../../theme';
+import { useTema as useAparenciaTema } from '../ajustes/ProvedorAparencia';
 
-/** Tokens de cor do tema do sistema (claro ou escuro). */
+/** Tokens de cor da aparência selecionada (ou do sistema). */
 export function useTema() {
-  return temaAtual(useColorScheme());
+  return useAparenciaTema();
 }
 
 /**

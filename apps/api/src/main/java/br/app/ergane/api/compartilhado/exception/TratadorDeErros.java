@@ -3,6 +3,7 @@ package br.app.ergane.api.compartilhado.exception;
 import br.app.ergane.api.identidade.exception.AutenticacaoIndisponivelException;
 import br.app.ergane.api.identidade.exception.FalhaAutenticacaoException;
 import br.app.ergane.api.identidade.exception.LoginBloqueadoException;
+import br.app.ergane.api.identidade.exception.SenhaConfirmacaoInvalidaException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -34,6 +35,14 @@ public class TratadorDeErros {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.PRAGMA, "no-cache")
                 .body(ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage()));
+    }
+
+    @ExceptionHandler(SenhaConfirmacaoInvalidaException.class)
+    public ResponseEntity<ProblemDetail> senhaConfirmacaoInvalida(SenhaConfirmacaoInvalidaException ex) {
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
+        problema.setProperty("codigo", "SENHA_CONFIRMACAO_INVALIDA");
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.PRAGMA, "no-cache").body(problema);
     }
 
     @ExceptionHandler(LoginBloqueadoException.class)

@@ -1,0 +1,19 @@
+export function criarApiAjustes(requisitar, contaId) {
+  const conta = `/api/contas/${encodeURIComponent(contaId)}`;
+  const chamar = (caminho, opcoes) => requisitar(caminho, { ...opcoes, contaEsperada: contaId });
+  const salvar = (caminho, corpo) => chamar(caminho, { metodo: 'PUT', corpo });
+  const revogar = (caminho, senha) => chamar(caminho, { metodo: 'POST', corpo: { senha } });
+
+  return {
+    perfil: () => chamar('/api/perfil'),
+    salvarPerfil: (nome) => salvar('/api/perfil', { nome }),
+    conta: () => chamar(conta),
+    salvarConta: (nome) => salvar(conta, { nome }),
+    equipe: () => chamar(`${conta}/acessos`),
+    removerAcesso: (id, senha) => revogar(`${conta}/acessos/${encodeURIComponent(id)}/revogar`, senha),
+    dispositivos: () => chamar('/api/sessoes'),
+    removerSessao: (id, senha) => revogar(`/api/sessoes/${encodeURIComponent(id)}/revogar`, senha),
+    metaDia: () => chamar('/api/vendas/metas/diaria'),
+    salvarMetaDia: (dados) => salvar('/api/vendas/metas/diaria', dados),
+  };
+}

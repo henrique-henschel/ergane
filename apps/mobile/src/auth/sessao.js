@@ -1,5 +1,6 @@
 const prazoSenha = 30 * 24 * 60 * 60 * 1000;
 const margemAccessToken = 15000;
+const senhaDeConfirmacaoInvalida = (erro) => erro.codigo === 'SENHA_CONFIRMACAO_INVALIDA';
 
 export function criarSessao({ api, armazenamento, verificarBiometria, agora = Date.now }) {
   let estado = {
@@ -128,7 +129,7 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
       try {
         return await requisicao(credenciais.accessToken);
       } catch (erro) {
-        if (erro.status !== 401) throw erro;
+        if (erro.status !== 401 || senhaDeConfirmacaoInvalida(erro)) throw erro;
       }
     }
     await renovar();
@@ -246,6 +247,22 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
     });
   }
 
+  function requisitarAutenticado(nome, requisicao, contaEsperada) {
+    if (estado.estado !== 'autorizado') return Promise.reject(semNegocioAutorizado());
+    return executar(`${nome}:${++requisicoes}`, async () => {
+      if (estado.estado !== 'autorizado') throw semNegocioAutorizado();
+      if (contaEsperada && contaEsperada !== estado.conta?.contaId) {
+        throw new Error('A conta ativa foi alterada. Abra o negócio para continuar.');
+      }
+      try {
+        return await comToken(requisicao);
+      } catch (erro) {
+        if (erro.status === 401 && !senhaDeConfirmacaoInvalida(erro)) await limparSessao(erro);
+        throw erro;
+      }
+    });
+  }
+
   return {
     obterEstado: () => estado,
     inscrever(ouvinte) {
@@ -267,19 +284,16 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
     // Chamada autenticada à API no negócio selecionado. Passa pela mesma fila das demais operações,
     // então a renovação do token nunca corre em paralelo; sessão expirada volta para o login.
     requisitar(caminho, opcoes) {
-      if (estado.estado !== 'autorizado') return Promise.reject(semNegocioAutorizado());
-      return executar(`requisitar:${++requisicoes}`, async () => {
-        if (estado.estado !== 'autorizado') throw semNegocioAutorizado();
-        if (opcoes?.contaEsperada && opcoes.contaEsperada !== estado.conta?.contaId) {
-          throw new Error('A conta ativa foi alterada. Abra o negócio para continuar.');
-        }
-        try {
-          return await comToken((token) => api.requisitar(token, caminho, opcoes));
-        } catch (erro) {
-          if (erro.status === 401) await limparSessao(erro);
-          throw erro;
-        }
-      });
+      return requisitarAutenticado('requisitar', (token) => api.requisitar(token, caminho, opcoes), opcoes?.contaEsperada);
+    },
+    consultarVendas(filtros) {
+      return requisitarAutenticado('consultarVendas', (token) => api.listarVendas(token, filtros));
+    },
+    detalharVenda(vendaId) {
+      return requisitarAutenticado('detalharVenda', (token) => api.detalharVenda(token, vendaId));
+    },
+    registrarRecebimento(dados) {
+      return requisitarAutenticado('registrarRecebimento', (token) => api.registrarRecebimento(token, dados));
     },
     cadastrar(dados) {
       return executar('cadastrar', async () => {
@@ -370,6 +384,26 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
           throw new Error('Não foi possível ativar a biometria. Tente de novo.');
         }
         modo = 'biometria';
+        publicar(estado.estado, estado);
+      });
+    },
+    desativarBiometria() {
+      return executar('desativarBiometria', async () => {
+        if (estado.estado !== 'autorizado' || modo !== 'biometria' || !registroValido(registro)) return;
+        gravandoBiometria = true;
+        try {
+          // A leitura exige autenticação nativa antes de mover a credencial ao modo senha.
+          const confirmacao = await armazenamento.ler('biometria');
+          if (confirmacao?.refreshToken !== registro.refreshToken) {
+            throw new Error('A sessão biométrica não pôde ser confirmada.');
+          }
+          await armazenamento.gravar('senha', registro);
+        } catch {
+          throw new Error('Não foi possível confirmar e desativar a biometria. Tente de novo.');
+        } finally {
+          gravandoBiometria = false;
+        }
+        modo = 'senha';
         publicar(estado.estado, estado);
       });
     },
