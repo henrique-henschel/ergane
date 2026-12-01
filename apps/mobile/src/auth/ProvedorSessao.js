@@ -5,6 +5,7 @@ import * as SecureStore from 'expo-secure-store';
 import { criarApi } from './api.js';
 import { criarArmazenamentoSessao } from './armazenamentoSessao.js';
 import { criarSessao } from './sessao.js';
+import { guardarSessaoOffline, lerSessaoOffline } from '../offline/banco.js';
 
 const ContextoSessao = createContext(null);
 
@@ -20,6 +21,8 @@ export function ProvedorSessao({ children }) {
     api: criarApi({ url: process.env.EXPO_PUBLIC_API_URL, permitirHttp: __DEV__ }),
     armazenamento: criarArmazenamentoSessao(),
     verificarBiometria,
+    guardarSessaoOffline,
+    lerSessaoOffline: () => lerSessaoOffline(),
   }));
   const estado = useSyncExternalStore(sessao.inscrever, sessao.obterEstado, sessao.obterEstado);
 

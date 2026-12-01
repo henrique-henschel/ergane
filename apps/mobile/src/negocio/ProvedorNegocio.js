@@ -1,12 +1,16 @@
-import { createContext, useCallback, useContext, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import { addNetworkStateListener, useNetworkState } from 'expo-network';
 import { useAudioPlayer } from 'expo-audio';
 import { useSessao } from '../auth/ProvedorSessao';
 import { usePreferenciasVendas } from '../ajustes/ProvedorAparencia';
 import { FILTROS_PRODUTOS_INICIAIS } from '../utils/filtrosProdutos';
-import { novaChaveOperacao } from '../services/produtos';
 import { calcularTotalVenda, atualizarItensDaVenda } from '../services/catalogoVenda';
 import { criarRegistroVenda, exigeRevisarCatalogo } from '../services/vendas';
 import { paraCentavos } from '../utils/dinheiro';
+import { novaChaveOperacao } from '../services/produtos';
+import { concluirOperacao, listarOperacoes, salvarVendaOffline, atualizarOperacao, guardarCatalogo } from '../offline/banco';
+import { podeEnfileirarVenda } from '../offline/logica';
 
 const ContextoNegocio = createContext(null);
 const somConfirmacaoVenda = require('../../assets/venda-confirmada.wav');
@@ -17,7 +21,8 @@ const somConfirmacaoVenda = require('../../assets/venda-confirmada.wav');
  * tudo do zero (RT01).
  */
 export function ProvedorNegocio({ children }) {
-  const { requisitar, conta } = useSessao();
+  const { requisitar, conta, offline: sessaoOffline, atualizar: atualizarSessao } = useSessao();
+  const rede = useNetworkState();
   const contaId = conta?.contaId;
   const requisitarNoNegocio = useCallback(
     (caminho, opcoes) => requisitar(caminho, { ...opcoes, contaEsperada: contaId }),
@@ -45,6 +50,60 @@ export function ProvedorNegocio({ children }) {
     : pagamentoEscolhido;
   const [valorEntregue, setValorEntregue] = useState('');
   const totalCentavos = calcularTotalVenda(carrinho);
+  const sincronizando = useRef(false);
+
+  const sincronizarPendentes = useCallback(async () => {
+    if (!contaId || sessaoOffline || rede.isConnected !== true || rede.isInternetReachable === false
+      || sincronizando.current) return;
+    sincronizando.current = true;
+    try {
+      const pendentes = await listarOperacoes(contaId, ['PENDENTE', 'SINCRONIZANDO', 'ERRO']);
+      for (const operacao of pendentes) {
+        await atualizarOperacao(operacao.id, 'SINCRONIZANDO').catch(() => {});
+        try {
+          let respostaServidor;
+          if (operacao.tipo === 'VENDA') {
+            respostaServidor = await requisitarNoNegocio('/api/vendas', {
+              metodo: 'POST', corpo: operacao.payload.corpo, cabecalhos: operacao.payload.cabecalhos,
+            });
+          } else {
+            respostaServidor = await requisitarNoNegocio(`/api/produtos/${encodeURIComponent(operacao.payload.produtoId)}/movimentos`, {
+              metodo: 'POST', corpo: { delta: operacao.payload.delta },
+              cabecalhos: { 'Idempotency-Key': operacao.id },
+            });
+          }
+          const produtoIds = operacao.tipo === 'VENDA'
+            ? operacao.payload.corpo.itens.map(({ produtoId }) => produtoId) : [operacao.payload.produtoId];
+          await Promise.all(produtoIds.map(async (produtoId) => {
+            const produto = await requisitarNoNegocio(`/api/produtos/${encodeURIComponent(produtoId)}`);
+            await guardarCatalogo(contaId, [produto]).catch(() => {});
+          }));
+          await concluirOperacao(operacao.id, respostaServidor?.id ?? null);
+        } catch (erro) {
+          await atualizarOperacao(operacao.id, erro.status === 401 || erro.status === 403 || erro.status === 404
+            || erro.status === 409 || erro.status === 400
+            ? 'CONFLITO' : 'ERRO', erro.message).catch(() => {});
+          if (erro.status === 401 || erro.status === 403) break;
+        }
+      }
+    } finally {
+      sincronizando.current = false;
+    }
+  }, [contaId, sessaoOffline, rede.isConnected, rede.isInternetReachable, requisitarNoNegocio]);
+
+  useEffect(() => {
+    const retomar = () => {
+      if (rede.isConnected === true && rede.isInternetReachable !== false) {
+        Promise.resolve(atualizarSessao()).finally(() => sincronizarPendentes());
+      } else sincronizarPendentes();
+    };
+    retomar();
+    const redeSubscription = addNetworkStateListener(retomar);
+    const appSubscription = AppState.addEventListener('change', (estado) => {
+      if (estado === 'active') retomar();
+    });
+    return () => { redeSubscription?.remove(); appSubscription.remove(); };
+  }, [sincronizarPendentes, atualizarSessao, rede.isConnected, rede.isInternetReachable]);
 
   function atualizarFiltrosProdutos(novosFiltros) {
     setFiltrosProdutos((atuais) => ({ ...atuais, ...novosFiltros }));
@@ -145,6 +204,46 @@ export function ProvedorNegocio({ children }) {
         }
         return registrada;
       } catch (erro) {
+        if (podeEnfileirarVenda(erro)) {
+          const tentativa = registroVenda.obterTentativa();
+          if (tentativa) {
+            try {
+              const totalLocal = carrinho.reduce((total, item) =>
+                total + item.produto.precoCentavos * item.quantidade, 0);
+              const agora = new Date();
+              const payloadLocal = {
+                ...tentativa,
+                dadosLocais: {
+                  totalRegistrado: (totalLocal / 100).toFixed(2),
+                  itens: carrinho.map(({ produto, quantidade }, indice) => ({
+                    id: `${tentativa.cabecalhos['Idempotency-Key']}-${indice}`,
+                    produtoId: produto.id, nome: produto.nome, quantidade,
+                    precoUnitario: (produto.precoCentavos / 100).toFixed(2),
+                    subtotal: (produto.precoCentavos * quantidade / 100).toFixed(2),
+                  })),
+                  ocorrencia: tentativa.corpo.ocorrencia,
+                  formaPagamentoInformada: tentativa.corpo.formaPagamentoInformada ?? null,
+                  localizadaEm: agora.toISOString(),
+                },
+              };
+              await salvarVendaOffline({ id: tentativa.cabecalhos['Idempotency-Key'], contaId, payload: payloadLocal });
+              registroVenda.limparTentativa();
+              const local = {
+                id: tentativa.cabecalhos['Idempotency-Key'], situacao: 'PENDENTE', versao: 0,
+                totalRegistrado: payloadLocal.dadosLocais.totalRegistrado,
+                itens: payloadLocal.dadosLocais.itens,
+                confirmadaEm: agora, estadoSincronizacao: 'PENDENTE',
+              };
+              setVendaRegistrada(local);
+              setCarrinho([]); setFormaPagamento(undefined); setValorEntregue('');
+              sincronizarPendentes();
+              return local;
+            } catch (erroLocal) {
+              setMensagemVenda({ erro: true, texto: `A venda não foi salva neste aparelho. ${erroLocal.message}` });
+              return null;
+            }
+          }
+        }
         if (exigeRevisarCatalogo(erro)) {
           setRevisaoDesatualizada(true);
           await recarregarRevisao();
@@ -173,6 +272,10 @@ export function ProvedorNegocio({ children }) {
   return (
     <ContextoNegocio.Provider value={{
       requisitar: requisitarNoNegocio,
+      contaId,
+      offline: sessaoOffline,
+      redeDisponivel: rede.isConnected === true && rede.isInternetReachable !== false,
+      sincronizarPendentes,
       filtrosProdutos, atualizarFiltrosProdutos,
       filtrosVenda, atualizarFiltrosVenda,
       produtoSelecionado, setProdutoSelecionado,

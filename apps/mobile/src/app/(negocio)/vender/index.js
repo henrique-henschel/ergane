@@ -13,6 +13,7 @@ export default function RotaVender() {
     <Vender
       key={chave}
       requisitar={negocio.requisitar}
+      contaId={negocio.contaId}
       filtros={negocio.filtrosVenda}
       onAlterarFiltros={negocio.atualizarFiltrosVenda}
       carrinho={negocio.carrinho}

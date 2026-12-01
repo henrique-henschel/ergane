@@ -24,6 +24,8 @@ import {
 } from '../../utils/produtoExibicao';
 import { Botao } from '../acesso/componentes';
 import AjustarEstoque from './AjustarEstoque';
+import { salvarMovimentoEstoqueOffline, guardarCatalogo } from '../../offline/banco';
+import { podeEnfileirarVenda } from '../../offline/logica';
 
 const mesCurto = new Intl.DateTimeFormat('pt-BR', { month: 'short', timeZone: 'UTC' });
 const LIMITE_PAGINAS_VENDIDOS = 5;
@@ -86,6 +88,7 @@ export default function DetalhesProdutos({ produto: produtoInicial, iniciarAjust
   const [modalEstoqueVisivel, setModalEstoqueVisivel] = useState(Boolean(iniciarAjuste));
   const [salvandoEstoque, setSalvandoEstoque] = useState(false);
   const [erroEstoque, setErroEstoque] = useState(null);
+  const [estoquePendente, setEstoquePendente] = useState(false);
   const [vendidos, setVendidos] = useState(undefined);
   const [arquivando, setArquivando] = useState(false);
 
@@ -101,6 +104,7 @@ export default function DetalhesProdutos({ produto: produtoInicial, iniciarAjust
     buscarProduto(requisitar, produtoId)
       .then((resposta) => {
         if (!ativa) return;
+        guardarCatalogo(conta?.contaId, [resposta]).catch(() => {});
         const mesmaCategoria = resposta.categoriaId === categoriaIdInicial;
         setProduto(paraProdutoDasTelas(resposta, mesmaCategoria ? nomeCategoriaInicial : null));
       })
@@ -113,7 +117,7 @@ export default function DetalhesProdutos({ produto: produtoInicial, iniciarAjust
     return () => {
       ativa = false;
     };
-  }, [produtoId, categoriaIdInicial, nomeCategoriaInicial, requisitar, tentativa]);
+  }, [produtoId, categoriaIdInicial, nomeCategoriaInicial, requisitar, tentativa, conta?.contaId]);
 
   // Vendidos no mês: consulta do histórico filtrada pelo produto (vendas válidas).
   useEffect(() => {
@@ -155,9 +159,23 @@ export default function DetalhesProdutos({ produto: produtoInicial, iniciarAjust
       const resposta = await ajustarQuantidadeProduto(requisitar, produto.id, novoEstoque);
       const mesmaCategoria = resposta.categoriaId === produto.categoriaId;
       setProduto(paraProdutoDasTelas(resposta, mesmaCategoria ? produto.categoria : null));
+      await guardarCatalogo(conta?.contaId, [resposta]).catch(() => {});
+      setEstoquePendente(false);
       fecharAjusteEstoque();
     } catch (falha) {
-      setErroEstoque(falha.message || 'Não foi possível atualizar o estoque.');
+      if (podeEnfileirarVenda(falha) && produto.quantidade?.saldo != null) {
+        const delta = Number(novoEstoque) - Number(produto.quantidade.saldo);
+        try {
+          if (delta !== 0) await salvarMovimentoEstoqueOffline({
+            id: novaChaveOperacao(), contaId: conta?.contaId, produtoId: produto.id, delta, produto: produtoInicial,
+          });
+          setProduto((atual) => ({ ...atual, quantidade: { ...atual.quantidade, saldo: String(novoEstoque) } }));
+          setEstoquePendente(true);
+          fecharAjusteEstoque();
+        } catch (erroLocal) {
+          setErroEstoque(`O ajuste não foi salvo neste aparelho. ${erroLocal.message}`);
+        }
+      } else setErroEstoque(falha.message || 'Não foi possível atualizar o estoque.');
     } finally {
       setSalvandoEstoque(false);
     }
@@ -229,6 +247,9 @@ export default function DetalhesProdutos({ produto: produtoInicial, iniciarAjust
             carregando={vendidos === undefined} rodape={rodapeVendidos}
             rotuloAcessivel={`Vendidos em ${mesVendidos}: ${vendidos ? `${valorVendidos} unidades` : 'indisponível'}`} />
         </Entrada>
+        {estoquePendente ? <NotaV4 tema={tema} cor={tema.atencao} icone="sync">
+          Estoque atualizado neste aparelho. A movimentação ainda aguarda confirmação do servidor.
+        </NotaV4> : null}
 
         <Entrada indice={3} style={[styles.margem, { backgroundColor: marca.lavanda }]}>
           <Text style={[tipo.apoioForte, { color: marca.lavandaTexto }]}>Preço − custo · estimado</Text>

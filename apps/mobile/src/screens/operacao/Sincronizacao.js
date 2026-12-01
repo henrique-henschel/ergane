@@ -1,11 +1,13 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
 import { espaco, raio, temas, tipo } from '../../../theme';
 import { useTema } from '../../ajustes/ProvedorAparencia';
 import { TituloSecao } from '../../components/Blocos';
 import { Entrada } from '../../components/Movimento';
 import { CartaoV4, LinhaV4, NotaV4, TelaV4 } from '../../components/TelaV4';
 import { useNegocio } from '../../negocio/ProvedorNegocio';
+import { listarOperacoes } from '../../offline/banco';
 import { Botao, Icone } from '../acesso/componentes';
 
 /**
@@ -15,6 +17,11 @@ import { Botao, Icone } from '../acesso/componentes';
 export default function Sincronizacao() {
   const tema = useTema();
   const negocio = useNegocio();
+  const [operacoes, setOperacoes] = useState([]);
+  const atualizarLista = useCallback(async () => {
+    setOperacoes(await listarOperacoes(negocio.contaId).catch(() => []));
+  }, [negocio.contaId]);
+  useEffect(() => { atualizarLista(); }, [atualizarLista]);
   const registros = [
     negocio.tentativaPendente && {
       id: 'pendente', rotulo: 'Venda com confirmação pendente', detalhe: 'Neste aparelho · confira usando a mesma tentativa',
@@ -24,12 +31,21 @@ export default function Sincronizacao() {
       id: 'conflito', rotulo: 'Venda com alterações no catálogo', detalhe: 'Precisa de revisão',
       selo: 'Conflito', icone: 'alert', cor: tema.atencao, rota: '/sincronizacao/conflito',
     },
-  ].filter(Boolean);
+  ].filter(Boolean).concat(operacoes.map((op) => ({
+    id: op.id,
+    rotulo: op.tipo === 'VENDA' ? 'Venda salva neste aparelho' : 'Movimentação de estoque',
+    detalhe: op.erro || 'Aguardando confirmação do servidor',
+    selo: op.estado === 'CONFLITO' ? 'Precisa de atenção' : op.estado === 'ERRO' ? 'Falha temporária' : 'Pendente',
+    icone: op.estado === 'CONFLITO' ? 'alert' : 'list',
+    rota: '/sincronizacao/conflito',
+  })));
 
   return (
     <TelaV4 titulo="Sincronização" gap={0}
-      rodape={negocio.tentativaPendente ? (
-        <Botao icone="sync" onPress={() => router.push('/vender/revisar')}>Tentar enviar agora</Botao>
+      rodape={registros.length ? (
+        <Botao icone="sync" onPress={async () => { await negocio.sincronizarPendentes(); await atualizarLista(); }}>
+          {negocio.redeDisponivel ? 'Sincronizar agora' : 'Sem conexão · tentar depois'}
+        </Botao>
       ) : <Botao variante="secundario" icone="list" onPress={() => router.push('/historico')}>Ver histórico de vendas</Botao>}>
       <Entrada style={[styles.faixa, { backgroundColor: temas.claro.cta }]}>
         <View style={[styles.iconeFaixa, { backgroundColor: temas.escuro.elevada }]}>
@@ -40,17 +56,20 @@ export default function Sincronizacao() {
             {registros.length ? 'Envio pendente' : 'Tudo enviado'}
           </Text>
           <Text style={[tipo.apoio, { color: temas.escuro.tintaSuave }]}>
-            {registros.length ? 'Você pode continuar vendendo. O registro fica salvo neste aparelho.' : 'Nenhuma confirmação pendente nesta sessão.'}
+            {negocio.offline ? 'Acesso offline autorizado. Dados locais podem estar desatualizados.'
+              : registros.length ? 'Você pode continuar vendendo. O registro fica salvo neste aparelho.' : 'Nenhuma confirmação pendente neste aparelho.'}
           </Text>
         </View>
       </Entrada>
 
       <TituloSecao titulo={`${registros.length} ${registros.length === 1 ? 'registro' : 'registros'} deste aparelho`} />
       {registros.length ? (
-        <CartaoV4 tema={tema} indice={1}>
+      <CartaoV4 tema={tema} indice={1}>
           {registros.map((registro, indice) => (
             <LinhaV4 key={registro.id} tema={tema} divisoria={indice > 0} icone={registro.icone} cor={registro.cor}
-              rotulo={registro.rotulo} selo={registro.selo} detalhe={registro.detalhe} onPress={() => router.push(registro.rota)} />
+              rotulo={registro.rotulo} selo={registro.selo} detalhe={registro.detalhe}
+              onPress={() => router.push(registro.rota === '/sincronizacao/conflito'
+                ? { pathname: registro.rota, params: { id: registro.id } } : registro.rota)} />
           ))}
         </CartaoV4>
       ) : <NotaV4 tema={tema} icone="check" cor={tema.sucesso}>Nada aguardando envio.</NotaV4>}
@@ -70,6 +89,14 @@ export function Conflito() {
   const tema = useTema();
   const negocio = useNegocio();
   const ativo = negocio.revisaoDesatualizada;
+  const [operacao, setOperacao] = useState(null);
+  const { id: idOperacao } = useLocalSearchParams();
+  useEffect(() => {
+    if (!idOperacao) return;
+    listarOperacoes(negocio.contaId, ['CONFLITO', 'ERRO']).then((lista) => {
+      setOperacao(lista.find((item) => item.id === idOperacao) ?? null);
+    }).catch(() => setOperacao(null));
+  }, [idOperacao, negocio.contaId]);
 
   return (
     <TelaV4 titulo="Revisar conflito" gap={espaco.x6}
@@ -78,15 +105,17 @@ export function Conflito() {
       </Botao>}>
       <Entrada style={styles.titulo}>
         <Text accessibilityRole="header" style={[tipo.titulo, { color: tema.tinta }]}>
-          {ativo ? 'O catálogo mudou durante a venda' : 'Nenhum conflito agora'}
+        {operacao ? 'Esta operação precisa de atenção' : ativo ? 'O catálogo mudou durante a venda' : 'Nenhum conflito agora'}
         </Text>
         <Text style={[tipo.corpo, { color: tema.tintaSuave }]}>
-          {ativo
+          {operacao
+            ? `A operação continua salva neste aparelho. O servidor informou: ${operacao.erro || 'não foi possível aplicá-la automaticamente.'}`
+            : ativo
             ? 'Enquanto você montava a venda, algum produto mudou de preço, foi arquivado ou ficou sem estoque no servidor.'
             : 'Quando uma venda precisar de revisão, ela aparece em Sincronização.'}
         </Text>
       </Entrada>
-      {ativo && (
+      {ativo && !operacao && (
         <Entrada indice={1} style={styles.comparar}>
           <View style={[styles.cartao, { backgroundColor: tema.superficie }]}>
             <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>Venda neste aparelho</Text>
@@ -98,8 +127,9 @@ export function Conflito() {
           </View>
         </Entrada>
       )}
-      <NotaV4 tema={tema} cor={ativo ? tema.atencao : tema.info} icone={ativo ? 'alert' : 'info'}>
-        {ativo ? 'Nada é resolvido em silêncio: abra a revisão para atualizar os itens e escolher como seguir.'
+      <NotaV4 tema={tema} cor={operacao || ativo ? tema.atencao : tema.info} icone={operacao || ativo ? 'alert' : 'info'}>
+        {operacao ? 'Os dados e a chave da operação foram preservados. Não confirme outra venda para substituir esta.'
+          : ativo ? 'Nada é resolvido em silêncio: abra a revisão para atualizar os itens e escolher como seguir.'
           : 'Conflitos nunca são resolvidos automaticamente.'}
       </NotaV4>
     </TelaV4>
