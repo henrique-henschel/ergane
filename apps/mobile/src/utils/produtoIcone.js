@@ -55,12 +55,12 @@ function iconePorPalavra(nome) {
  * @param {object} tema tokens do tema ativo (precisa de `categoria`)
  * @returns {{ tipo: 'icone'|'iniciais', icone?: string, texto?: string, palavra?: string, fundo: string, tinta: string }}
  */
-export function representacaoDoProduto(nome, categoria, tema) {
+export function representacaoDoProduto(nome, categoria, tema, corCard = null) {
   const paleta = paletaDaCategoria(categoria);
   const porPalavra = iconePorPalavra(nome);
   // Sem categoria conhecida, a palavra define também a cor (pastel → salgados, suco → bebidas…)
   const paletaFinal = paleta !== 'outros' || !porPalavra ? paleta : paletaDoIcone(porPalavra.icone);
-  const [fundo, tinta] = tema.categoria[paletaFinal];
+  const [fundo, tinta] = tema.categoria[corCard || paletaFinal] || tema.categoria[paletaFinal];
   if (porPalavra) return { tipo: 'icone', icone: porPalavra.icone, palavra: porPalavra.palavra, fundo, tinta };
   const icone = ICONE_DA_CATEGORIA[paleta];
   if (icone) return { tipo: 'icone', icone, fundo, tinta };

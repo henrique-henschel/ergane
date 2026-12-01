@@ -99,6 +99,16 @@ public class AcompanhamentoQuantidade {
         this.dataReferencia = dataReferencia;
     }
 
+    public BigDecimal movimentar(BigDecimal delta, LocalDate dataMovimentacao) {
+        if (!this.habilitado || this.saldoReferencia == null) {
+            throw new IllegalStateException("O estoque precisa ter acompanhamento e saldo conhecido.");
+        }
+        BigDecimal anterior = this.saldoReferencia;
+        this.saldoReferencia = anterior.add(delta);
+        this.dataReferencia = dataMovimentacao;
+        return anterior;
+    }
+
     /**
      * Subtrai a quantidade vendida do saldo de referência.
      * Só atualiza se o acompanhamento estiver habilitado e o saldo for conhecido (não nulo).

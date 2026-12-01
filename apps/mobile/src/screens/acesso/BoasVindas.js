@@ -50,7 +50,6 @@ export function BoasVindas({ onEntrar, onCriarConta, mensagem }) {
       )}
     >
       {emFoco && <StatusBar style="light" />}
-      <Text style={[tipo.titulo, styles.marca]}>ergane</Text>
       <Ilustracao />
       <Text accessibilityRole="header" style={[tipo.titulo, styles.titulo]}>
         {'Seu negócio,\nno seu ritmo.'}
@@ -63,7 +62,6 @@ export function BoasVindas({ onEntrar, onCriarConta, mensagem }) {
 }
 
 const styles = StyleSheet.create({
-  marca: { color: marca.limeSuave, marginTop: espaco.x2 },
   ilustracao: { height: acesso.ilustracaoAltura, marginTop: espaco.x6 },
   cartao: { position: 'absolute', padding: espaco.x4, borderRadius: raio.r28 },
   vendido: {

@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react';
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { BarChart, LineChart, PieChart } from 'react-native-gifted-charts';
-import { espaco, grade, imersiva, marca, medida, movimento, numero, raio, temas, tipo } from '../../../theme';
+import { espaco, grade, marca, medida, movimento, numero, raio, temas, tipo } from '../../../theme';
 import { useTema } from '../../ajustes/ProvedorAparencia';
 import { useSessao } from '../../auth/ProvedorSessao';
 import { TituloSecao, ValorDinheiro } from '../../components/Blocos';
@@ -29,7 +29,7 @@ function useMesDeVendas(deslocamento) {
   const hoje = dataDoNegocio(conta?.fusoHorario);
   const { de, ate, rotulo } = mesDoRelatorio(hoje, deslocamento);
   const consulta = useConsultaDeTela(useCallback((signal) => (
-    consultarVendasNoPeriodo(requisitar, { de, ate, situacao: 'VALIDA', signal })
+    consultarVendasNoPeriodo(requisitar, { de, ate, situacao: 'VALIDA', incluirItens: true, signal })
   ), [ate, de, requisitar]));
   return { consulta, periodo: { de, ate, rotulo } };
 }
@@ -66,13 +66,15 @@ function Grafico({ dados, tema, barras = false, barrasCompactas = false, cor = m
       {area > 0 && (barras
         ? <BarChart {...base} initialSpacing={Math.max(espaco.x1, (unidade - larguraBarra) / 2)} endSpacing={espaco.x1}
             spacing={unidade - larguraBarra} barWidth={larguraBarra} roundedTop frontColor={cor}
+            disablePress={Platform.OS === 'web'}
             onPress={({ label }) => selecionar(label)} />
         : <LineChart {...base} curved={dados.length > 2} areaChart color={cor}
             initialSpacing={espaco.x2} endSpacing={espaco.x2}
             spacing={(area - 2 * espaco.x2) / Math.max(dados.length - 1, 1)}
             thickness={2} startFillColor={cor} endFillColor={cor} startOpacity={0.28} endOpacity={0.02}
             dataPointsColor={cor} dataPointsRadius={4}
-            focusEnabled showStripOnFocus stripColor={tema.tintaMuitoFraca} onFocus={({ label }) => selecionar(label)} />)}
+            focusEnabled={Platform.OS !== 'web'} showStripOnFocus stripColor={tema.tintaMuitoFraca}
+            onFocus={Platform.OS === 'web' ? undefined : ({ label }) => selecionar(label)} />)}
       <Text accessibilityLiveRegion="polite" style={[tipo.apoio, numero, { color: tema.tintaSuave }]}>
         {escolhido ? `${escolhido.rotuloCompleto ?? escolhido.label} · ${escolhido.descricao ?? textoMoeda(escolhido.value * 100)}`
           : dados.map((item) => `${item.label}: ${item.descricao ?? textoMoeda(item.value * 100)}`).join(' · ')}
@@ -118,8 +120,8 @@ function IndicadoresDetalhados({ registros, tema, metrica }) {
   const { requisitar } = useNegocio();
   const [formaSelecionada, selecionar] = useState(null);
   const consulta = useConsultaDeTela(useCallback((signal) => (
-    detalharVendas(requisitar, registros, signal)
-  ), [registros, requisitar]));
+    metrica === 'recebido' ? detalharVendas(requisitar, registros, signal) : registros
+  ), [metrica, registros, requisitar]));
 
   return (
     <ConsultaV4 consulta={consulta} tema={tema}>{(vendas) => {
@@ -245,15 +247,15 @@ export default function Analises() {
             </CartaoV4>
             <Entrada indice={3}>
               <Tocavel accessibilityRole="button" accessibilityLabel="Pergunte ao Thiago" onPress={() => router.push('/assistente')}
-                style={[styles.thiago, { borderColor: imersiva.borda }]}>
-                <View style={[styles.iconeThiago, { backgroundColor: marca.roxo }]}>
+                style={[styles.thiago, { backgroundColor: marca.roxo, borderColor: marca.roxo }]}>
+                <View style={[styles.iconeThiago, { backgroundColor: marca.lavandaTexto }]}>
                   <Icone nome="spark" cor={temas.escuro.tinta} traco={medida.traco.produto} />
                 </View>
                 <View style={styles.flexivel}>
-                  <Text style={[tipo.corpoForte, { color: tema.tinta }]}>Pergunte ao Thiago</Text>
-                  <Text numberOfLines={1} style={[tipo.apoio, { color: tema.tintaFraca }]}>“Por que vendi menos este mês?”</Text>
+                  <Text style={[tipo.corpoForte, { color: temas.escuro.tinta }]}>Pergunte ao Thiago</Text>
+                  <Text numberOfLines={1} style={[tipo.apoio, { color: temas.escuro.tintaSuave }]}>“Por que vendi menos este mês?”</Text>
                 </View>
-                <Icone nome="chev" cor={tema.tintaFraca} tamanho={medida.icone.pequeno} />
+                <Icone nome="chev" cor={temas.escuro.tintaSuave} tamanho={medida.icone.pequeno} />
               </Tocavel>
             </Entrada>
             <Secao tema={tema} titulo="Horários de pico" subtitulo="Vendas por faixa de horário · vendas sem horário não entram">
@@ -376,8 +378,8 @@ export function Semanas() {
 const styles = StyleSheet.create({
   secao: { gap: espaco.x3 },
   metricas: { flexDirection: 'row', gap: grade.gutter },
-  metrica: { flex: 1, minWidth: 0, borderRadius: raio.r28, padding: espaco.x4, gap: espaco.x1 },
-  iconeMetrica: { width: medida.lead, height: medida.lead, borderRadius: raio.r12, alignItems: 'center', justifyContent: 'center', marginBottom: espaco.x3 },
+  metrica: { flex: 1, minWidth: 0, minHeight: medida.linha * 2 + espaco.x1, borderRadius: raio.r28, padding: espaco.x4, gap: espaco.x1 },
+  iconeMetrica: { width: medida.avatarGrande, height: medida.avatarGrande, borderRadius: raio.r20, alignItems: 'center', justifyContent: 'center', marginBottom: espaco.x2 },
   thiago: {
     borderRadius: raio.r28, borderWidth: StyleSheet.hairlineWidth, padding: espaco.x4,
     flexDirection: 'row', alignItems: 'center', gap: espaco.x3,
@@ -391,7 +393,7 @@ const styles = StyleSheet.create({
   maiusculas: { textTransform: 'uppercase' },
   base: { alignItems: 'flex-end' },
   grafico: { gap: espaco.x2 },
-  interno: { padding: espaco.x4 },
+  interno: { padding: espaco.x4, borderRadius: raio.r28 },
   cartaoCusto: { backgroundColor: marca.lavanda, gap: espaco.x1 },
   itemRanking: { gap: espaco.x2 },
   trilho: { height: espaco.x2, borderRadius: espaco.x1 },
@@ -401,8 +403,8 @@ const styles = StyleSheet.create({
   ponto: { width: espaco.x2, height: espaco.x2, borderRadius: raio.pilula },
   semana: { borderRadius: raio.r28, overflow: 'hidden', paddingBottom: espaco.x6 },
   sobreposta: { marginTop: -espaco.x6 },
-  resumoSemana: { padding: espaco.x5, gap: espaco.x2 },
-  detalheSemana: { paddingHorizontal: espaco.x5, gap: espaco.x3 },
+  resumoSemana: { padding: espaco.x4, gap: espaco.x2 },
+  detalheSemana: { paddingHorizontal: espaco.x4, gap: espaco.x3 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco.x2 },
   flexivel: { flex: 1, minWidth: 0 },
   link: { flexDirection: 'row', alignItems: 'center', gap: espaco.x2, minHeight: medida.alvoMinimo },

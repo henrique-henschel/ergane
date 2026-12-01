@@ -23,6 +23,9 @@ public class Produto {
     @Column(nullable = true)
     private UUID categoriaId;
 
+    @Column(nullable = true, length = 20)
+    private String corCard;
+
     @Column(nullable = false, length = 100)
     private String nome;
 
@@ -59,10 +62,11 @@ public class Produto {
 
     }
 
-    public Produto(UUID contaId, UUID categoriaId, String nome, String diferenciador, String descricao,
+    public Produto(UUID contaId, UUID categoriaId, String corCard, String nome, String diferenciador, String descricao,
                    BigDecimal precoVenda, BigDecimal custoUnitario, LocalDate validade, UUID criadoPorId) {
         this.contaId = contaId;
         this.categoriaId = categoriaId;
+        this.corCard = corCard;
         this.nome = nome;
         this.diferenciador = diferenciador;
         this.descricao = descricao;
@@ -74,9 +78,10 @@ public class Produto {
     }
 
     /** UC05: muda só a ficha atual; itens de venda guardam o próprio retrato (RT02). */
-    public void editar(UUID categoriaId, String nome, String diferenciador, String descricao,
+    public void editar(UUID categoriaId, String corCard, String nome, String diferenciador, String descricao,
                        BigDecimal precoVenda, BigDecimal custoUnitario, LocalDate validade) {
         this.categoriaId = categoriaId;
+        this.corCard = corCard;
         this.nome = nome;
         this.diferenciador = diferenciador;
         this.descricao = descricao;
@@ -106,6 +111,8 @@ public class Produto {
     public UUID getCategoriaId() {
         return categoriaId;
     }
+
+    public String getCorCard() { return corCard; }
 
     public String getNome() {
         return nome;

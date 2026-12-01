@@ -22,6 +22,8 @@ export function criarRegistroVenda({ requisitar, novaChave, agora = () => new Da
 
   return {
     temTentativaPendente: () => tentativa !== null,
+    obterTentativa: () => tentativa ? structuredClone(tentativa) : null,
+    limparTentativa: () => { tentativa = null; },
 
     async confirmar(itens, formaPagamentoInformada, localizacao) {
       if (enviando) return null;

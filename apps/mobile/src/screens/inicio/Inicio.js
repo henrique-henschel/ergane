@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { espaco, grade, marca, medida, raio, tipo } from '../../../theme';
+import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { espaco, grade, marca, medida, raio, temas, tipo } from '../../../theme';
 import { useTema } from '../../ajustes/ProvedorAparencia';
 import { useSessao } from '../../auth/ProvedorSessao';
 import BarraNavegacao from '../../components/BarraNavegacao';
@@ -39,24 +39,25 @@ const perimetroMeta = 2 * Math.PI * raioMeta;
 function Cabecalho({ tema }) {
   return (
     <View style={styles.cabecalho}>
-      <Text accessibilityRole="header" accessibilityLabel="Ergane, Início" numberOfLines={1}
-        style={[tipo.titulo, styles.flexivel, { color: tema.link }]}>
-        ergane
+      <Text accessibilityRole="header" numberOfLines={1}
+        style={[tipo.titulo, styles.flexivel, { color: tema.tinta }]}>
+        Início
       </Text>
       <Tocavel accessibilityRole="button" accessibilityLabel="Abrir Thiago, assistente de IA" haptico
-        onPress={() => router.push('/assistente')} style={styles.pilulaIa}>
-        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} accessible={false}>
+        onPress={() => router.push('/assistente')} style={[styles.pilulaIa, { backgroundColor: marca.roxo }]}>
+        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}
+          accessible={Platform.OS === 'web' ? undefined : false} aria-hidden="true">
           <Defs>
             <LinearGradient id="inicio-ia" x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0" stopColor={marca.lavanda} stopOpacity={0.5} />
-              <Stop offset="1" stopColor={marca.limeSuave} stopOpacity={0.6} />
+            <Stop offset="0" stopColor={marca.lavandaTexto} stopOpacity={0.55} />
+            <Stop offset="1" stopColor={marca.roxo} stopOpacity={0.82} />
             </LinearGradient>
           </Defs>
           <Rect width="100%" height="100%" fill="url(#inicio-ia)" />
         </Svg>
-        <Icone nome="spark" cor={tema.info[1]} tamanho={medida.icone.botao} traco={medida.traco.produto} />
+        <Icone nome="spark" cor={temas.escuro.tinta} tamanho={medida.icone.botao} traco={medida.traco.produto} />
         <Text numberOfLines={1} maxFontSizeMultiplier={1.3}
-          style={[tipo.apoioForte, { color: tema.nome === 'escuro' ? tema.tinta : marca.lavandaTexto }]}>
+          style={[tipo.apoioForte, { color: temas.escuro.tinta }]}>
           Thiago
         </Text>
       </Tocavel>
@@ -70,7 +71,8 @@ function AnelMeta({ percentual, tema }) {
   const dimensao = centro * 2;
   const preenchimento = Math.min(percentual, 100) / 100;
   return (
-    <Svg width={dimensao} height={dimensao} accessible={false}>
+    <Svg width={dimensao} height={dimensao}
+      accessible={Platform.OS === 'web' ? undefined : false} aria-hidden="true">
       <Circle cx={centro} cy={centro} r={raioMeta} stroke={tema.linha} strokeWidth={espaco.x1 - 1} fill="none" />
       {preenchimento > 0 && <Circle cx={centro} cy={centro} r={raioMeta}
         stroke={tema.link} strokeWidth={espaco.x1 - 1} fill="none" strokeLinecap="round"
@@ -88,15 +90,20 @@ function Resumo({ tema, meta, carregando, negocio }) {
 
   return (
     <View style={[styles.resumo, { backgroundColor: tema.superficie }]}>
-      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} accessible={false}>
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}
+        accessible={Platform.OS === 'web' ? undefined : false} aria-hidden="true" pointerEvents="none">
         <Defs>
-          <LinearGradient id="inicio-resumo" x1="1" y1="0" x2="0.35" y2="0.84">
-            <Stop offset="0" stopColor={tema.info[1]} stopOpacity={0.23} />
-            <Stop offset="0.6" stopColor={tema.destaque} stopOpacity={0.17} />
-            <Stop offset="1" stopColor={tema.superficie} stopOpacity={0} />
-          </LinearGradient>
+          <RadialGradient id="inicio-resumo-lavanda" cx="92%" cy="14%" rx="64%" ry="92%">
+            <Stop offset="0" stopColor={tema.info[0]} />
+            <Stop offset="1" stopColor={tema.info[0]} stopOpacity={0} />
+          </RadialGradient>
+          <RadialGradient id="inicio-resumo-verde" cx="61%" cy="102%" rx="49%" ry="67%">
+            <Stop offset="0" stopColor={tema.sucesso[0]} />
+            <Stop offset="1" stopColor={tema.sucesso[0]} stopOpacity={0} />
+          </RadialGradient>
         </Defs>
-        <Rect width="100%" height="100%" fill="url(#inicio-resumo)" />
+        <Rect width="100%" height="100%" fill="url(#inicio-resumo-lavanda)" />
+        <Rect width="100%" height="100%" fill="url(#inicio-resumo-verde)" />
       </Svg>
       <View style={styles.linha}>
         <Tocavel accessibilityRole="button" accessibilityLabel={`Vendido hoje em ${negocio ?? 'seu negócio'}. Trocar de negócio`}
@@ -115,7 +122,7 @@ function Resumo({ tema, meta, carregando, negocio }) {
       {carregando && realizado === null ? (
         <Esqueleto altura={tipo.dinheiro.lineHeight} largura="60%" arredondado={raio.r12} style={styles.carregandoTotal} />
       ) : (
-        <ValorDinheiro centavos={realizado} oculto={!mostrar} style={styles.valorResumo} />
+        <ValorDinheiro centavos={realizado} oculto={!mostrar} corCentavos={tema.tintaFraca} style={styles.valorResumo} />
       )}
       <View style={[styles.linha, styles.rodapeResumo]}>
         <Tocavel accessibilityRole="button" onPress={() => router.push('/analises/semanas')}
@@ -264,10 +271,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: espaco.x2, borderRadius: raio.pilula,
   },
   meta: { flexDirection: 'row', alignItems: 'center', gap: espaco.x2 },
-  atalhos: { flexDirection: 'row', justifyContent: 'space-between', gap: espaco.x1 },
+  atalhos: { flexDirection: 'row', gap: grade.gutter },
   atalho: { flex: 1, minWidth: 0 },
   atalhoToque: { alignItems: 'center', gap: espaco.x2 },
-  iconeAtalho: { width: medida.botao, height: medida.botao, borderRadius: raio.r28, alignItems: 'center', justifyContent: 'center' },
+  iconeAtalho: { width: medida.botao, maxWidth: '100%', aspectRatio: 1, borderRadius: raio.r28, alignItems: 'center', justifyContent: 'center' },
   recentes: { padding: espaco.x5, borderRadius: raio.r32 },
   verTodas: { minHeight: medida.alvoMinimo, justifyContent: 'center', flexShrink: 0 },
   venda: { minHeight: medida.botao, gap: espaco.x4 },

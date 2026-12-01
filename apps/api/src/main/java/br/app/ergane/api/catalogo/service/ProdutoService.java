@@ -6,6 +6,7 @@ import br.app.ergane.api.catalogo.dto.ProdutoRequest;
 import br.app.ergane.api.catalogo.dto.ProdutoResponse;
 import br.app.ergane.api.catalogo.dto.ProdutosPaginaResponse;
 import br.app.ergane.api.catalogo.model.AcompanhamentoQuantidade;
+import br.app.ergane.api.catalogo.model.MovimentoEstoque;
 import br.app.ergane.api.catalogo.model.Produto;
 import br.app.ergane.api.catalogo.model.SituacaoQuantidade;
 import br.app.ergane.api.catalogo.repository.AcompanhamentoQuantidadeRepository;
@@ -15,8 +16,11 @@ import br.app.ergane.api.compartilhado.exception.RecursoNaoEncontradoException;
 import br.app.ergane.api.compartilhado.exception.RegraNegocioException;
 import br.app.ergane.api.compartilhado.security.ContextoConta;
 import br.app.ergane.api.consistencia.model.TipoOperacao;
+import br.app.ergane.api.consistencia.model.TipoEntidadeAuditada;
+import br.app.ergane.api.consistencia.service.AlteracaoAuditadaService;
 import br.app.ergane.api.consistencia.service.OperacaoIdempotenteService;
 import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.EntityManager;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Order;
@@ -53,16 +57,21 @@ public class ProdutoService {
     private final CategoriaService categoriaService;
     private final OperacaoIdempotenteService operacoes;
     private final ContextoConta contextoConta;
+    private final AlteracaoAuditadaService auditoria;
+    private final EntityManager entityManager;
 
     public ProdutoService(ProdutoRepository produtoRepository,
                           AcompanhamentoQuantidadeRepository acompanhamentoRepository,
                           CategoriaService categoriaService,
-                          OperacaoIdempotenteService operacoes, ContextoConta contextoConta) {
+                          OperacaoIdempotenteService operacoes, ContextoConta contextoConta,
+                          AlteracaoAuditadaService auditoria, EntityManager entityManager) {
         this.produtoRepository = produtoRepository;
         this.acompanhamentoRepository = acompanhamentoRepository;
         this.categoriaService = categoriaService;
         this.operacoes = operacoes;
         this.contextoConta = contextoConta;
+        this.auditoria = auditoria;
+        this.entityManager = entityManager;
     }
 
     @Transactional(readOnly = true)
@@ -137,6 +146,39 @@ public class ProdutoService {
                         contaId, produto.getId(), true, saldo, hoje, null, null));
         acompanhamentoRepository.saveAndFlush(acompanhamento);
         return ProdutoResponse.de(produto, acompanhamento);
+    }
+
+    /** Movimento assinado idempotente. O comando é somado ao saldo atual do servidor, nunca substituído pelo cache. */
+    @Transactional
+    public ProdutoResponse movimentarEstoque(UUID id, BigDecimal delta, String chave, UUID autorId) {
+        if (delta == null || delta.signum() == 0 || delta.scale() > 3 || delta.precision() > 12) {
+            throw new RegraNegocioException("Informe um movimento diferente de zero com até três casas decimais.");
+        }
+        var comando = new br.app.ergane.api.catalogo.dto.MovimentoEstoqueRequest(delta);
+        return operacoes.executar(TipoOperacao.MOVIMENTAR_ESTOQUE, chave, Map.of("produtoId", id, "comando", comando),
+                ProdutoResponse.class, () -> aplicarMovimentoEstoque(id, delta, chave, autorId), ProdutoResponse::id);
+    }
+
+    private ProdutoResponse aplicarMovimentoEstoque(UUID id, BigDecimal delta, String chave, UUID autorId) {
+        Produto produto = buscarAtivo(id);
+        AcompanhamentoQuantidade estoque = acompanhamentoRepository.findByContaIdAndProdutoId(
+                contextoConta.getContaId(), id).orElseThrow(() -> new RegraNegocioException(
+                "Configure e sincronize o saldo inicial do estoque antes de movimentá-lo."));
+        Long versaoAnterior = estoque.getVersao();
+        BigDecimal saldoAnterior;
+        try {
+            saldoAnterior = estoque.movimentar(delta, LocalDate.now());
+        } catch (IllegalStateException erro) {
+            throw new RegraNegocioException("O saldo do estoque é desconhecido. Atualize-o quando estiver online.");
+        }
+        acompanhamentoRepository.saveAndFlush(estoque);
+        BigDecimal saldoNovo = estoque.getSaldoReferencia();
+        entityManager.persist(new MovimentoEstoque(contextoConta.getContaId(), id, autorId, chave,
+                delta, saldoAnterior, saldoNovo));
+        auditoria.registrarAlteracao(TipoEntidadeAuditada.ACOMPANHAMENTO_QUANTIDADE, estoque.getId(),
+                versaoAnterior, estoque.getVersao(), Map.of("saldo", saldoAnterior),
+                Map.of("saldo", saldoNovo, "delta", delta), autorId, "Movimentação de estoque offline/sincronizada");
+        return ProdutoResponse.de(produto, estoque);
     }
 
     /** UC04: lista os produtos ativos da conta com filtros combináveis e ordem estável. */
@@ -239,7 +281,7 @@ public class ProdutoService {
         }
         validarNomeDisponivel(contaId, nome, diferenciador);
 
-        Produto produto = produtoRepository.save(new Produto(contaId, dados.categoriaId(), nome, diferenciador,
+        Produto produto = produtoRepository.save(new Produto(contaId, dados.categoriaId(), dados.corCard(), nome, diferenciador,
                 textoOpcional(dados.descricao()), dados.precoVenda(), dados.custoUnitario(), dados.validade(),
                 autorId));
         operacoes.registrarConclusao(TipoOperacao.CADASTRAR_PRODUTO, chaveOperacao, hash, produto.getId());
@@ -271,7 +313,7 @@ public class ProdutoService {
             throw nomeIndisponivel(diferenciador);
         }
 
-        produto.editar(dados.categoriaId(), nome, diferenciador, textoOpcional(dados.descricao()),
+        produto.editar(dados.categoriaId(), dados.corCard(), nome, diferenciador, textoOpcional(dados.descricao()),
                 dados.precoVenda(), dados.custoUnitario(), dados.validade());
         // Grava já para a resposta trazer a nova versão; corrida simultânea cai no lock otimista (409)
         produtoRepository.flush();

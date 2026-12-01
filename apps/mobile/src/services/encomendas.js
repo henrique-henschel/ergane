@@ -7,7 +7,7 @@ const rota = '/api/encomendas';
 export async function listarEncomendas(requisitar, signal) {
   const registros = new Map();
   for (let pagina = 0; !signal?.aborted; pagina += 1) {
-    const resposta = await requisitar(`${rota}?tamanho=100&pagina=${pagina}`);
+    const resposta = await requisitar(`${rota}?tamanho=100&pagina=${pagina}`, { sinal: signal });
     if (!Array.isArray(resposta?.registros) || !Number.isSafeInteger(resposta.totalPaginas)) {
       throw new Error('As encomendas não chegaram completas. Tente de novo.');
     }

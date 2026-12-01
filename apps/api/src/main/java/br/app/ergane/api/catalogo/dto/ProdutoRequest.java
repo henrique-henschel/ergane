@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Pattern;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -34,5 +35,8 @@ public record ProdutoRequest(
 
     UUID categoriaId,
 
-    LocalDate validade
+    LocalDate validade,
+
+    @Pattern(regexp = "salgados|bebidas|doces|outros", message = "Erro! Escolha uma cor válida para o card.")
+    String corCard
 ) {}

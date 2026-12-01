@@ -58,7 +58,7 @@ export default function Avanca() {
           start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={styles.hero}>
           <BotaoIcone nome="close" rotulo="Fechar" variante="imersiva" onPress={() => voltarPara('/ajustes')} />
           <Entrada style={styles.heroTexto}>
-            <Text style={[tipo.apoio, styles.centro, { color: escuro.tintaSuave }]}>Ergane Avança</Text>
+            <Text style={[tipo.apoio, styles.centro, { color: escuro.tintaSuave }]}>Avança</Text>
             <Text accessibilityRole="header" style={[tipo.titulo, styles.centro, { color: escuro.tinta }]}>
               Entenda seu negócio{'\n'}por <Text style={[styles.destaque, { color: marca.forest, backgroundColor: marca.limeSuave }]}> 14 dias grátis </Text>
             </Text>

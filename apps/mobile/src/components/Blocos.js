@@ -96,9 +96,9 @@ const styles = StyleSheet.create({
   esqueletoLista: { gap: espaco.x4 },
   secao: {
     marginTop: grade.secaoTopo, marginBottom: grade.secaoConteudo,
-    flexDirection: 'row', alignItems: 'flex-end', gap: espaco.x2,
+    flexDirection: 'row', alignItems: 'center', gap: espaco.x2,
   },
   secaoPrimeira: { marginTop: 0 },
-  secaoTexto: { flex: 1, minWidth: 0 },
-  secaoAcao: { minHeight: medida.alvoMinimo, justifyContent: 'flex-end', flexShrink: 0 },
+  secaoTexto: { flex: 1, minWidth: 0, gap: espaco.x1 },
+  secaoAcao: { minHeight: medida.alvoMinimo, justifyContent: 'center', flexShrink: 0 },
 });

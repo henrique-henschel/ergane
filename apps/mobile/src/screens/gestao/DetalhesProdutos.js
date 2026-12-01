@@ -24,6 +24,8 @@ import {
 } from '../../utils/produtoExibicao';
 import { Botao } from '../acesso/componentes';
 import AjustarEstoque from './AjustarEstoque';
+import { salvarMovimentoEstoqueOffline, guardarCatalogo } from '../../offline/banco';
+import { podeEnfileirarVenda } from '../../offline/logica';
 
 const mesCurto = new Intl.DateTimeFormat('pt-BR', { month: 'short', timeZone: 'UTC' });
 const LIMITE_PAGINAS_VENDIDOS = 5;
@@ -56,9 +58,10 @@ function Metrica({ rotulo, valor, unidade, rodape, alerta, onPress, rotuloAcessi
     <>
       <Text numberOfLines={1} style={[tipo.apoio, { color: tema.tintaSuave }]}>{rotulo}</Text>
       {carregando ? <Esqueleto altura={tipo.titulo.lineHeight} largura="60%" arredondado={raio.r12} style={styles.metricaValor} /> : (
-        <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={styles.metricaValor}>
-          <Text style={[tipo.titulo, numero, { color: corValor }]}>{valor}</Text>
-          {unidade ? <Text style={[tipo.corpoForte, { color: corValor }]}> {unidade}</Text> : null}
+        <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}
+          style={[tipo.titulo, numero, styles.metricaValor, { color: corValor }]}>
+          {valor}
+          {unidade ? <Text style={tipo.corpoForte}> {unidade}</Text> : null}
         </Text>
       )}
       {rodape ? <Text numberOfLines={2} style={[tipo.apoioForte, { color: onPress ? tema.link : tema.tintaFraca }]}>{rodape}</Text> : null}
@@ -76,7 +79,7 @@ export default function DetalhesProdutos({ produto: produtoInicial, iniciarAjust
   const tema = useTema();
   const styles = useEstilos();
   const { width } = useWindowDimensions();
-  const { bottom } = useSafeAreaInsets();
+  const { bottom, left, right } = useSafeAreaInsets();
 
   const [produto, setProduto] = useState(produtoInicial);
   const [carregando, setCarregando] = useState(true);
@@ -85,6 +88,7 @@ export default function DetalhesProdutos({ produto: produtoInicial, iniciarAjust
   const [modalEstoqueVisivel, setModalEstoqueVisivel] = useState(Boolean(iniciarAjuste));
   const [salvandoEstoque, setSalvandoEstoque] = useState(false);
   const [erroEstoque, setErroEstoque] = useState(null);
+  const [estoquePendente, setEstoquePendente] = useState(false);
   const [vendidos, setVendidos] = useState(undefined);
   const [arquivando, setArquivando] = useState(false);
 
@@ -100,6 +104,7 @@ export default function DetalhesProdutos({ produto: produtoInicial, iniciarAjust
     buscarProduto(requisitar, produtoId)
       .then((resposta) => {
         if (!ativa) return;
+        guardarCatalogo(conta?.contaId, [resposta]).catch(() => {});
         const mesmaCategoria = resposta.categoriaId === categoriaIdInicial;
         setProduto(paraProdutoDasTelas(resposta, mesmaCategoria ? nomeCategoriaInicial : null));
       })
@@ -112,7 +117,7 @@ export default function DetalhesProdutos({ produto: produtoInicial, iniciarAjust
     return () => {
       ativa = false;
     };
-  }, [produtoId, categoriaIdInicial, nomeCategoriaInicial, requisitar, tentativa]);
+  }, [produtoId, categoriaIdInicial, nomeCategoriaInicial, requisitar, tentativa, conta?.contaId]);
 
   // Vendidos no mês: consulta do histórico filtrada pelo produto (vendas válidas).
   useEffect(() => {
@@ -154,9 +159,23 @@ export default function DetalhesProdutos({ produto: produtoInicial, iniciarAjust
       const resposta = await ajustarQuantidadeProduto(requisitar, produto.id, novoEstoque);
       const mesmaCategoria = resposta.categoriaId === produto.categoriaId;
       setProduto(paraProdutoDasTelas(resposta, mesmaCategoria ? produto.categoria : null));
+      await guardarCatalogo(conta?.contaId, [resposta]).catch(() => {});
+      setEstoquePendente(false);
       fecharAjusteEstoque();
     } catch (falha) {
-      setErroEstoque(falha.message || 'Não foi possível atualizar o estoque.');
+      if (podeEnfileirarVenda(falha) && produto.quantidade?.saldo != null) {
+        const delta = Number(novoEstoque) - Number(produto.quantidade.saldo);
+        try {
+          if (delta !== 0) await salvarMovimentoEstoqueOffline({
+            id: novaChaveOperacao(), contaId: conta?.contaId, produtoId: produto.id, delta, produto: produtoInicial,
+          });
+          setProduto((atual) => ({ ...atual, quantidade: { ...atual.quantidade, saldo: String(novoEstoque) } }));
+          setEstoquePendente(true);
+          fecharAjusteEstoque();
+        } catch (erroLocal) {
+          setErroEstoque(`O ajuste não foi salvo neste aparelho. ${erroLocal.message}`);
+        }
+      } else setErroEstoque(falha.message || 'Não foi possível atualizar o estoque.');
     } finally {
       setSalvandoEstoque(false);
     }
@@ -203,8 +222,8 @@ export default function DetalhesProdutos({ produto: produtoInicial, iniciarAjust
         ) : null}
 
         <Entrada style={styles.bloco}>
-          <MidiaProduto variante="hero" nome={produto.nomeExibicao} categoria={produto.categoria}
-            tamanho={width - grade.margem * 2} altura={medida.midiaHero} esgotado={estoque.tipo === 'semEstoque'}>
+          <MidiaProduto variante="hero" nome={produto.nomeExibicao} categoria={produto.categoria} corCard={produto.corCard}
+            tamanho={width - left - right - grade.margem * 2} altura={medida.midiaHero} esgotado={estoque.tipo === 'semEstoque'}>
             <View style={styles.seloHero}>
               <Selo grande texto={carregando ? 'Atualizando…' : seloHero}
                 cor={[tema.superficie, estoqueEmAlerta ? tema.textoErro : tema.tinta]} />
@@ -228,6 +247,9 @@ export default function DetalhesProdutos({ produto: produtoInicial, iniciarAjust
             carregando={vendidos === undefined} rodape={rodapeVendidos}
             rotuloAcessivel={`Vendidos em ${mesVendidos}: ${vendidos ? `${valorVendidos} unidades` : 'indisponível'}`} />
         </Entrada>
+        {estoquePendente ? <NotaV4 tema={tema} cor={tema.atencao} icone="sync">
+          Estoque atualizado neste aparelho. A movimentação ainda aguarda confirmação do servidor.
+        </NotaV4> : null}
 
         <Entrada indice={3} style={[styles.margem, { backgroundColor: marca.lavanda }]}>
           <Text style={[tipo.apoioForte, { color: marca.lavandaTexto }]}>Preço − custo · estimado</Text>

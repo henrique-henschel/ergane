@@ -5,6 +5,7 @@ import br.app.ergane.api.catalogo.dto.AjusteQuantidadeRequest;
 import br.app.ergane.api.catalogo.dto.ConsultaProdutosFiltro;
 import br.app.ergane.api.catalogo.dto.EditarProdutoRequest;
 import br.app.ergane.api.catalogo.dto.ProdutoRequest;
+import br.app.ergane.api.catalogo.dto.MovimentoEstoqueRequest;
 import br.app.ergane.api.catalogo.dto.ProdutoResponse;
 import br.app.ergane.api.catalogo.dto.ProdutosPaginaResponse;
 import br.app.ergane.api.catalogo.model.Produto;
@@ -56,6 +57,16 @@ public class ProdutoController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(produtoService.ajustarQuantidade(id, request.saldo()));
+    }
+
+    @PostMapping("/{id}/movimentos")
+    public ResponseEntity<ProdutoResponse> movimentarEstoque(
+            @PathVariable UUID id,
+            @RequestHeader("Idempotency-Key") @NotBlank @Size(max = 100) String chaveOperacao,
+            @Valid @RequestBody MovimentoEstoqueRequest request,
+            @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
+                produtoService.movimentarEstoque(id, request.delta(), chaveOperacao.trim(), usuario.usuarioId()));
     }
 
     @PostMapping

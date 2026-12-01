@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { guardarCatalogo, listarCatalogoLocal, listarCategoriasLocal } from '../../offline/banco';
 
 import { espaco, grade, medida, numero, raio, temas, tipo } from '../../../theme';
 import { useTema } from '../../ajustes/ProvedorAparencia';
@@ -40,6 +41,7 @@ function seloDoCard(estoque) {
 
 export default function Vender({
   requisitar,
+  contaId,
   filtros,
   onAlterarFiltros,
   carrinho,
@@ -55,8 +57,8 @@ export default function Vender({
   const styles = useEstilos();
   const reduzir = useMovimentoReduzido();
   const { width } = useWindowDimensions();
-  const { bottom } = useSafeAreaInsets();
-  const larguraCard = grade.duasColunas(width);
+  const { bottom, left, right } = useSafeAreaInsets();
+  const larguraCard = grade.duasColunas(width - left - right);
   const [categorias, setCategorias] = useState([]);
   const [lista, setLista] = useState({ registros: [], carregando: true });
   const [recarga, setRecarga] = useState(0);
@@ -67,11 +69,15 @@ export default function Vender({
 
   useEffect(() => {
     let ativa = true;
-    listarCategorias(requisitar).then((registros) => {
+    listarCategorias(requisitar).then(async (registros) => {
       if (ativa) setCategorias(registros);
-    }).catch(() => {});
+      await guardarCatalogo(contaId, [], registros).catch(() => {});
+    }).catch(async () => {
+      const registros = await listarCategoriasLocal(contaId).catch(() => []);
+      if (ativa) setCategorias(registros);
+    });
     return () => { ativa = false; };
-  }, [requisitar, recarga]);
+  }, [requisitar, recarga, contaId]);
 
   useEffect(() => {
     const consulta = { filtros: { nome, categoria }, carregando: true };
@@ -80,6 +86,7 @@ export default function Vender({
     const atraso = setTimeout(async () => {
       try {
         const pagina = await listarProdutos(requisitar, consulta.filtros);
+        guardarCatalogo(contaId, pagina.registros, categorias).catch(() => {});
         if (consultaAtual.current === consulta) {
           setLista({
             registros: pagina.registros,
@@ -88,9 +95,21 @@ export default function Vender({
             totalRegistros: pagina.totalRegistros,
           });
         }
+        if (!nome && !categoria) {
+          for (let indice = 1; indice < Math.min(pagina.totalPaginas, 21); indice += 1) {
+            const extra = await listarProdutos(requisitar, {}, indice);
+            await guardarCatalogo(contaId, extra.registros, categorias).catch(() => {});
+          }
+        }
       } catch {
         if (consultaAtual.current === consulta) {
-          setLista({ registros: [], erro: 'Não foi possível carregar o catálogo.' });
+          const locais = await listarCatalogoLocal(contaId).catch(() => []);
+          const filtrados = locais.filter((produto) =>
+            (!nome || produto.nome?.toLocaleLowerCase('pt-BR').includes(nome.toLocaleLowerCase('pt-BR')))
+            && (!categoria || produto.categoriaId === categoria));
+          if (filtrados.length) {
+            setLista({ registros: filtrados, pagina: 0, totalPaginas: 1, totalRegistros: filtrados.length, offline: true });
+          } else setLista({ registros: [], erro: 'Não foi possível carregar o catálogo.' });
         }
       } finally {
         consulta.carregando = false;
@@ -153,6 +172,9 @@ export default function Vender({
           </Tocavel>
         </View>
         <Text accessibilityRole="header" style={[tipo.titulo, styles.titulo, { color: tema.tinta }]}>Nova venda</Text>
+        {lista.offline ? <NotaV4 tema={tema} cor={tema.atencao} icone="cloudoff">
+          Catálogo salvo neste aparelho. Preços e estoque podem ter mudado no servidor.
+        </NotaV4> : null}
         <View style={[styles.busca, { backgroundColor: tema.superficie }]}>
           <Icone nome="search" cor={tema.tintaFraca} tamanho={medida.icone.botao} />
           <TextInput
@@ -236,7 +258,9 @@ export default function Vender({
         renderItem={renderizarProduto}
         numColumns={2}
         columnWrapperStyle={styles.linhaProdutos}
-        contentContainerStyle={[styles.conteudo, { paddingBottom: Math.max(bottom, espaco.x6) + medida.botao + espaco.x10 }]}
+        contentContainerStyle={[styles.conteudo, {
+          paddingBottom: Math.max(bottom, espaco.x6) + (carrinhoVazio ? 0 : medida.botao + espaco.x10),
+        }]}
         ListHeaderComponent={renderizarCabecalho()}
         ListEmptyComponent={renderizarListaVazia}
         ListFooterComponent={renderizarRodapeLista()}

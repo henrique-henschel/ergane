@@ -64,8 +64,14 @@ export default function VendaRegistrada({ venda, onNovaVenda, onVoltar, onDesfaz
             <Icone nome="check" tamanho={espaco.x8} cor={tema.destaqueTexto} traco={medida.traco.botao} />
           </Rebote>
           <View style={styles.textoConfirmacao}>
-            <Text accessibilityRole="header" style={styles.titulo}>Venda registrada</Text>
-            <Text style={styles.apoio}>Recebimento ainda não informado.</Text>
+            <Text accessibilityRole="header" style={styles.titulo}>
+              {venda.estadoSincronizacao === 'PENDENTE' ? 'Salva neste aparelho' : 'Venda registrada'}
+            </Text>
+            <Text style={styles.apoio}>
+              {venda.estadoSincronizacao === 'PENDENTE'
+                ? 'Pendente de envio. Ainda não confirmada pelo servidor.'
+                : 'Recebimento ainda não informado.'}
+            </Text>
           </View>
         </View>
 

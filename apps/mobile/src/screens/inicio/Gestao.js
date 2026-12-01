@@ -32,9 +32,9 @@ function voltar() {
 export default function Gestao() {
   const tema = useTema();
   const { conta } = useSessao();
-  const { bottom } = useSafeAreaInsets();
+  const { bottom, left, right } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const largura = grade.duasColunas(width);
+  const largura = grade.duasColunas(width - left - right);
 
   return (
     <View style={[styles.tela, { backgroundColor: tema.fundo }]}>
@@ -70,7 +70,7 @@ export default function Gestao() {
 const styles = StyleSheet.create({
   tela: { flex: 1 },
   conteudo: { paddingHorizontal: grade.margem },
-  grade: { flexDirection: 'row', flexWrap: 'wrap', gap: grade.gutter, marginTop: espaco.x8 },
+  grade: { flexDirection: 'row', flexWrap: 'wrap', gap: grade.gutter, marginTop: grade.secaoTopo },
   cartao: {
     minHeight: medida.linha * 2 + espaco.x2, borderRadius: raio.r28, padding: espaco.x4,
     justifyContent: 'space-between', gap: espaco.x6,

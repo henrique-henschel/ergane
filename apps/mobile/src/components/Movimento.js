@@ -6,7 +6,6 @@ import { movimento } from '../../theme';
 import { useMovimentoReduzido } from '../hooks/useMovimentoReduzido';
 
 const saida = Easing.bezier(...movimento.saida);
-const rebote = Easing.bezier(...movimento.rebote);
 
 /**
  * Entrada de bloco do V4: sobe 12 px + opacidade 0→1 em 500 ms; `indice` escalona a cada 60 ms.
@@ -34,17 +33,7 @@ export function Entrada({ indice = 0, children, style, desativada = false }) {
 
 /** Escala 0,3→1 com rebote (selo de sucesso, contador do carrinho). `chave` reinicia a animação. */
 export function Rebote({ chave, children, style }) {
-  const reduzir = useMovimentoReduzido();
-  const escala = useSharedValue(reduzir ? 1 : 0.3);
-
-  useEffect(() => {
-    if (reduzir) return;
-    escala.value = 0.3;
-    escala.value = withTiming(1, { duration: movimento.duracao.rebote, easing: rebote });
-  }, [chave, escala, reduzir]);
-
-  const animado = useAnimatedStyle(() => ({ transform: [{ scale: escala.value }] }));
-  return <Animated.View style={[style, animado]}>{children}</Animated.View>;
+  return <Animated.View key={chave} style={style}>{children}</Animated.View>;
 }
 
 /** Transições de layout (itens que entram, saem ou mudam de lugar) respeitando "reduzir movimento". */
@@ -58,4 +47,4 @@ export function useTransicoes() {
   };
 }
 
-export { saida as curvaSaida, rebote as curvaRebote };
+export { saida as curvaSaida };
