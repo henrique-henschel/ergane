@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -12,15 +11,31 @@ import {
   View,
 } from 'react-native';
 import { router } from 'expo-router';
+import { BlurTargetView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { espaco, medida, raio, tipo } from '../../../theme';
-import { useTema } from '../../ajustes/ProvedorAparencia';
+import { espaco, marca, medida, raio, temas, tipo } from '../../../theme';
+import { useConsultaDeTela } from '../../hooks/useConsultaDeTela';
 import { useAssistenteIa } from '../../ia/useAssistenteIa';
+import { useNegocio } from '../../negocio/ProvedorNegocio';
+import { Icone } from '../acesso/componentes';
+import { ThinkingOrb, VidroAssistente } from './EfeitosAssistente';
+
+const SUGESTOES = [
+  'Como posso organizar as vendas da semana?',
+  'O que devo considerar ao repor o estoque?',
+];
 
 export default function Assistente() {
-  const tema = useTema();
+  const tema = temas.escuro;
   const insets = useSafeAreaInsets();
   const lista = useRef(null);
+  const alvoVidro = useRef(null);
+  const campo = useRef(null);
+  const { requisitar } = useNegocio();
+  const perfil = useConsultaDeTela(useCallback(() => requisitar('/api/perfil'), [requisitar]));
+  const nome = perfil.dados?.nome?.trim().split(/\s+/)[0];
   const [rascunho, definirRascunho] = useState('');
   const chat = useAssistenteIa();
   const podeEnviar = chat.situacao === 'conectado' && !chat.gerando && rascunho.trim().length > 0;
@@ -31,7 +46,7 @@ export default function Assistente() {
 
   function voltar() {
     if (router.canGoBack()) router.back();
-    else router.replace('/produtos');
+    else router.replace('/inicio');
   }
 
   function enviar() {
@@ -53,6 +68,10 @@ export default function Assistente() {
       style={[styles.tela, { backgroundColor: tema.fundo }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <StatusBar style="light" />
+      <BlurTargetView ref={alvoVidro} style={styles.fundo}>
+        <LinearGradient colors={[marca.roxo, marca.lavandaTexto, tema.fundo, tema.fundo]}
+          locations={[0, 0.22, 0.49, 1]} style={StyleSheet.absoluteFill} />
       <View style={styles.cabecalho}>
         <Pressable
           accessibilityRole="button"
@@ -62,13 +81,7 @@ export default function Assistente() {
         >
           <View style={[styles.chevron, { borderColor: tema.tinta }]} />
         </Pressable>
-        <View style={styles.identidade}>
-          <Text accessibilityRole="header" numberOfLines={1} style={[tipo.secao, { color: tema.tinta }]}>Thiago</Text>
-          <Text numberOfLines={1} style={[tipo.apoio, { color: tema.tintaSuave }]}>Assistente da Ergane</Text>
-        </View>
-        <View style={[styles.selo, { backgroundColor: tema.info[0] }]}>
-          <Text style={[tipo.selo, { color: tema.info[1] }]}>Experimental</Text>
-        </View>
+        <Text accessibilityRole="header" numberOfLines={1} style={[styles.identidade, tipo.secao, { color: tema.tinta }]}>Thiago</Text>
       </View>
 
       {chat.situacao !== 'conectado' && (
@@ -111,17 +124,31 @@ export default function Assistente() {
           chat.mensagens.length === 0 && styles.conteudoVazio,
         ]}
         ListEmptyComponent={(
-          <View style={[styles.vazio, { backgroundColor: tema.superficie }]}>
-            <Image source={require('../../../assets/brilhar.png')} style={[styles.iconeVazio, { tintColor: tema.info[1] }]} />
-            <Text style={[tipo.secao, styles.tituloVazio, { color: tema.tinta }]}>Como posso ajudar?</Text>
-            <Text style={[tipo.corpo, { color: tema.tintaSuave }]}>
-              Fale sobre seu negócio ou sobre o dia a dia. O Thiago ainda não consulta seus dados na Ergane.
+          <View style={styles.vazioArea}>
+            <Text style={[tipo.titulo, { color: tema.tinta }]}>
+              {nome ? `Olá, ${nome}.\n` : ''}Como posso ajudar?
             </Text>
+            <View style={styles.sugestoes}>
+              <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>Thiago · Assistente da Ergane</Text>
+              <View style={styles.linhaSugestoes}>
+                {SUGESTOES.map((sugestao, indice) => (
+                  <Pressable key={sugestao} accessibilityRole="button"
+                    accessibilityState={{ disabled: chat.situacao !== 'conectado' }}
+                    disabled={chat.situacao !== 'conectado'}
+                    onPress={() => { definirRascunho(sugestao); campo.current?.focus(); }}
+                    style={[styles.sugestao, { backgroundColor: tema.superficie }]}>
+                    <Text style={[tipo.corpo, { color: tema.tinta }]}>{sugestao}</Text>
+                    <Icone nome={indice === 0 ? 'chart' : 'box'} cor={marca.lavanda} />
+                  </Pressable>
+                ))}
+              </View>
+            </View>
           </View>
         )}
         renderItem={({ item }) => <Mensagem item={item} tema={tema} />}
         onContentSizeChange={() => lista.current?.scrollToEnd({ animated: false })}
       />
+      </BlurTargetView>
 
       {chat.gerando ? (
         <Pressable
@@ -135,18 +162,20 @@ export default function Assistente() {
       ) : null}
 
       <View style={[styles.compositor, { paddingBottom: Math.max(insets.bottom, espaco.x3) }]}>
+        <VidroAssistente alvo={alvoVidro}>
         <TextInput
+          ref={campo}
           accessibilityLabel="Mensagem para Thiago"
           accessibilityHint="Digite sua pergunta. O assistente não consulta dados reais do negócio."
           value={rascunho}
           onChangeText={definirRascunho}
-          placeholder="Escreva sua mensagem"
+          placeholder="Pergunte sobre seu negócio"
           placeholderTextColor={tema.placeholder}
           multiline
           maxLength={2000}
           editable={chat.situacao === 'conectado'}
           returnKeyType="default"
-          style={[styles.campo, tipo.corpo, { color: tema.tinta, backgroundColor: tema.superficie }]}
+          style={[styles.campo, tipo.corpo, { color: tema.tinta }]}
         />
         <Pressable
           accessibilityRole="button"
@@ -156,8 +185,9 @@ export default function Assistente() {
           onPress={enviar}
           style={[styles.enviar, { backgroundColor: tema.cta }, !podeEnviar && styles.desabilitado]}
         >
-          <Image source={require('../../../assets/brilhar.png')} style={[styles.iconeEnviar, { tintColor: tema.ctaTexto }]} />
+          <Icone nome="send" cor={tema.ctaTexto} />
         </Pressable>
+        </VidroAssistente>
       </View>
     </KeyboardAvoidingView>
   );
@@ -171,7 +201,7 @@ function Mensagem({ item, tema }) {
   return (
     <View style={[styles.linhaMensagem, usuario && styles.linhaUsuario]}>
       <View style={[styles.balao, { backgroundColor: corFundo }]}>
-        <Text style={[tipo.selo, styles.autor, { color: usuario ? tema.tintaSuave : tema.info[1] }]}>
+        <Text style={[tipo.selo, styles.autor, { color: usuario ? tema.destaqueTexto : tema.info[1] }]}>
           {usuario ? 'Você' : 'Thiago'}
         </Text>
         {item.texto ? (
@@ -184,12 +214,7 @@ function Mensagem({ item, tema }) {
             {item.texto}
           </Text>
         ) : null}
-        {item.estado === 'gerando' ? (
-          <View style={styles.gerando}>
-            <ActivityIndicator size="small" color={tema.info[1]} />
-            <Text accessibilityLiveRegion="polite" style={[tipo.apoio, { color: tema.tintaSuave }]}>Thiago está respondendo…</Text>
-          </View>
-        ) : null}
+        {item.estado === 'gerando' && <ThinkingOrb preparando={!item.texto} />}
         {item.erro ? (
           <Text accessibilityLiveRegion="polite" style={[tipo.apoio, styles.erroMensagem, { color: tema.textoErro }]}>
             {item.erro}
@@ -202,30 +227,29 @@ function Mensagem({ item, tema }) {
 
 const styles = StyleSheet.create({
   tela: { flex: 1 },
+  fundo: { flex: 1, marginBottom: -medida.botao },
   cabecalho: { minHeight: medida.cabecalho, flexDirection: 'row', alignItems: 'center', gap: espaco.x2, paddingHorizontal: espaco.x6, paddingVertical: espaco.x2 },
   botaoVoltar: { width: medida.botaoIcone, height: medida.botaoIcone, borderRadius: raio.pilula, alignItems: 'center', justifyContent: 'center' },
   chevron: { width: 10, height: 10, borderLeftWidth: 2, borderBottomWidth: 2, transform: [{ rotate: '45deg' }], marginLeft: 4 },
   identidade: { flex: 1, minWidth: 0 },
-  selo: { minHeight: medida.selo, paddingHorizontal: espaco.x3, borderRadius: raio.pilula, justifyContent: 'center' },
   aviso: { flexDirection: 'row', alignItems: 'center', gap: espaco.x3, paddingHorizontal: espaco.x4, paddingVertical: espaco.x3, marginHorizontal: espaco.x6, marginBottom: espaco.x2, borderRadius: raio.r20 },
   textoAviso: { flex: 1, minWidth: 0 },
   acaoAviso: { minHeight: medida.alvoMinimo, justifyContent: 'center', alignSelf: 'flex-start' },
   lista: { flex: 1 },
-  conteudoLista: { flexGrow: 1, paddingHorizontal: espaco.x6, paddingVertical: espaco.x4, gap: espaco.x3 },
-  conteudoVazio: { justifyContent: 'center' },
-  vazio: { padding: espaco.x6, borderRadius: raio.r28, alignItems: 'flex-start', gap: espaco.x3 },
-  iconeVazio: { width: 24, height: 24, resizeMode: 'contain' },
-  tituloVazio: { marginTop: espaco.x2 },
+  conteudoLista: { flexGrow: 1, paddingHorizontal: espaco.x6, paddingTop: espaco.x4, paddingBottom: medida.botao + espaco.x4, gap: espaco.x3 },
+  conteudoVazio: { paddingTop: espaco.x10 },
+  vazioArea: { flexGrow: 1, justifyContent: 'space-between', gap: espaco.x8 },
+  sugestoes: { gap: espaco.x3 },
+  linhaSugestoes: { flexDirection: 'row', gap: espaco.x2 },
+  sugestao: { flex: 1, minWidth: 0, borderRadius: raio.r20, padding: espaco.x4, gap: espaco.x3, justifyContent: 'space-between' },
   linhaMensagem: { flexDirection: 'row', justifyContent: 'flex-start' },
   linhaUsuario: { justifyContent: 'flex-end' },
   balao: { maxWidth: '88%', paddingHorizontal: espaco.x4, paddingVertical: espaco.x3, borderRadius: raio.r20, gap: espaco.x2 },
   autor: { opacity: 0.72 },
-  gerando: { flexDirection: 'row', alignItems: 'center', gap: espaco.x2, minHeight: medida.alvoMinimo },
   erroMensagem: { marginTop: espaco.x2 },
   cancelar: { minHeight: medida.botaoMedio, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: espaco.x5, borderRadius: raio.pilula, marginBottom: espaco.x2 },
-  compositor: { flexDirection: 'row', alignItems: 'flex-end', gap: espaco.x2, paddingTop: espaco.x3, paddingHorizontal: espaco.x6 },
-  campo: { flex: 1, minWidth: 0, minHeight: medida.campo, maxHeight: medida.campo * 3, borderRadius: raio.r26, paddingHorizontal: espaco.x5, paddingTop: espaco.x4, paddingBottom: espaco.x3, textAlignVertical: 'top' },
+  compositor: { paddingTop: espaco.x3, paddingHorizontal: espaco.x6 },
+  campo: { flex: 1, minWidth: 0, minHeight: medida.botaoMedio, maxHeight: medida.campo * 3, paddingHorizontal: espaco.x3, paddingTop: espaco.x3, paddingBottom: espaco.x3, textAlignVertical: 'top' },
   enviar: { width: medida.botaoMedio, height: medida.botaoMedio, borderRadius: raio.pilula, alignItems: 'center', justifyContent: 'center' },
-  iconeEnviar: { width: 20, height: 20, resizeMode: 'contain' },
   desabilitado: { opacity: 0.4 },
 });

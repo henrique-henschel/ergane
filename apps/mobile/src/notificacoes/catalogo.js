@@ -4,6 +4,11 @@ export const canais = {
 };
 
 export const notificacoes = {
+  teste: {
+    canal: { id: 'teste-desenvolvedor', nome: 'Testes do desenvolvedor', teste: true },
+    titulo: 'Notificação de teste',
+    corpo: 'A Ergane conseguiu enviar uma notificação neste aparelho.',
+  },
   aviso: {
     canal: canais.avisos,
     titulo: 'Aviso da Ergane',

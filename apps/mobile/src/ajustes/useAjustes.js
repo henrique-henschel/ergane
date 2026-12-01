@@ -4,7 +4,6 @@ import { PAGAMENTOS_PADRAO } from '../services/preferenciasAjustes.js';
 import { formatarCentavos, formatarEntradaDinheiro, paraCentavos, paraDecimalApi } from '../utils/dinheiro.js';
 import { salvarPreferenciasVendas, useAparencia, usePreferenciasVendas } from './ProvedorAparencia.js';
 
-const papeis = { PROPRIETARIO: 'Proprietário', ADMINISTRADOR: 'Administrador', FUNCIONARIO: 'Funcionário' };
 const semDesfazer = 'O cancelamento de vendas ainda não está disponível. Nenhum tempo para desfazer está ativo.';
 const semResumo = 'O envio do resumo diário depende de um canal de notificações e ainda está indisponível.';
 const formatoData = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -92,7 +91,7 @@ export function useAjustes(sessao, navegar) {
   }
 
   async function executar(chave, tarefa, sucesso) {
-    if (lock.current || carregando && ['editarPerfil', 'dadosNegocio', 'metaDia', 'removerAcesso', 'removerSessao'].includes(chave)) return;
+    if (lock.current || carregando && ['editarPerfil', 'dadosNegocio', 'metaDia', 'removerSessao'].includes(chave)) return;
     lock.current = chave;
     definirOcupado(chave);
     definirErro(null);
@@ -106,7 +105,7 @@ export function useAjustes(sessao, navegar) {
     } catch (falha) {
       if (painel) definirErroDetalhe(falha.message);
       else definirErro(falha.message);
-      if (['removerSessao', 'removerAcesso'].includes(chave)) definirValor('');
+      if (chave === 'removerSessao') definirValor('');
       if (chave === 'metaDia' && falha.status === 409) await carregar();
     } finally {
       lock.current = null;
@@ -137,7 +136,7 @@ export function useAjustes(sessao, navegar) {
     metaDia: () => abrir('metaDia', alvoMeta == null ? '' : formatarEntradaDinheiro(alvoMeta)),
     tempoDesfazer: () => abrir('tempoDesfazer'),
     dadosNegocio: () => abrir('dadosNegocio', contaExibida.nome),
-    equipe: () => abrir('equipe'),
+    equipe: () => { if (!lock.current) navegar('equipe'); },
     biometria: (ligar) => executar('biometria',
       ligar ? sessao.ativarBiometria : sessao.desativarBiometria,
       ligar ? 'Biometria ativada.' : 'Biometria desativada.'),
@@ -147,8 +146,8 @@ export function useAjustes(sessao, navegar) {
 
   const titulos = {
     editarPerfil: 'Editar perfil', pagamentoPadrao: 'Pagamento padrão', metaDia: 'Meta do dia',
-    tempoDesfazer: 'Tempo para desfazer', dadosNegocio: 'Dados do negócio', equipe: 'Equipe e permissões',
-    dispositivos: 'Seus dispositivos', removerSessao: 'Revogar sessão', removerAcesso: 'Revogar acesso',
+    tempoDesfazer: 'Tempo para desfazer', dadosNegocio: 'Dados do negócio',
+    dispositivos: 'Seus dispositivos', removerSessao: 'Revogar sessão',
     sair: 'Sair deste dispositivo',
     thiago: 'Como o Thiago responde',
   };
@@ -159,7 +158,7 @@ export function useAjustes(sessao, navegar) {
 
   function detalhePara({ tipo, alvo }) {
     const padrao = { titulo: titulos[tipo], aoFechar: fechar, ocupado: Boolean(ocupado), erro: erroDetalhe };
-    const fonte = { editarPerfil: 'perfil', thiago: 'thiago', dadosNegocio: 'conta', dispositivos: 'dispositivos', equipe: 'equipe', metaDia: 'metaDia' }[tipo];
+    const fonte = { editarPerfil: 'perfil', thiago: 'thiago', dadosNegocio: 'conta', dispositivos: 'dispositivos', metaDia: 'metaDia' }[tipo];
     if (fonte && carregando) return { ...padrao, descricao: 'Buscando dados atualizados…' };
     if (fonte && errosDeCarga[fonte]) {
       return { ...padrao, erro: errosDeCarga[fonte], aoAtualizar: carregar, ocupado: carregando };
@@ -223,10 +222,6 @@ export function useAjustes(sessao, navegar) {
       }, 'Meta do dia salva.') : undefined,
     };
     if (tipo === 'tempoDesfazer') return { ...padrao, descricao: semDesfazer };
-    if (tipo === 'analises') return {
-      ...padrao, titulo: 'Análises',
-      descricao: 'A consulta de análises ainda não está disponível com os dados deste negócio.',
-    };
     if (tipo === 'dadosNegocio') return {
       ...padrao,
       descricao: proprietario ? undefined : 'A edição do nome está disponível para o proprietário.',
@@ -240,17 +235,6 @@ export function useAjustes(sessao, navegar) {
         await sessao.atualizar();
       }, 'Negócio atualizado.') : undefined,
     };
-    if (tipo === 'equipe') return {
-      ...padrao,
-      descricao: podeGerir
-        ? 'Os convites e as mudanças de papel ainda estão indisponíveis.'
-        : 'A gestão da equipe está disponível para proprietários e administradores.',
-      itens: dados?.equipe?.map((membro) => ({
-        id: membro.acessoId, rotulo: membro.nome, descricao: papeis[membro.papel] ?? membro.papel,
-        acao: membro.podeRevogar ? 'Revogar acesso' : null,
-        aoPressionar: membro.podeRevogar ? () => abrir('removerAcesso', '', membro) : undefined,
-      })),
-    };
     if (tipo === 'dispositivos') return {
       ...padrao,
       descricao: 'Sessões ativas da sua conta.',
@@ -262,23 +246,17 @@ export function useAjustes(sessao, navegar) {
         aoPressionar: () => sessaoAtiva.atual ? abrir('sair') : abrir('removerSessao', '', sessaoAtiva),
       })),
     };
-    if (tipo === 'removerAcesso' || tipo === 'removerSessao') {
-      const removerAcesso = tipo === 'removerAcesso';
+    if (tipo === 'removerSessao') {
       return {
         ...padrao,
-        descricao: removerAcesso ? `Remover o acesso de ${alvo.nome} a este negócio?` : 'A sessão escolhida será encerrada no servidor.',
+        descricao: 'A sessão escolhida será encerrada no servidor.',
         campos: [campo('senha', 'Confirme sua senha', { senha: true, maxLength: 200 })],
-        textoConfirmar: removerAcesso ? 'Revogar acesso' : 'Revogar sessão',
+        textoConfirmar: 'Revogar sessão',
         aoConfirmar: () => executar(tipo, async () => {
           if (!valor) throw new Error('Informe sua senha para confirmar.');
-          if (removerAcesso) {
-            await api.removerAcesso(alvo.acessoId, valor);
-            atualizarDado('equipe', dados.equipe.filter(({ acessoId }) => acessoId !== alvo.acessoId));
-          } else {
-            await api.removerSessao(alvo.sessaoId, valor);
-            atualizarDado('dispositivos', dados.dispositivos.filter(({ sessaoId }) => sessaoId !== alvo.sessaoId));
-          }
-        }, removerAcesso ? 'Acesso revogado.' : 'Sessão revogada.'),
+          await api.removerSessao(alvo.sessaoId, valor);
+          atualizarDado('dispositivos', dados.dispositivos.filter(({ sessaoId }) => sessaoId !== alvo.sessaoId));
+        }, 'Sessão revogada.'),
       };
     }
     return {
@@ -333,8 +311,7 @@ export function useAjustes(sessao, navegar) {
       },
       onNavegar: (destino) => {
         if (lock.current) return;
-        if (destino === 'analises') abrir('analises');
-        else navegar(destino);
+        navegar(destino);
       },
     },
   };

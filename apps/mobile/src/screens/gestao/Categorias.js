@@ -4,24 +4,16 @@
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Platform,
-  SafeAreaView,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import {
-  useFonts,
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-} from '@expo-google-fonts/plus-jakarta-sans';
 
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { espaco, grade, medida, raio, tipo } from '../../../theme';
 import { useSessao } from '../../auth/ProvedorSessao';
 import { listarCategorias } from '../../services/categorias';
 import { listarProdutos } from '../../services/produtos';
@@ -56,12 +48,6 @@ export function textoQuantidade(quantidade) {
 }
 
 export default function Categorias({ onVoltar, onNovaCategoria, onSelecionarCategoria, onAbrirSemCategoria }) {
-  const [fontesCarregadas] = useFonts({
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-  });
   const { requisitar } = useSessao();
   const tema = useTema();
   const styles = useEstilos();
@@ -70,9 +56,6 @@ export default function Categorias({ onVoltar, onNovaCategoria, onSelecionarCate
   const [semCategoria, setSemCategoria] = useState(null);
   const [tentativa, setTentativa] = useState(0);
 
-  const fontRegular = fontesCarregadas ? 'PlusJakartaSans_400Regular' : undefined;
-  const fontMedium = fontesCarregadas ? 'PlusJakartaSans_500Medium' : undefined;
-  const fontSemiBold = fontesCarregadas ? 'PlusJakartaSans_600SemiBold' : undefined;
 
   useEffect(() => {
     let ativa = true;
@@ -111,11 +94,11 @@ export default function Categorias({ onVoltar, onNovaCategoria, onSelecionarCate
             <MaterialCommunityIcons name={estilo.icone} size={20} color={estilo.cor} />
           </View>
           <View style={styles.linhaInfo}>
-            <Text numberOfLines={1} style={[styles.linhaNome, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+            <Text numberOfLines={1} style={styles.linhaNome}>
               {nome}
             </Text>
             {quantidade !== null && quantidade !== undefined ? (
-              <Text style={[styles.linhaQuantidade, fontRegular ? { fontFamily: fontRegular } : null]}>
+              <Text style={styles.linhaQuantidade}>
                 {textoQuantidade(quantidade)}
               </Text>
             ) : null}
@@ -141,7 +124,7 @@ export default function Categorias({ onVoltar, onNovaCategoria, onSelecionarCate
         <View style={styles.estado}>
           <Text
             accessibilityLiveRegion="polite"
-            style={[styles.estadoTexto, fontRegular ? { fontFamily: fontRegular } : null]}
+            style={styles.estadoTexto}
           >
             {estado.erro || 'Não foi possível carregar as categorias.'}
           </Text>
@@ -151,7 +134,7 @@ export default function Categorias({ onVoltar, onNovaCategoria, onSelecionarCate
             onPress={() => setTentativa((atual) => atual + 1)}
             accessibilityRole="button"
           >
-            <Text style={[styles.textoBotaoEstado, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+            <Text style={styles.textoBotaoEstado}>
               Tentar de novo
             </Text>
           </TouchableOpacity>
@@ -182,7 +165,7 @@ export default function Categorias({ onVoltar, onNovaCategoria, onSelecionarCate
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['bottom']} style={styles.container}>
       <ScrollView contentContainerStyle={styles.conteudo} showsVerticalScrollIndicator={false}>
         <View style={styles.topo}>
           <TouchableOpacity
@@ -195,7 +178,7 @@ export default function Categorias({ onVoltar, onNovaCategoria, onSelecionarCate
             <MaterialCommunityIcons name="chevron-left" size={24} color={tema.tinta} />
           </TouchableOpacity>
 
-          <Text accessibilityRole="header" style={[styles.titulo, fontSemiBold ? { fontFamily: fontSemiBold } : null]}>
+          <Text accessibilityRole="header" numberOfLines={1} style={styles.titulo}>
             Categorias
           </Text>
 
@@ -218,7 +201,7 @@ export default function Categorias({ onVoltar, onNovaCategoria, onSelecionarCate
 
         <View style={styles.cardAviso}>
           <MaterialCommunityIcons name="information-outline" size={18} color={tema.info[1]} />
-          <Text style={[styles.cardAvisoTexto, fontMedium ? { fontFamily: fontMedium } : null]}>
+          <Text style={styles.cardAvisoTexto}>
             Só dá para apagar uma categoria sem produtos. Com produtos, mova-os antes ou renomeie a categoria.
           </Text>
         </View>
@@ -235,37 +218,38 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     backgroundColor: tema.fundo,
   },
   conteudo: {
-    paddingHorizontal: 18,
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 14,
+    paddingHorizontal: grade.margem,
     paddingBottom: 32,
   },
   topo: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 18,
+    marginBottom: espaco.x6,
   },
   botaoCircular: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: medida.botaoIcone,
+    height: medida.botaoIcone,
+    borderRadius: raio.r24,
     backgroundColor: tema.superficie,
     alignItems: 'center',
     justifyContent: 'center',
   },
   espacoBotao: {
-    width: 42,
-    height: 42,
+    width: medida.botaoIcone,
+    height: medida.botaoIcone,
   },
   titulo: {
-    fontSize: 18,
-    fontWeight: '600',
+    ...tipo.secao,
     color: tema.tinta,
+    flex: 1,
+    minWidth: 0,
+    textAlign: 'center',
   },
   cardLista: {
     backgroundColor: tema.superficie,
-    borderRadius: 24,
-    paddingHorizontal: 14,
+    borderRadius: raio.r28,
+    paddingHorizontal: espaco.x4,
     paddingVertical: 4,
     marginBottom: 14,
   },
@@ -287,12 +271,11 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     minWidth: 0,
   },
   linhaNome: {
-    fontSize: 15,
-    fontWeight: '600',
+    ...tipo.corpo,
     color: tema.tinta,
   },
   linhaQuantidade: {
-    fontSize: 12,
+    ...tipo.apoio,
     color: tema.tintaFraca,
     marginTop: 2,
   },
@@ -305,7 +288,7 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     alignItems: 'center',
   },
   estadoTexto: {
-    fontSize: 14,
+    ...tipo.corpo,
     color: tema.tintaFraca,
     textAlign: 'center',
   },
@@ -319,8 +302,7 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     justifyContent: 'center',
   },
   textoBotaoEstado: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...tipo.apoioForte,
     color: tema.tinta,
   },
   cardAviso: {
@@ -332,10 +314,8 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
     gap: 10,
   },
   cardAvisoTexto: {
+    ...tipo.apoio,
     flex: 1,
-    fontSize: 12.5,
-    lineHeight: 18,
-    fontWeight: '500',
     color: tema.info[1],
   },
 }));

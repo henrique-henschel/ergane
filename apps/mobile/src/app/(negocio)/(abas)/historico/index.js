@@ -2,18 +2,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSessao } from '../../../../auth/ProvedorSessao';
 import HistoricoVenda from '../../../../screens/venda/HistoricoVenda';
 
-function navegarPara(aba) {
-  if (aba === 'historicoVendas') {
-    return;
-  } else if (aba === 'produtos' || aba === 'inicio') {
-    router.dismissTo('/produtos');
-  } else if (aba === 'vender') {
-    router.dismissTo('/vender');
-  } else if (aba === 'ajustes') {
-    router.navigate('/ajustes');
-  }
-}
-
 export default function RotaHistoricoVendas() {
   const { consultarVendas, detalharVenda } = useSessao();
   const { de, ate } = useLocalSearchParams();
@@ -27,11 +15,14 @@ export default function RotaHistoricoVendas() {
       estadoInicial={periodoOrigem ? { situacao: 'VALIDA' } : undefined}
       consultarVendas={consultarVendas}
       consultarDetalhe={detalharVenda}
-      onVoltar={() => periodoOrigem && router.canGoBack() ? router.back() : router.dismissTo('/produtos')}
+      onVoltar={() => router.canGoBack() ? router.back() : router.replace('/inicio')}
       onAbrirVenda={(vendaId) =>
         router.push({ pathname: '/historico/[id]', params: { id: vendaId } })
       }
-      onNavegar={navegarPara}
+      onExportar={(_registros, _resultado, filtros) => router.push({
+        pathname: '/exportar',
+        params: { historico: 'true', ...filtros },
+      })}
     />
   );
 }

@@ -16,6 +16,7 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
   let credenciais = null;
   let registro = null;
   let modo = null;
+  let nomeUltimoNegocio = null;
   let gravacaoPendente = false;
   let gravandoBiometria = false;
   let revalidandoAoVoltar = false;
@@ -28,12 +29,13 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
   function publicar(situacao, { contas = [], conta = null, erro = null, revalidando = false } = {}) {
     if (encerrando && situacao !== 'visitante') return;
     if (revalidandoAoVoltar && !revalidando && ['autorizado', 'escolher'].includes(situacao)) return;
+    if (conta || situacao === 'escolher') nomeUltimoNegocio = conta?.nome ?? null;
     estado = {
       ...estado,
       estado: situacao,
       contas,
       conta,
-      nomeConta: conta?.nome ?? null,
+      nomeConta: situacao === 'bloqueado' ? nomeUltimoNegocio : conta?.nome ?? null,
       biometriaAtiva: modo === 'biometria' && situacao !== 'visitante',
       revalidando,
       erro,
@@ -70,6 +72,7 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
     credenciais = null;
     registro = null;
     modo = null;
+    nomeUltimoNegocio = null;
     gravacaoPendente = false;
     publicar('visitante', { erro });
     try {
@@ -83,7 +86,7 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
   }
 
   async function gravar(tipo) {
-    gravandoBiometria = tipo === 'biometria';
+    gravandoBiometria = tipo === 'biometria' && modo !== 'biometria';
     try {
       await armazenamento.gravar(tipo, registro);
     } finally {
@@ -338,7 +341,9 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
     voltarAoApp() {
       // O próprio prompt nativo pode causar uma transição de AppState.
       if (operacoes.has('voltarAoApp')) return operacoes.get('voltarAoApp');
-      if (gravandoBiometria || !['autorizado', 'escolher'].includes(estado.estado)) return Promise.resolve();
+      const podeBloquear = ['autorizado', 'escolher'].includes(estado.estado)
+        || (modo === 'biometria' && estado.estado === 'indisponivel');
+      if (gravandoBiometria || !podeBloquear) return Promise.resolve();
       revalidandoAoVoltar = true;
       if (modo === 'biometria') {
         publicar('inicial');
@@ -348,18 +353,20 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
       return executar('voltarAoApp', async () => {
         revalidandoAoVoltar = false;
         if (encerrando) return;
+        if (modo === 'biometria') {
+          armazenamento.bloquear?.();
+          credenciais = null;
+          if (!gravacaoPendente) registro = null;
+          publicar('bloqueado');
+          return;
+        }
         if (gravacaoPendente) {
           publicar('indisponivel', {
             erro: new Error('Não foi possível proteger a sessão neste dispositivo. Tente de novo.'),
           });
           return;
         }
-        if (modo === 'biometria') {
-          registro = null;
-          credenciais = null;
-          gravacaoPendente = false;
-          publicar('bloqueado');
-        } else if (registro) {
+        if (registro) {
           await sincronizar();
         } else {
           await restaurar();
@@ -372,16 +379,19 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
         if (!await verificarBiometria()) {
           throw new Error('A biometria não está disponível. Entre com e-mail e senha.');
         }
+        let registroProtegido;
         try {
-          // A leitura deste registro exige o desafio nativo e libera somente o refresh token.
-          registro = await armazenamento.ler('biometria');
+          registroProtegido = await armazenamento.ler('biometria');
         } catch {
           throw new Error('Biometria não confirmada. Tente de novo ou entre com e-mail e senha.');
         }
-        if (!registroValido(registro)) {
+        if (!registroProtegido || !registroValido(gravacaoPendente ? registro : registroProtegido)) {
           await limparSessao(sessaoExpirada());
           throw sessaoExpirada();
         }
+        // Uma gravação pendente já tem o token mais recente. Revalide a biometria
+        // antes de recuperar essa gravação, pois o token anterior pode ter sido rotacionado.
+        if (!gravacaoPendente) registro = registroProtegido;
         await sincronizar();
       });
     },

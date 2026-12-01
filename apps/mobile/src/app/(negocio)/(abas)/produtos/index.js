@@ -12,17 +12,16 @@ export default function RotaProdutos() {
       key={chave}
       filtros={filtrosProdutos}
       onAlterarFiltros={atualizarFiltrosProdutos}
-      onSelecionarProduto={(produto) => {
+      onSelecionarProduto={(produto, ajustarEstoque) => {
         setProdutoSelecionado(produto);
-        router.push({ pathname: '/produtos/[id]', params: { id: produto.id } });
+        router.push({
+          pathname: '/produtos/[id]',
+          params: ajustarEstoque ? { id: produto.id, estoque: '1' } : { id: produto.id },
+        });
       }}
       onNovoProduto={() => router.push('/produtos/novo')}
       onAbrirCategorias={() => router.push('/categorias')}
-      onNavegar={(aba) => {
-        if (aba === 'vender') router.push('/vender');
-        if (aba === 'ajustes') router.push('/ajustes');
-        if (aba === 'historicoVendas') router.push('/historico');
-      }}
+      onVoltarVazio={() => router.dismissTo('/inicio')}
     />
   );
 }

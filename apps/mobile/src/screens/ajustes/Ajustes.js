@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -11,24 +12,17 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import BarraNavegacao from '../../components/BarraNavegacao';
 
 import { espaco, grade, marca, medida, numero, raio, sombra, temas, tipo } from '../../../theme';
 import { PAGAMENTOS_PADRAO } from '../../services/preferenciasAjustes';
 import { formatarCentavos } from '../../utils/dinheiro';
-import { Botao, Campo, Icone } from '../acesso/componentes';
+import { Botao, Campo, Icone, TelaAcesso, useOperacao } from '../acesso/componentes';
 
 const APARENCIAS = [
   { id: 'sistema', rotulo: 'Sistema' },
   { id: 'claro', rotulo: 'Claro' },
   { id: 'escuro', rotulo: 'Escuro' },
-];
-
-const NAVEGACAO = [
-  { id: 'inicio', rotulo: 'Início', icone: 'home' },
-  { id: 'vender', rotulo: 'Vender', icone: 'sell' },
-  { id: 'produtos', rotulo: 'Produtos', icone: 'box' },
-  { id: 'analises', rotulo: 'Análises', icone: 'chart' },
-  { id: 'ajustes', rotulo: 'Ajustes', icone: 'sliders' },
 ];
 
 const PAPEIS = {
@@ -245,46 +239,6 @@ function LinhaAjuste({ tema, rotulo, icone, valor, ligado, aoPressionar, estado 
   );
 }
 
-function BarraAjustes({ tema, onNavegar, insets, aplicarAreaSegura }) {
-  const laterais = aplicarAreaSegura ? insets : { left: 0, right: 0 };
-  return (
-    <View
-      accessibilityRole="tablist"
-      style={[
-        styles.nav,
-        {
-          bottom: Math.max(insets.bottom, espaco.x4),
-          left: laterais.left + grade.margem,
-          right: laterais.right + grade.margem,
-          backgroundColor: tema.navFundo,
-          borderColor: tema.preenchimento,
-          boxShadow: sombra[tema.nome].nav,
-        },
-      ]}
-    >
-      {NAVEGACAO.map(({ id, rotulo, icone }) => {
-        const ativa = id === 'ajustes';
-        const tinta = ativa ? tema.destaqueTexto : tema.navInativo;
-
-        return (
-          <Pressable
-            key={id}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: ativa }}
-            onPress={() => onNavegar(id)}
-            style={[styles.aba, ativa && { backgroundColor: tema.destaque }]}
-          >
-            <Icone nome={icone} cor={tinta} />
-            <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[ativa ? tipo.navAtivo : tipo.nav, { color: tinta }]}>
-              {rotulo}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 export default function Ajustes({
   tema,
   carregando = false,
@@ -351,8 +305,15 @@ export default function Ajustes({
         <Secao tema={tema} titulo="Negócio">
           {linha('dadosNegocio', 'Dados do negócio', 'store', { primeira: true, valor: conta?.nome })}
           {linha('equipe', 'Equipe e permissões', 'team', { valor: quantidadeEquipe })}
+          {acoes.trocarNegocio && linha('trocarNegocio', 'Trocar negócio', 'store')}
+          {acoes.avanca && linha('avanca', 'Plano Avança', 'chart')}
           {linha('resumoDiario', 'Resumo diário no fim do dia', 'order', { ligado: preferencias.resumoDiario ?? null })}
         </Secao>
+
+        {acoes.desenvolvedor && <Secao tema={tema} titulo="Sobre o app">
+          {acoes.sincronizacao && linha('sincronizacao', 'Sincronização', 'sync', { primeira: true })}
+          {linha('desenvolvedor', 'Desenvolvedor', 'sliders', { primeira: !acoes.sincronizacao })}
+        </Secao>}
 
         <Secao tema={tema} titulo="Segurança">
           {linha('biometria', 'Entrar com biometria', 'biometria', { primeira: true, ligado: preferencias.biometria ?? null })}
@@ -371,8 +332,29 @@ export default function Ajustes({
           )}
         </Pressable>
       </ScrollView>
-      {onNavegar && <BarraAjustes tema={tema} onNavegar={onNavegar} insets={insets} aplicarAreaSegura={aplicarAreaSegura} />}
+      {onNavegar && <BarraNavegacao abaAtiva="ajustes" onNavegar={onNavegar} aplicarAreaSegura={aplicarAreaSegura} />}
     </View>
+  );
+}
+
+export function Desenvolvedor({ tema, onVoltar, onNotificar, onSom }) {
+  const operacao = useOperacao();
+  const [mensagem, definirMensagem] = useState(null);
+  const testar = (acao) => operacao.executar(async () => {
+    definirMensagem(null);
+    definirMensagem(await acao());
+  });
+  return (
+    <TelaAcesso onVoltar={onVoltar}>
+      <Text accessibilityRole="header" style={[tipo.titulo, { color: tema.tinta }]}>Desenvolvedor</Text>
+      <Secao tema={tema} titulo="Testes do aparelho">
+        <LinhaAjuste tema={tema} primeira rotulo="Simular notificação no Android" icone="bell"
+          aoPressionar={() => testar(onNotificar)} estado={{ indisponivel: operacao.carregando }} />
+        <LinhaAjuste tema={tema} rotulo="Reproduzir som de venda" icone="som"
+          aoPressionar={() => testar(onSom)} estado={{ indisponivel: operacao.carregando }} />
+      </Secao>
+      <Retorno tema={tema} mensagem={mensagem} erro={operacao.erro} />
+    </TelaAcesso>
   );
 }
 
@@ -600,23 +582,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: raio.r28,
-  },
-  nav: {
-    position: 'absolute',
-    height: medida.nav.altura,
-    paddingHorizontal: espaco.x1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: raio.r32,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  aba: {
-    flex: 1,
-    minWidth: 0,
-    height: medida.nav.item,
-    borderRadius: raio.r26,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   camadaModal: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
