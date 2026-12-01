@@ -33,7 +33,7 @@ export function AReceber() {
   const [aba, definirAba] = useState('pendentes');
   const [pagina, definirPagina] = useState(0);
   const consulta = useConsultaDeTela(useCallback(async (signal) => {
-    const historico = await requisitar(`/api/vendas?situacao=VALIDA&tamanho=20&pagina=${pagina}`);
+    const historico = await requisitar(`/api/vendas?situacao=VALIDA&tamanho=20&pagina=${pagina}`, { sinal: signal });
     const vendas = await detalharVendas(requisitar, historico.registros, signal);
     return { vendas, paginas: historico.totalPaginas };
   }, [pagina, requisitar]));

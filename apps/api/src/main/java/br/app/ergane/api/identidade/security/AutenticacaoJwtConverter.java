@@ -29,7 +29,7 @@ public class AutenticacaoJwtConverter implements Converter<Jwt, AbstractAuthenti
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
         try {
-            UsuarioAutenticado usuario = validacaoSessaoService.validar(UUID.fromString(jwt.getSubject()),
+            UsuarioAutenticado usuario = validacaoSessaoService.validarRequisicao(UUID.fromString(jwt.getSubject()),
                     UUID.fromString(jwt.getClaimAsString("sid")), UUID.fromString(jwt.getId()));
             var autenticacao = UsernamePasswordAuthenticationToken.authenticated(usuario, null, List.of());
             autenticacao.setDetails(jwt.getExpiresAt());

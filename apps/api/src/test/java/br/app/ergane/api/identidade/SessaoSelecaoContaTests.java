@@ -119,6 +119,29 @@ class SessaoSelecaoContaTests {
     }
 
     @Test
+    void autenticacaoDeCadaRequisicaoConfereVinculoEUsuarioAtivosNaMesmaConsulta() throws Exception {
+        UsuarioTeste ana = usuario("ana");
+        UUID padaria = conta("Padaria");
+        UUID vinculo = vincular(ana, padaria);
+        String token = login(ana);
+        selecionar(token, padaria).andExpect(status().isOk());
+        entidades.flush();
+        entidades.clear();
+
+        mvc.perform(get("/api/categorias").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        banco.update("UPDATE acessos_negocio SET ativo = false WHERE id = ?", vinculo);
+        mvc.perform(get("/api/categorias").header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
+
+        banco.update("UPDATE acessos_negocio SET ativo = true WHERE id = ?", vinculo);
+        banco.update("UPDATE usuarios SET ativo = false WHERE id = ?", ana.id());
+        mvc.perform(get("/api/categorias").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void listaSomenteContasAcessiveisEmOrdemMesmoSemContaSelecionada() throws Exception {
         UsuarioTeste ana = usuario("ana");
         UsuarioTeste bruno = usuario("bruno");

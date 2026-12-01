@@ -189,13 +189,15 @@ export default function Inicio() {
   const { requisitar } = useNegocio();
   const consulta = useConsultaDeTela(useCallback(async (sinal) => {
     const api = criarApiAjustes(requisitar, conta?.contaId);
-    const vendasRecentes = consultarVendas({ situacao: 'VALIDA', tamanho: 4 }).then(({ registros }) =>
-      Promise.all(registros.map(async (venda) => {
-        if (!venda.detalhada || sinal.aborted) return venda;
-        const detalhe = await detalharVenda(venda.id).catch(() => null);
+    // incluirItens traz itens e forma de pagamento na própria listagem; o detalhe por venda
+    // fica só como alternativa para uma API que ainda não devolve `itens`.
+    const vendasRecentes = consultarVendas({ situacao: 'VALIDA', tamanho: 4, incluirItens: true }, { sinal })
+      .then(({ registros }) => Promise.all(registros.map(async (venda) => {
+        if (Array.isArray(venda.itens) || !venda.detalhada || sinal.aborted) return venda;
+        const detalhe = await detalharVenda(venda.id, { sinal }).catch(() => null);
         return { ...venda, itens: detalhe?.itens, formaPagamentoInformada: detalhe?.formaPagamentoInformada };
       })));
-    const [meta, vendas] = await Promise.allSettled([api.metaDia(), vendasRecentes]);
+    const [meta, vendas] = await Promise.allSettled([api.metaDia({ sinal }), vendasRecentes]);
     return {
       meta: meta.value,
       vendas: vendas.value ?? null,
