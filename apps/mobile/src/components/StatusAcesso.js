@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Botao } from '../screens/acesso/componentes';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { espaco, raio, tipo } from '../../theme';
+import { espaco, tipo } from '../../theme';
 import { useTema } from '../ajustes/ProvedorAparencia';
 
 export default function StatusAcesso({ erro, onTentar, onSair }) {
@@ -30,15 +31,8 @@ export default function StatusAcesso({ erro, onTentar, onSair }) {
         {mensagem || erro?.message || 'Verifique sua conexão e tente de novo.'}
       </Text>
       <View style={styles.acoes}>
-        <Pressable accessibilityRole="button" accessibilityState={{ busy: aguardando, disabled: aguardando }}
-          onPress={tentar} disabled={aguardando} style={[styles.botao, { backgroundColor: tema.cta }]}>
-          {aguardando ? <ActivityIndicator color={tema.ctaTexto} /> : (
-            <Text style={[tipo.corpoForte, { color: tema.ctaTexto }]}>Tentar de novo</Text>
-          )}
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => onSair().catch(() => {})} style={styles.botao}>
-          <Text style={[tipo.corpoForte, { color: tema.tinta }]}>Sair</Text>
-        </Pressable>
+        <Botao icone="sync" carregando={aguardando} onPress={tentar}>Tentar de novo</Botao>
+        <Botao variante="texto" onPress={() => onSair().catch(() => {})}>Sair</Botao>
       </View>
     </SafeAreaView>
   );
@@ -47,5 +41,4 @@ export default function StatusAcesso({ erro, onTentar, onSair }) {
 const styles = StyleSheet.create({
   tela: { flex: 1, justifyContent: 'center', paddingHorizontal: espaco.x6, gap: espaco.x4 },
   acoes: { marginTop: espaco.x2, gap: espaco.x3 },
-  botao: { minHeight: 56, borderRadius: raio.pilula, alignItems: 'center', justifyContent: 'center' },
 });

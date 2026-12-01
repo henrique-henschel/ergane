@@ -1,28 +1,19 @@
-// UC07: criar ou editar (renomear/excluir) uma categoria. Sem protótipo no Figma: segue o
-// padrão visual do Novo produto. Exclusão só para categoria sem produtos (decisão do usuário).
+// UC07: criar ou editar (renomear/excluir) uma categoria. Sem referência no design V4: segue o
+// padrão do Novo produto (prévia, Campo, rodapé fixo) e a confirmação destrutiva em folha com botão de risco.
 
 import { useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { espaco, grade, medida, raio, tipo } from '../../../theme';
 import { useSessao } from '../../auth/ProvedorSessao';
+import { TituloSecao } from '../../components/Blocos';
+import { Entrada } from '../../components/Movimento';
+import { CartaoV4, FolhaV4, LinhaV4, NotaV4, TelaV4 } from '../../components/TelaV4';
 import { criarUseEstilos, useTema } from '../../hooks/useTema';
 import { useProtegerFormulario } from '../../hooks/useProtegerFormulario';
 import { criarCategoria, excluirCategoria, renomearCategoria } from '../../services/categorias';
-import { estiloDaCategoria, textoQuantidade } from './Categorias';
+import { Botao, Campo } from '../acesso/componentes';
+import { LeadCategoria, estiloDaCategoria, textoQuantidade } from './Categorias';
 
 const LIMITE_NOME = 100;
 
@@ -30,7 +21,6 @@ export default function CategoriaFormulario({ categoria = null, onVoltar, onSalv
   const { requisitar } = useSessao();
   const tema = useTema();
   const styles = useEstilos();
-  const CORES = coresDoTema(tema);
   const editando = Boolean(categoria);
 
   const [nome, setNome] = useState(categoria?.nome ?? '');
@@ -114,345 +104,87 @@ export default function CategoriaFormulario({ categoria = null, onVoltar, onSalv
   }
 
   return (
-    <SafeAreaView edges={['bottom']} style={styles.container}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView
-          contentContainerStyle={styles.conteudo}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.cabecalho}>
-            <TouchableOpacity
-              style={styles.botaoVoltar}
-              onPress={onVoltar}
-              accessibilityRole="button"
-              accessibilityLabel="Voltar"
-            >
-              <MaterialCommunityIcons name="chevron-left" size={24} color={CORES.texto} />
-            </TouchableOpacity>
-            <Text style={styles.tituloTela} accessibilityRole="header" numberOfLines={1}>
-              {editando ? 'Editar categoria' : 'Nova categoria'}
+    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <TelaV4
+        titulo={editando ? 'Editar categoria' : 'Nova categoria'}
+        onVoltar={onVoltar}
+        cabecalhoDesabilitado={ocupado}
+        gap={grade.campoTopo}
+        rodape={(
+          <Botao carregando={acao === 'salvando'} desabilitado={ocupado} haptico="sucesso" onPress={salvar}>
+            {editando ? 'Salvar alterações' : 'Criar categoria'}
+          </Botao>
+        )}
+      >
+        <Entrada style={[styles.previa, { backgroundColor: tema.superficie }]}>
+          <LeadCategoria estilo={estilo} tamanho={medida.midiaPrevia} />
+          <View style={styles.flexivel}>
+            <Text style={[tipo.corpoForte, { color: tema.tinta }]} numberOfLines={2}>{nomeExibido}</Text>
+            <Text style={[tipo.apoio, { color: tema.tintaFraca }]}>
+              {editando ? textoQuantidade(quantidade) : 'O ícone é escolhido pelo nome da categoria.'}
             </Text>
-            <View style={styles.espacoCabecalho} />
           </View>
+        </Entrada>
 
-          <View style={styles.cardPrevia}>
-            <View style={[styles.icone, { backgroundColor: estilo.fundo }]}>
-              <MaterialCommunityIcons name={estilo.icone} size={32} color={estilo.cor} />
-            </View>
-            <View style={styles.previaTextos}>
-              <Text style={styles.previaNome} numberOfLines={2}>
-                {nomeExibido}
-              </Text>
-              <Text style={styles.previaDescricao}>
-                {editando ? textoQuantidade(quantidade) : 'O ícone é escolhido pelo nome da categoria.'}
-              </Text>
-            </View>
-          </View>
+        <Campo
+          rotulo="Nome"
+          obrigatorio
+          value={nome}
+          onChangeText={alterarNome}
+          onSubmitEditing={salvar}
+          placeholder="Ex.: Salgados"
+          maxLength={LIMITE_NOME}
+          autoCapitalize="sentences"
+          autoFocus={!editando}
+          returnKeyType="done"
+          editable={!ocupado}
+          erro={erroNome}
+          ajuda={editando
+            ? `${nome.length}/${LIMITE_NOME} · Os produtos continuam na categoria com o novo nome.`
+            : `${nome.length}/${LIMITE_NOME} · Aparece nos filtros de Produtos.`}
+        />
 
-          <Text style={styles.rotulo}>
-            Nome<Text style={styles.asterisco}> *</Text>
-          </Text>
-          <TextInput
-            style={[styles.campo, erroNome && styles.campoComErro]}
-            value={nome}
-            onChangeText={alterarNome}
-            onSubmitEditing={salvar}
-            placeholder="Ex.: Salgados"
-            placeholderTextColor={CORES.placeholder}
-            maxLength={LIMITE_NOME}
-            autoCapitalize="sentences"
-            autoFocus={!editando}
-            returnKeyType="done"
-            editable={!ocupado}
-            accessibilityLabel="Nome"
-          />
-          {erroNome ? (
-            <Text style={[styles.ajuda, styles.ajudaErro]} accessibilityLiveRegion="polite">
-              {erroNome}
-            </Text>
-          ) : (
-            <Text style={styles.ajuda}>
-              {editando
-                ? `${nome.length}/${LIMITE_NOME} · Os produtos continuam na categoria com o novo nome.`
-                : `${nome.length}/${LIMITE_NOME} · Aparece nos filtros de Produtos.`}
-            </Text>
-          )}
+        {erroGeral ? <NotaV4 tema={tema} cor={tema.erro} icone="alert">{erroGeral}</NotaV4> : null}
 
-          {erroGeral ? (
-            <View style={styles.erroGeral} accessibilityLiveRegion="polite">
-              <MaterialCommunityIcons name="alert-circle-outline" size={20} color={CORES.erro} />
-              <Text style={styles.erroGeralTexto}>{erroGeral}</Text>
-            </View>
-          ) : null}
-
-          {editando ? (
-            <View style={styles.cardExcluir}>
-              <Text style={styles.tituloExcluir}>Excluir categoria</Text>
+        {editando ? (
+          <View>
+            <TituloSecao titulo="Ações" primeiro />
+            <CartaoV4 tema={tema}>
               {quantidade > 0 ? (
-                <Text style={styles.textoExcluir}>
-                  {`Esta categoria tem ${textoQuantidade(quantidade)}. Para excluí-la, mova os produtos para outra categoria antes.`}
-                </Text>
-              ) : confirmandoExclusao ? (
-                <>
-                  <Text style={styles.textoExcluir}>
-                    {`Excluir “${categoria.nome}”? Isso não pode ser desfeito.`}
-                  </Text>
-                  <View style={styles.linhaConfirmacao}>
-                    <TouchableOpacity
-                      style={[styles.botaoSecundario, styles.flex]}
-                      onPress={() => setConfirmandoExclusao(false)}
-                      disabled={ocupado}
-                      accessibilityRole="button"
-                    >
-                      <Text style={styles.botaoSecundarioTexto}>Cancelar</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[styles.botaoPerigo, styles.flex, ocupado && styles.botaoOcupado]}
-                      onPress={excluir}
-                      disabled={ocupado}
-                      accessibilityRole="button"
-                      accessibilityState={{ disabled: ocupado, busy: acao === 'excluindo' }}
-                    >
-                      {acao === 'excluindo' ? <ActivityIndicator color={CORES.perigoTexto} style={styles.indicador} /> : null}
-                      <Text style={styles.botaoPerigoTexto}>{acao === 'excluindo' ? 'Excluindo…' : 'Excluir'}</Text>
-                    </TouchableOpacity>
-                  </View>
-                </>
+                <LinhaV4 tema={tema} icone="trash" rotulo="Excluir categoria" linhasDetalhe={3}
+                  detalhe={`Tem ${textoQuantidade(quantidade)}. Mova os produtos para outra categoria antes de excluir.`} />
               ) : (
-                <>
-                  <Text style={styles.textoExcluir}>Nenhum produto ativo usa esta categoria.</Text>
-                  <TouchableOpacity
-                    style={styles.botaoSecundario}
-                    onPress={() => setConfirmandoExclusao(true)}
-                    disabled={ocupado}
-                    accessibilityRole="button"
-                  >
-                    <Text style={[styles.botaoSecundarioTexto, styles.textoPerigo]}>Excluir categoria</Text>
-                  </TouchableOpacity>
-                </>
+                <LinhaV4 tema={tema} risco icone="trash" rotulo="Excluir categoria"
+                  detalhe="Nenhum produto ativo usa esta categoria." onPress={ocupado ? undefined : () => setConfirmandoExclusao(true)} />
               )}
-            </View>
-          ) : null}
-        </ScrollView>
+            </CartaoV4>
+          </View>
+        ) : null}
+      </TelaV4>
 
-        <View style={styles.rodape}>
-          <TouchableOpacity
-            style={[styles.botaoSalvar, ocupado && styles.botaoOcupado]}
-            onPress={salvar}
-            disabled={ocupado}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: ocupado, busy: acao === 'salvando' }}
-          >
-            {acao === 'salvando' ? <ActivityIndicator color={CORES.ctaTexto} style={styles.indicador} /> : null}
-            <Text style={styles.botaoSalvarTexto}>
-              {acao === 'salvando' ? 'Salvando…' : editando ? 'Salvar alterações' : 'Criar categoria'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      {editando && (
+        <FolhaV4
+          visivel={confirmandoExclusao}
+          onFechar={() => setConfirmandoExclusao(false)}
+          bloqueada={acao === 'excluindo'}
+          titulo={`Excluir “${categoria.nome}”?`}
+          subtitulo="Isso não pode ser desfeito."
+          rodape={(
+            <>
+              <Botao variante="risco" icone="trash" carregando={acao === 'excluindo'} onPress={excluir}>Excluir categoria</Botao>
+              <Botao variante="texto" desabilitado={ocupado} onPress={() => setConfirmandoExclusao(false)}>Manter categoria</Botao>
+            </>
+          )}
+        >
+          <NotaV4 tema={tema}>Os produtos e as vendas não são afetados.</NotaV4>
+        </FolhaV4>
+      )}
+    </KeyboardAvoidingView>
   );
 }
 
-// Papéis de cor desta tela → tokens do theme.js (claro e escuro).
-function coresDoTema(tema) {
-  return {
-    fundo: tema.fundo,
-    superficie: tema.superficie,
-    elevada: tema.elevada,
-    texto: tema.tinta,
-    textoSecundario: tema.tintaSuave,
-    placeholder: tema.placeholder,
-    erro: tema.textoErro,
-    fundoErro: tema.erro[0],
-    perigo: tema.erro[1],
-    perigoTexto: tema.erro[0],
-    cta: tema.cta,
-    ctaTexto: tema.ctaTexto,
-  };
-}
-
-const useEstilos = criarUseEstilos((tema) => {
-  const CORES = coresDoTema(tema);
-  return StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  container: {
-    flex: 1,
-    backgroundColor: CORES.fundo,
-  },
-  conteudo: {
-    paddingHorizontal: grade.margem,
-    paddingBottom: 120,
-  },
-  cabecalho: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: espaco.x6,
-    gap: espaco.x2,
-  },
-  botaoVoltar: {
-    width: medida.botaoIcone,
-    height: medida.botaoIcone,
-    borderRadius: raio.r24,
-    backgroundColor: CORES.superficie,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tituloTela: {
-    ...tipo.secao,
-    color: CORES.texto,
-    flex: 1,
-    minWidth: 0,
-    textAlign: 'center',
-  },
-  espacoCabecalho: {
-    width: medida.botaoIcone,
-  },
-  cardPrevia: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: CORES.superficie,
-    borderRadius: raio.r28,
-    padding: espaco.x4,
-    gap: espaco.x4,
-    marginBottom: espaco.x6,
-  },
-  icone: {
-    width: 64,
-    height: 64,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  previaTextos: {
-    flex: 1,
-    gap: 4,
-  },
-  previaNome: {
-    ...tipo.corpoForte,
-    color: CORES.texto,
-  },
-  previaDescricao: {
-    ...tipo.apoio,
-    color: CORES.textoSecundario,
-  },
-  rotulo: {
-    ...tipo.apoioForte,
-    color: CORES.texto,
-    marginBottom: 8,
-  },
-  asterisco: {
-    color: CORES.erro,
-  },
-  campo: {
-    ...tipo.corpo,
-    backgroundColor: CORES.superficie,
-    borderRadius: raio.r26,
-    minHeight: medida.campo,
-    paddingHorizontal: espaco.x5,
-    color: CORES.texto,
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  campoComErro: {
-    borderColor: CORES.erro,
-  },
-  ajuda: {
-    ...tipo.apoio,
-    color: CORES.textoSecundario,
-    marginTop: 6,
-    marginBottom: 16,
-  },
-  ajudaErro: {
-    color: CORES.erro,
-  },
-  erroGeral: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    backgroundColor: CORES.fundoErro,
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 16,
-  },
-  erroGeralTexto: {
-    ...tipo.apoio,
-    flex: 1,
-    color: CORES.erro,
-  },
-  cardExcluir: {
-    backgroundColor: CORES.superficie,
-    borderRadius: 20,
-    padding: 16,
-    gap: 10,
-  },
-  tituloExcluir: {
-    ...tipo.corpoForte,
-    color: CORES.texto,
-  },
-  textoExcluir: {
-    ...tipo.apoio,
-    color: CORES.textoSecundario,
-  },
-  linhaConfirmacao: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  botaoSecundario: {
-    minHeight: 44,
-    borderRadius: 22,
-    backgroundColor: CORES.elevada,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 18,
-  },
-  botaoSecundarioTexto: {
-    ...tipo.apoioForte,
-    color: CORES.texto,
-  },
-  textoPerigo: {
-    color: CORES.erro,
-  },
-  botaoPerigo: {
-    flexDirection: 'row',
-    minHeight: 44,
-    borderRadius: 22,
-    backgroundColor: CORES.perigo,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  botaoPerigoTexto: {
-    ...tipo.apoioForte,
-    color: CORES.perigoTexto,
-  },
-  rodape: {
-    position: 'absolute',
-    left: grade.margem,
-    right: grade.margem,
-    bottom: 16,
-  },
-  botaoSalvar: {
-    flexDirection: 'row',
-    minHeight: medida.botao,
-    borderRadius: raio.r28,
-    backgroundColor: CORES.cta,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  botaoOcupado: {
-    opacity: 0.7,
-  },
-  indicador: {
-    marginRight: 10,
-  },
-  botaoSalvarTexto: {
-    ...tipo.corpoForte,
-    color: CORES.ctaTexto,
-  },
-  });
-});
+const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
+  flex: { flex: 1, backgroundColor: tema.fundo },
+  flexivel: { flex: 1, minWidth: 0, gap: espaco.x1 },
+  previa: { borderRadius: raio.r28, padding: espaco.x4, flexDirection: 'row', alignItems: 'center', gap: espaco.x4 },
+}));

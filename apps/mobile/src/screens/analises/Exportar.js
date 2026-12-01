@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Platform, Text } from 'react-native';
-import { tipo } from '../../../theme';
+import { Platform, Text, StyleSheet, View } from 'react-native';
+import { tipo, espaco } from '../../../theme';
 import { useTema } from '../../ajustes/ProvedorAparencia';
 import { useSessao } from '../../auth/ProvedorSessao';
+import { Radio } from '../../components/Controles';
 import { CartaoV4, FolhaV4, LinhaV4, NotaV4, OpcoesV4 } from '../../components/TelaV4';
 import { useNegocio } from '../../negocio/ProvedorNegocio';
 import { salvarRelatorio } from '../../services/exportarRelatorio';
@@ -121,32 +122,46 @@ export default function Exportar() {
   const opcoes = (itens) => itens.map((item) => ({ ...item, desabilitado: operacao.carregando }));
 
   return (
-    <FolhaV4 titulo="Exportar relatório" destino="/analises">
+    <FolhaV4 titulo="Exportar relatório" subtitulo="Recurso do plano Avança." destino="/analises"
+      bloqueada={operacao.carregando}
+      rodape={(
+        <>
+          <Botao icone="download" carregando={operacao.carregando} haptico="sucesso" onPress={exportar}>Gerar arquivo</Botao>
+          <Botao variante="texto" desabilitado={operacao.carregando} onPress={() => router.replace('/avanca')}>Conhecer o plano Avança</Botao>
+        </>
+      )}>
       <CartaoV4 tema={tema}>
         {conjuntos.map(({ id, rotulo, detalhe, icone }, indice) => (
           <LinhaV4 key={id} tema={tema} divisoria={indice > 0} rotulo={rotulo} detalhe={detalhe}
-            icone={conjunto === id ? 'check' : icone} cor={conjunto === id ? tema.sucesso : tema.neutro}
+            icone={icone} direita={<Radio marcado={conjunto === id} tema={tema} />}
+            rotuloAcessivel={`${rotulo}${conjunto === id ? ', selecionado' : ''}`}
             onPress={operacao.carregando ? undefined : () => definirConjunto(id)} />
         ))}
       </CartaoV4>
       {conjunto !== 'produtos' && (
         <>
-          <Text style={[tipo.apoioForte, { color: tema.tinta }]}>Período</Text>
-          <OpcoesV4 tema={tema} grupo="Período" valor={idPeriodo} onChange={definirPeriodo}
-            opcoes={opcoes(periodos.map(({ id, rotulo }) => ({ id, rotulo })))} />
+          <View style={styles.grupo}>
+            <Text style={[tipo.apoioForte, { color: tema.tinta }]}>Período</Text>
+            <OpcoesV4 tema={tema} grupo="Período" quebrar valor={idPeriodo} onChange={definirPeriodo}
+              opcoes={opcoes(periodos.map(({ id, rotulo }) => ({ id, rotulo: rotulo[0].toLocaleUpperCase('pt-BR') + rotulo.slice(1) })))} />
+          </View>
           {Object.keys(filtros).length > 0 && <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>
             Os filtros vindos do histórico também serão aplicados.
           </Text>}
         </>
       )}
-      <Text style={[tipo.apoioForte, { color: tema.tinta }]}>Formato</Text>
-      <OpcoesV4 tema={tema} grupo="Formato" valor={formato} onChange={definirFormato} opcoes={opcoes(formatos)} />
+      <View style={styles.grupo}>
+        <Text style={[tipo.apoioForte, { color: tema.tinta }]}>Formato</Text>
+        <OpcoesV4 tema={tema} grupo="Formato" segmentado valor={formato} onChange={definirFormato} opcoes={opcoes(formatos)} />
+      </View>
       <NotaV4 tema={tema}>{conjunto === 'recebimentos'
         ? 'O período filtra a data da venda. Os totais incluem recebimentos informados em qualquer data.'
         : 'O arquivo contém os dados disponíveis na consulta.'}</NotaV4>
       {operacao.erro && <NotaV4 tema={tema} cor={tema.erro} icone="alert">{operacao.erro.message}</NotaV4>}
-      <Botao icone="download" carregando={operacao.carregando} onPress={exportar}>Gerar arquivo</Botao>
-      <Botao variante="secundario" desabilitado={operacao.carregando} onPress={() => router.replace('/avanca')}>Conhecer o plano Avança</Botao>
     </FolhaV4>
   );
 }
+
+const styles = StyleSheet.create({
+  grupo: { gap: espaco.x2 },
+});

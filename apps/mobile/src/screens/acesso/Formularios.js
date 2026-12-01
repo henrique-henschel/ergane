@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import { useIsFocused } from 'expo-router';
-import { Keyboard, StyleSheet, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, View } from 'react-native';
 
-import { espaco, grade } from '../../../theme';
+import { espaco, grade, medida, tipo } from '../../../theme';
+import { Tocavel } from '../../components/Tocavel';
 import { useProtegerFormulario } from '../../hooks/useProtegerFormulario';
 import {
   Botao,
@@ -13,6 +14,7 @@ import {
   TelaAcesso,
   Titulo,
   useOperacao,
+  useTemaAcesso,
 } from './componentes';
 
 const propsEmail = {
@@ -111,10 +113,26 @@ export function Entrar({ onVoltar, onEntrar, onBiometria, mensagem }) {
           onSubmitEditing={enviar}
           {...form.campo('senha')}
         />
+        <EsqueciSenha />
         <ErroOperacao erro={form.erro} alternativa="Não foi possível entrar. Tente de novo." />
-        <Nota>Para usar a biometria, entre uma vez com a senha neste aparelho.</Nota>
+        <Nota>Para usar a biometria, entre uma vez com a senha neste aparelho. Depois ela desbloqueia o app.</Nota>
       </View>
     </TelaAcesso>
+  );
+}
+
+/** Link "Esqueci minha senha" (Entrar.png). A recuperação ainda não existe na API: o toque explica. */
+function EsqueciSenha() {
+  const tema = useTemaAcesso();
+  const [aberto, definirAberto] = useState(false);
+  return (
+    <View style={styles.esqueci}>
+      <Tocavel accessibilityRole="button" accessibilityState={{ expanded: aberto }} escala={false}
+        onPress={() => definirAberto((atual) => !atual)} style={styles.link}>
+        <Text style={[tipo.apoioForte, { color: tema.link }]}>Esqueci minha senha</Text>
+      </Tocavel>
+      {aberto && <Nota tipoNota="atencao">A recuperação de senha ainda não está disponível no app. Fale com quem administra o negócio.</Nota>}
+    </View>
   );
 }
 
@@ -213,4 +231,6 @@ export function CriarNegocio({ onVoltar, onCriar, nomeInicial }) {
 
 const styles = StyleSheet.create({
   formulario: { gap: grade.campoTopo, paddingBottom: espaco.x4 },
+  esqueci: { gap: espaco.x2, marginTop: -espaco.x4 },
+  link: { minHeight: medida.alvoMinimo, justifyContent: 'center', alignSelf: 'flex-start' },
 });
