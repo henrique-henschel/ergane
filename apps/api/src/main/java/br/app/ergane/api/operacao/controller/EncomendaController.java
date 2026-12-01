@@ -1,5 +1,6 @@
 package br.app.ergane.api.operacao.controller;
 
+import br.app.ergane.api.compartilhado.exception.RegraNegocioException;
 import br.app.ergane.api.compartilhado.security.UsuarioAutenticado;
 import br.app.ergane.api.operacao.dto.AlterarSituacaoEncomendaRequest;
 import br.app.ergane.api.operacao.dto.CadastrarEncomendaRequest;
@@ -22,13 +23,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
@@ -91,8 +92,7 @@ public class EncomendaController {
             @Valid @RequestBody EditarEncomendaRequest request,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
         if (chaveOperacao != null && chaveOperacao.isBlank()) {
-            throw new br.app.ergane.api.compartilhado.exception.RegraNegocioException(
-                    "Erro! O identificador da operação não pode estar em branco.");
+            throw new RegraNegocioException("Erro! O identificador da operação não pode estar em branco.");
         }
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
@@ -100,9 +100,8 @@ public class EncomendaController {
     }
 
     /** UC17: atualiza o andamento operacional da encomenda segundo as transições permitidas (D04). */
-    @PatchMapping("/{id}/situacao")
-    @PutMapping("/{id}/situacao")
-    @PostMapping("/{id}/situacao")
+    @RequestMapping(value = "/{id}/situacao",
+            method = {RequestMethod.PATCH, RequestMethod.PUT, RequestMethod.POST})
     public ResponseEntity<EncomendaDetalheResponse> atualizarSituacao(
             @PathVariable UUID id,
             @Parameter(description = "Identificador da operação, gerado pelo cliente (ex.: UUID)")

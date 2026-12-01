@@ -297,6 +297,29 @@ class EncomendasTests {
                 .andExpect(status().isConflict());
     }
 
+    @Test
+    @DisplayName("UC17: Rota de andamento também aceita PUT e POST, conforme documentado")
+    void uc17_rotaDeAndamentoAceitaPutEPost() throws Exception {
+        UUID encId = criarEncomendaViaApi("Clara", "Bolo de cenoura", "60.00", "2026-12-19", null);
+        entidades.flush();
+
+        mvc.perform(put(ENCOMENDAS + "/{id}/situacao", encId)
+                        .header("Authorization", "Bearer " + token)
+                        .header("Idempotency-Key", novaChave())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"situacaoDestino\":\"EM_PREPARACAO\",\"versao\":0}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.situacao").value("EM_PREPARACAO"));
+
+        mvc.perform(post(ENCOMENDAS + "/{id}/situacao", encId)
+                        .header("Authorization", "Bearer " + token)
+                        .header("Idempotency-Key", novaChave())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"situacaoDestino\":\"PRONTA\",\"versao\":1}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.situacao").value("PRONTA"));
+    }
+
     // ─── UC19 — Cancelar encomenda ───────────────────────────────────────────
 
     @Test
