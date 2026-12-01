@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -43,13 +44,25 @@ public class ConsultaVendasService {
         return consultaVendasRepository.somar(contextoConta.getContaId(), filtro);
     }
 
+    /**
+     * com {@code incluirItens}, traz os itens de todas as vendas da pagina em uma unica consulta,
+     * evitando uma chamada de detalhe por venda no app.
+     */
     @Transactional(readOnly = true)
-    public ConsultaVendasResponse listar(ConsultaVendasFiltro filtro) {
-        var pagina = consultaVendasRepository.consultar(contextoConta.getContaId(), filtro);
+    public ConsultaVendasResponse listar(ConsultaVendasFiltro filtro, boolean incluirItens) {
+        UUID contaId = contextoConta.getContaId();
+        var pagina = consultaVendasRepository.consultar(contaId, filtro);
+        Map<UUID, List<ConsultaVendasRepository.ItemLinha>> itens = incluirItens
+                ? consultaVendasRepository.listarItensDasVendas(contaId,
+                        pagina.registros().stream().map(ConsultaVendasRepository.VendaResumoLinha::id).toList())
+                : null;
         List<VendaResumoResponse> registros = pagina.registros().stream()
                 .map(linha -> new VendaResumoResponse(linha.id(), linha.dataOcorrencia(),
                         linha.horaOcorrencia(), linha.fusoOcorrencia(), linha.valor(),
-                        linha.origem(), linha.situacao(), linha.detalhada()))
+                        linha.origem(), linha.situacao(), linha.detalhada(),
+                        linha.formaPagamentoInformada(),
+                        itens == null ? null : itens.getOrDefault(linha.id(), List.of()).stream()
+                                .map(ConsultaVendasService::paraResposta).toList()))
                 .toList();
         return new ConsultaVendasResponse(registros, pagina.pagina(), pagina.tamanho(),
                 pagina.totalRegistros(), pagina.totalPaginas(), CoberturaHistoricoResponse.desconhecida());
@@ -61,8 +74,7 @@ public class ConsultaVendasService {
         var linha = consultaVendasRepository.buscarDetalhe(contaId, vendaId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Erro! Venda não encontrada."));
         List<ItemVendaResponse> itens = consultaVendasRepository.listarItens(contaId, vendaId).stream()
-                .map(item -> new ItemVendaResponse(item.id(), item.produtoId(), item.nome(),
-                        item.diferenciador(), item.quantidade(), item.precoUnitario(), item.custoUnitario()))
+                .map(ConsultaVendasService::paraResposta)
                 .toList();
         var posicao = linha.localizacao();
         var localizacao = posicao == null ? null : new VendaDetalheResponse.Localizacao(
@@ -73,5 +85,10 @@ public class ConsultaVendasService {
                 linha.origem(), linha.situacao(), linha.formaPagamentoInformada(),
                 linha.encomendaOrigemId(), !itens.isEmpty(), itens,
                 CoberturaHistoricoResponse.desconhecida(), localizacao);
+    }
+
+    private static ItemVendaResponse paraResposta(ConsultaVendasRepository.ItemLinha item) {
+        return new ItemVendaResponse(item.id(), item.produtoId(), item.nome(),
+                item.diferenciador(), item.quantidade(), item.precoUnitario(), item.custoUnitario());
     }
 }

@@ -45,7 +45,7 @@ export async function consultarVendasNoPeriodo(requisitar, {
   let cobertura = null;
   for (let pagina = 0; !signal?.aborted; pagina += 1) {
     parametros.set('pagina', String(pagina));
-    const resposta = await requisitar('/api/vendas?' + parametros);
+    const resposta = await requisitar('/api/vendas?' + parametros, { sinal: signal });
     if (!Array.isArray(resposta?.registros) || !Number.isSafeInteger(resposta.totalPaginas)) {
       throw new Error('O histórico não chegou completo. Tente de novo.');
     }
@@ -60,7 +60,7 @@ export async function detalharVendas(requisitar, registros, signal) {
   const detalhes = [];
   for (let indice = 0; indice < registros.length && !signal?.aborted; indice += 6) {
     const lote = registros.slice(indice, indice + 6);
-    detalhes.push(...await Promise.all(lote.map(({ id }) => requisitar('/api/vendas/' + encodeURIComponent(id)))));
+    detalhes.push(...await Promise.all(lote.map(({ id }) => requisitar('/api/vendas/' + encodeURIComponent(id), { sinal: signal }))));
   }
   return detalhes;
 }

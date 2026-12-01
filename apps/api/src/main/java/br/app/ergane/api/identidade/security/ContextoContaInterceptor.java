@@ -32,7 +32,10 @@ public class ContextoContaInterceptor implements HandlerInterceptor {
         if (usuario.contaAtivaId() == null) {
             throw new ContextoContaNaoSelecionadaException();
         }
-        contaService.validarAcesso(usuario.usuarioId(), usuario.contaAtivaId());
+        // Normalmente o acesso já foi confirmado na consulta que autenticou a requisição.
+        if (!usuario.contaAtivaVerificada()) {
+            contaService.validarAcesso(usuario.usuarioId(), usuario.contaAtivaId());
+        }
         contextoConta.definirContaAutorizada(usuario.contaAtivaId());
         return true;
     }

@@ -15,7 +15,7 @@ export function criarApiAjustes(requisitar, contaId) {
     removerAcesso: (id, senha) => revogar(`${conta}/acessos/${encodeURIComponent(id)}/revogar`, senha),
     dispositivos: () => chamar('/api/sessoes'),
     removerSessao: (id, senha) => revogar(`/api/sessoes/${encodeURIComponent(id)}/revogar`, senha),
-    metaDia: () => chamar('/api/vendas/metas/diaria'),
+    metaDia: ({ sinal } = {}) => chamar('/api/vendas/metas/diaria', { sinal }),
     salvarMetaDia: (dados) => salvar('/api/vendas/metas/diaria', dados),
   };
 }

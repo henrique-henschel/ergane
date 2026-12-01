@@ -10,7 +10,7 @@ const mensagens = {
 export function criarApi({ url, requisitar = fetch, permitirHttp = false, WebSocketConstructor = globalThis.WebSocket }) {
   const base = url?.trim().replace(/\/+$/, '');
 
-  async function chamar(caminho, { metodo = 'GET', corpo, accessToken, cabecalhos } = {}) {
+  async function chamar(caminho, { metodo = 'GET', corpo, accessToken, cabecalhos, sinal } = {}) {
     if (!/^https?:\/\/[^\s/@?#]+(?:\/[^\s?#]*)?$/.test(base ?? '')) {
       throw new Error('O endereço da API precisa ser configurado.');
     }
@@ -24,6 +24,10 @@ export function criarApi({ url, requisitar = fetch, permitirHttp = false, WebSoc
 
     const controlador = new AbortController();
     const prazo = setTimeout(() => controlador.abort(), 12000);
+    // Cancelamento externo (tela saiu de foco) também interrompe a chamada.
+    const cancelar = () => controlador.abort();
+    if (sinal?.aborted) cancelar();
+    sinal?.addEventListener?.('abort', cancelar);
     let resposta;
     let dados;
     try {
@@ -36,6 +40,9 @@ export function criarApi({ url, requisitar = fetch, permitirHttp = false, WebSoc
       const tipo = resposta.headers.get('content-type') ?? '';
       dados = tipo.includes('json') ? await resposta.json() : null;
     } catch {
+      if (sinal?.aborted) {
+        throw Object.assign(new Error('Requisição cancelada.'), { name: 'AbortError', cancelada: true });
+      }
       if (resposta && !controlador.signal.aborted) {
         throw Object.assign(new Error('O servidor enviou uma resposta inválida. Tente de novo.'), {
           status: resposta.status,
@@ -44,6 +51,7 @@ export function criarApi({ url, requisitar = fetch, permitirHttp = false, WebSoc
       throw new Error('Não foi possível conectar. Verifique sua internet e tente de novo.');
     } finally {
       clearTimeout(prazo);
+      sinal?.removeEventListener?.('abort', cancelar);
     }
 
     if (!resposta.ok) {
@@ -99,12 +107,12 @@ export function criarApi({ url, requisitar = fetch, permitirHttp = false, WebSoc
     selecionar: (accessToken, contaId) =>
       chamar('/api/sessoes/atual/conta', { metodo: 'PUT', corpo: { contaId }, accessToken }),
     revogar: (accessToken) => chamar('/api/sessoes/atual/revogar', { metodo: 'POST', accessToken }),
-    listarVendas: (accessToken, filtros = {}) => {
+    listarVendas: (accessToken, filtros = {}, { sinal } = {}) => {
       const query = montarQueryVendas(filtros);
-      return chamar(`/api/vendas${query ? `?${query}` : ''}`, { accessToken });
+      return chamar(`/api/vendas${query ? `?${query}` : ''}`, { accessToken, sinal });
     },
-    detalharVenda: (accessToken, vendaId) =>
-      chamar(`/api/vendas/${encodeURIComponent(vendaId)}`, { accessToken }),
+    detalharVenda: (accessToken, vendaId, { sinal } = {}) =>
+      chamar(`/api/vendas/${encodeURIComponent(vendaId)}`, { accessToken, sinal }),
     registrarRecebimento: (accessToken, dados) =>
       chamar(`/api/vendas/${encodeURIComponent(dados.vendaId)}/recebimentos`, {
         metodo: 'POST',
@@ -116,7 +124,7 @@ export function criarApi({ url, requisitar = fetch, permitirHttp = false, WebSoc
         },
       }),
     // Demais recursos da conta selecionada (produtos, categorias...); use via sessao.requisitar.
-    requisitar: (accessToken, caminho, { metodo, corpo, cabecalhos } = {}) =>
-      chamar(caminho, { metodo, corpo, cabecalhos, accessToken }),
+    requisitar: (accessToken, caminho, { metodo, corpo, cabecalhos, sinal } = {}) =>
+      chamar(caminho, { metodo, corpo, cabecalhos, accessToken, sinal }),
   };
 }

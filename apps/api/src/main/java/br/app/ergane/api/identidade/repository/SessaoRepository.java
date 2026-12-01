@@ -24,6 +24,18 @@ public interface SessaoRepository extends JpaRepository<Sessao, UUID> {
 
     boolean existsByIdAndUsuarioId(UUID id, UUID usuarioId);
 
+    @Query("""
+            SELECT new br.app.ergane.api.identidade.repository.SessaoParaValidacao(s, u.ativo,
+                CASE WHEN EXISTS (
+                    SELECT 1 FROM AcessoNegocio a, Conta c
+                    WHERE a.usuarioId = s.usuarioId AND a.contaId = s.contaAtivaId
+                      AND a.ativo = true AND c.id = a.contaId AND c.ativa = true
+                ) THEN true ELSE false END)
+            FROM Sessao s, Usuario u
+            WHERE s.id = :id AND u.id = s.usuarioId
+            """)
+    Optional<SessaoParaValidacao> buscarParaValidacao(@Param("id") UUID id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM Sessao s WHERE s.id = :id AND s.usuarioId = :usuarioId")
     Optional<Sessao> buscarPropriaComBloqueio(@Param("id") UUID id, @Param("usuarioId") UUID usuarioId);
