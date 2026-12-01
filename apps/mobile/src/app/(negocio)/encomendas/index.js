@@ -40,7 +40,7 @@ export default function RotaEncomendas() {
   const { bottom } = useSafeAreaInsets();
   const { requisitar } = useNegocio();
   const [filtro, definirFiltro] = useState(filtros[0]);
-  const consulta = useConsultaDeTela(useCallback(() => listarEncomendas(requisitar), [requisitar]));
+  const consulta = useConsultaDeTela(useCallback((signal) => listarEncomendas(requisitar, signal), [requisitar]));
   const { dados: encomendas = [], erro } = consulta;
 
   const hoje = dataLocal();
