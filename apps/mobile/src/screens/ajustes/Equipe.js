@@ -1,13 +1,14 @@
 import { Redirect } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { espaco, marca, medida, raio, SELOS, tipo } from '../../../theme';
+import { marca, medida, raio, SELOS, tipo } from '../../../theme';
 import { useTema } from '../../ajustes/ProvedorAparencia';
-import { CartaoV4, ConsultaV4, NotaV4, TelaV4, voltarPara } from '../../components/TelaV4';
+import { Entrada } from '../../components/Movimento';
+import { CartaoV4, ConsultaV4, LinhaV4, NotaV4, TelaV4, voltarPara } from '../../components/TelaV4';
 import { useConsultaDeTela } from '../../hooks/useConsultaDeTela';
 import { criarApiAjustes } from '../../services/ajustes';
-import { Icone, useOperacao } from '../acesso/componentes';
+import { Botao, useOperacao } from '../acesso/componentes';
 import { DetalheAjuste } from './Ajustes';
 
 const papeis = {
@@ -26,13 +27,15 @@ export default function Equipe({ contaId, requisitar }) {
   if (consulta.erro?.status === 403) return <Redirect href="/restrito" />;
 
   return (
-    <TelaV4 titulo="Equipe" onVoltar={() => voltarPara('/ajustes')}>
+    <TelaV4 titulo="Equipe" onVoltar={() => voltarPara('/ajustes')}
+      rodape={<Botao icone="plus" desabilitado rotulo="Convidar pessoa, indisponível no app">Convidar pessoa</Botao>}>
       <ConsultaV4 consulta={consulta} tema={tema}>
         {(membros) => membros.length > 0 ? (
           <CartaoV4 tema={tema}>
             {membros.map((membro, indice) => (
               <MembroEquipe
                 key={membro.acessoId}
+                indice={indice}
                 membro={membro}
                 tema={tema}
                 divisoria={indice > 0}
@@ -47,8 +50,9 @@ export default function Equipe({ contaId, requisitar }) {
       </ConsultaV4>
       {confirmado && <NotaV4 tema={tema} cor={tema.sucesso} icone="check">{confirmado}</NotaV4>}
       <NotaV4 tema={tema}>
-        Cada pessoa entra com a própria conta. Se um acesso for revogado, as vendas registradas continuam no histórico.
+        Cada pessoa entra com a própria conta. Quem sai da equipe perde o acesso, mas as vendas que registrou continuam no histórico.
       </NotaV4>
+      <NotaV4 tema={tema} cor={tema.atencao} icone="mail">Convites por e-mail ainda não estão disponíveis no app.</NotaV4>
       {alvo && (
         <RevogarMembro
           tema={tema}
@@ -66,36 +70,28 @@ export default function Equipe({ contaId, requisitar }) {
   );
 }
 
-function MembroEquipe({ membro, tema, divisoria, onPress }) {
+function MembroEquipe({ membro, tema, divisoria, onPress, indice }) {
   const papel = papeis[membro.papel];
   const corPapel = SELOS[papel?.selo]?.[tema.nome];
-  const [fundoSelo, tintaSelo] = corPapel ? [corPapel.fundo, corPapel.tinta] : tema.neutro;
   const coresAvatar = {
     PROPRIETARIO: [marca.forest, marca.limeSuave],
     ADMINISTRADOR: tema.azul,
     FUNCIONARIO: tema.atencao,
   }[membro.papel] ?? tema.neutro;
-  const iniciais = membro.nome.trim().split(/\s+/).slice(0, 2)
+  const iniciais = membro.nome.trim().split(/s+/).slice(0, 2)
     .map((palavra) => Array.from(palavra)[0]).join('').toLocaleUpperCase('pt-BR');
-  const Componente = onPress ? Pressable : View;
   return (
-    <Componente
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityHint={onPress ? 'Abre a confirmação para revogar o acesso' : undefined}
-      onPress={onPress}
-      style={[styles.linha, divisoria && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tema.linha }]}
-    >
-      <View importantForAccessibility="no" style={[styles.avatar, { backgroundColor: coresAvatar[0] }]}>
-        <Text maxFontSizeMultiplier={1.3} style={[tipo.apoioForte, { color: coresAvatar[1] }]}>{iniciais}</Text>
-      </View>
-      <View style={styles.dados}>
-        <Text numberOfLines={2} style={[tipo.corpo, { color: tema.tinta }]}>{membro.nome}</Text>
-        <Text maxFontSizeMultiplier={1.3} style={[tipo.selo, styles.selo, { backgroundColor: fundoSelo, color: tintaSelo }]}>
-          {papel?.rotulo ?? membro.papel}
-        </Text>
-      </View>
-      {onPress && <Icone nome="chev" tamanho={espaco.x4} cor={tema.tintaMuitoFraca} />}
-    </Componente>
+    <Entrada indice={indice}>
+      <LinhaV4 tema={tema} divisoria={divisoria} rotulo={membro.nome} onPress={onPress}
+        detalhe={membro.email ?? undefined}
+        selo={{ texto: papel?.rotulo ?? membro.papel, cor: corPapel ? [corPapel.fundo, corPapel.tinta] : tema.neutro }}
+        rotuloAcessivel={`${membro.nome}, ${papel?.rotulo ?? membro.papel}${onPress ? '. Abre a confirmação para revogar o acesso' : ''}`}
+        lead={(
+          <View importantForAccessibility="no" style={[styles.avatar, { backgroundColor: coresAvatar[0] }]}>
+            <Text maxFontSizeMultiplier={1.3} style={[tipo.apoioForte, { color: coresAvatar[1] }]}>{iniciais}</Text>
+          </View>
+        )} />
+    </Entrada>
   );
 }
 
@@ -125,17 +121,8 @@ function RevogarMembro({ tema, membro, onFechar, onRevogar }) {
 }
 
 const styles = StyleSheet.create({
-  linha: {
-    flexDirection: 'row', alignItems: 'center', minHeight: medida.linha,
-    paddingVertical: espaco.x3, paddingHorizontal: espaco.x4, gap: espaco.x4,
-  },
   avatar: {
     width: medida.avatar, height: medida.avatar, alignItems: 'center',
     justifyContent: 'center', borderRadius: raio.pilula,
-  },
-  dados: { flex: 1, minWidth: 0 },
-  selo: {
-    alignSelf: 'flex-start', paddingHorizontal: espaco.x2,
-    paddingVertical: espaco.x1, borderRadius: raio.pilula, overflow: 'hidden',
   },
 });

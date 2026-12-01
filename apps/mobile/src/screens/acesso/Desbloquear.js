@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { Tocavel } from '../../components/Tocavel';
 
 import { acesso, espaco, marca, raio, tipo } from '../../../theme';
 import {
@@ -34,13 +35,14 @@ export function Desbloquear({ onDesbloquear, onSenha, nomeConta, nomeUsuario, me
           </Text>
           {nomeUsuario && <Text style={[tipo.corpo, styles.nota, { color: tema.tintaFraca }]}>{nomeUsuario}</Text>}
         </View>
-        <Pressable
+        <Tocavel
           accessibilityRole="button"
           accessibilityLabel="Desbloquear com biometria"
           accessibilityState={{ busy: operacao.carregando, disabled: operacao.carregando }}
           disabled={operacao.carregando}
           onPress={() => operacao.executar(onDesbloquear)}
-          style={({ pressed }) => [styles.alvoBiometria, pressed && styles.pressionado]}
+          haptico
+          style={styles.alvoBiometria}
         >
           <View style={styles.circulo}>
             {operacao.carregando
@@ -50,7 +52,7 @@ export function Desbloquear({ onDesbloquear, onSenha, nomeConta, nomeUsuario, me
           <Text style={[tipo.corpoForte, styles.nota, { color: tema.tinta }]}>
             Toque para desbloquear
           </Text>
-        </Pressable>
+        </Tocavel>
         {mensagem && <Text style={[tipo.apoio, styles.nota, { color: tema.tintaFraca }]}>{mensagem}</Text>}
         <ErroOperacao erro={operacao.erro} alternativa="A biometria não pôde ser confirmada. Tente novamente ou use a senha." />
         <View style={styles.respiroInferior} />
@@ -67,7 +69,6 @@ const styles = StyleSheet.create({
   titulo: { marginTop: espaco.x4, textAlign: 'center' },
   nota: { textAlign: 'center' },
   alvoBiometria: { alignItems: 'center', gap: espaco.x4, marginTop: acesso.avatarGrande, marginBottom: espaco.x4 },
-  pressionado: { opacity: 0.76 },
   circulo: {
     width: acesso.desbloquear,
     height: acesso.desbloquear,

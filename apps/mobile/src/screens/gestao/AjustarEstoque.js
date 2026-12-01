@@ -1,23 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Animated,
-  Easing,
-  Modal,
-  PanResponder,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { espaco, medida, numero, raio, tipo } from '../../../theme';
+import { espaco, numero, raio, tipo } from '../../../theme';
+import { FileiraChips, Stepper } from '../../components/Controles';
+import { Rebote } from '../../components/Movimento';
+import { FolhaV4, NotaV4 } from '../../components/TelaV4';
 import { criarUseEstilos, useTema } from '../../hooks/useTema';
-import { useMovimentoReduzido } from '../../hooks/useMovimentoReduzido';
 import { formatarSaldo } from '../../utils/produtoExibicao';
+import { Botao } from '../acesso/componentes';
 
 const TIPOS_AJUSTE = ['Entrada', 'Perda', 'Contagem'];
 
@@ -25,46 +15,7 @@ function arredondarSaldo(numero) {
   return Math.round(numero * 1000) / 1000;
 }
 
-function IconeFechar({ cor }) {
-  return (
-    <View style={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }}>
-      <View
-        style={{
-          position: 'absolute',
-          width: 14,
-          height: 1.8,
-          borderRadius: 1,
-          backgroundColor: cor,
-          transform: [{ rotate: '45deg' }],
-        }}
-      />
-      <View
-        style={{
-          position: 'absolute',
-          width: 14,
-          height: 1.8,
-          borderRadius: 1,
-          backgroundColor: cor,
-          transform: [{ rotate: '-45deg' }],
-        }}
-      />
-    </View>
-  );
-}
-
-function IconeMenos({ cor }) {
-  return <View style={{ width: 14, height: 2, borderRadius: 1, backgroundColor: cor }} />;
-}
-
-function IconeMais({ cor }) {
-  return (
-    <View style={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ position: 'absolute', width: 14, height: 2, borderRadius: 1, backgroundColor: cor }} />
-      <View style={{ position: 'absolute', width: 2, height: 14, borderRadius: 1, backgroundColor: cor }} />
-    </View>
-  );
-}
-
+/** UC08: sheet "Ajustar estoque" (AjustarEstoque.png). Arrastar para baixo, X ou fundo fecham. */
 export default function AjustarEstoque({
   visivel,
   produto,
@@ -75,523 +26,119 @@ export default function AjustarEstoque({
 }) {
   const tema = useTema();
   const styles = useEstilos();
-  const { bottom, left, right } = useSafeAreaInsets();
-  const movimentoReduzido = useMovimentoReduzido();
-  const [montado, setMontado] = useState(visivel);
   const [tipoAjuste, setTipoAjuste] = useState('Entrada');
   const [valor, setValor] = useState(20);
 
-  const [animacao] = useState(() => new Animated.Value(0));
-  const [arrasto] = useState(() => new Animated.Value(0));
-  const montadoRef = useRef(visivel);
-  const visivelAnterior = useRef(false);
-
   const saldoAtual = produto?.quantidade?.saldo;
   const possuiSaldo = saldoAtual !== null && saldoAtual !== undefined;
-  const estoqueAtual = possuiSaldo
-    ? Number(saldoAtual)
-    : produto && produto.controlaEstoque && produto.quantidade !== null && produto.quantidade !== undefined
-    ? Number(produto.quantidade)
-    : 0;
+  const estoqueAtual = possuiSaldo ? Number(saldoAtual) : 0;
 
   useEffect(() => {
-    if (visivel && !visivelAnterior.current) {
-      arrasto.setValue(0);
+    if (visivel) {
       setTipoAjuste('Entrada');
       setValor(20);
-      montadoRef.current = true;
-      setMontado(true);
     }
-    visivelAnterior.current = visivel;
-    if (!montadoRef.current) return;
-    if (movimentoReduzido) {
-      animacao.setValue(visivel ? 1 : 0);
-      if (!visivel) {
-        montadoRef.current = false;
-        setMontado(false);
-      }
-      return;
-    }
-    const transicao = Animated.timing(animacao, {
-      toValue: visivel ? 1 : 0,
-      duration: visivel ? 260 : 210,
-      easing: visivel ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
-      useNativeDriver: true,
-    });
-    transicao.start(({ finished }) => {
-      if (finished && !visivel) {
-        montadoRef.current = false;
-        setMontado(false);
-      }
-    });
-    return () => transicao.stop();
-  }, [animacao, arrasto, movimentoReduzido, visivel]);
+  }, [visivel]);
 
-  if (!montado || !produto) {
-    return null;
-  }
+  if (!produto) return null;
 
   function selecionarTipo(novoTipo) {
     setTipoAjuste(novoTipo);
-    if (novoTipo === 'Entrada') {
-      setValor(20);
-    } else if (novoTipo === 'Perda') {
-      setValor(Math.min(estoqueAtual, 1));
-    } else {
-      setValor(estoqueAtual);
-    }
+    if (novoTipo === 'Entrada') setValor(20);
+    else if (novoTipo === 'Perda') setValor(Math.min(estoqueAtual, 1));
+    else setValor(estoqueAtual);
   }
 
-  function diminuir() {
-    setValor((atual) => Math.max(0, arredondarSaldo(atual - 1)));
-  }
+  const limitar = (novo) => {
+    const positivo = Math.max(0, arredondarSaldo(novo));
+    return tipoAjuste === 'Perda' ? Math.min(estoqueAtual, positivo) : positivo;
+  };
 
-  function aumentar() {
-    setValor((atual) => {
-      if (tipoAjuste === 'Perda') {
-        return Math.min(estoqueAtual, arredondarSaldo(atual + 1));
-      }
-      return arredondarSaldo(atual + 1);
-    });
-  }
-
-  function aplicarAtalho(delta) {
-    if (tipoAjuste === 'Perda') {
-      setValor((atual) => Math.min(estoqueAtual, arredondarSaldo(atual + delta)));
-      return;
-    }
-    setValor((atual) => arredondarSaldo(atual + delta));
-  }
-
-  const novoEstoque =
-    tipoAjuste === 'Entrada'
-      ? arredondarSaldo(estoqueAtual + valor)
-      : tipoAjuste === 'Perda'
+  const novoEstoque = tipoAjuste === 'Entrada'
+    ? arredondarSaldo(estoqueAtual + valor)
+    : tipoAjuste === 'Perda'
       ? Math.max(0, arredondarSaldo(estoqueAtual - valor))
       : arredondarSaldo(valor);
 
-  const textoPrincipal =
-    tipoAjuste === 'Entrada'
-      ? `+${formatarSaldo(valor)}`
-      : tipoAjuste === 'Perda'
-      ? `-${formatarSaldo(valor)}`
-      : `${formatarSaldo(valor)}`;
-
+  const textoPrincipal = tipoAjuste === 'Entrada' ? `+${formatarSaldo(valor)}`
+    : tipoAjuste === 'Perda' ? `−${formatarSaldo(valor)}` : formatarSaldo(valor);
   const atalhos = tipoAjuste === 'Perda' ? [1, 5, 10] : [10, 20, 50];
-
   const subtituloEstoque = possuiSaldo
     ? `hoje ${formatarSaldo(estoqueAtual)} un.`
-    : produto.quantidade?.situacao === 'SALDO_DESCONHECIDO'
-    ? 'saldo desconhecido'
-    : 'sem controle ativo';
-
-  const translateY = animacao.interpolate({
-    inputRange: [0, 1],
-    outputRange: [480, 0],
-  });
-
-  const backdropOpacity = animacao.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 1],
-  });
+    : produto.quantidade?.situacao === 'SALDO_DESCONHECIDO' ? 'saldo desconhecido' : 'sem controle ativo';
 
   function fecharSeguro() {
-    if (visivel && !salvando) {
-      onFechar?.();
-    }
+    if (!salvando) onFechar?.();
   }
-
-  function devolverAlca() {
-    if (movimentoReduzido) arrasto.setValue(0);
-    else Animated.timing(arrasto, { toValue: 0, duration: 140, useNativeDriver: true }).start();
-  }
-
-  const gestoAlca = PanResponder.create({
-    onMoveShouldSetPanResponder: (_, { dx, dy }) =>
-      visivel && !salvando && dy > 8 && dy > Math.abs(dx),
-    onPanResponderMove: (_, { dy }) => {
-      if (!movimentoReduzido) arrasto.setValue(Math.max(0, dy));
-    },
-    onPanResponderRelease: (_, { dy, vy }) => {
-      if (dy > 72 || (dy > 24 && vy > 0.65)) fecharSeguro();
-      else devolverAlca();
-    },
-    onPanResponderTerminate: devolverAlca,
-  });
 
   function confirmar() {
-    if (visivel && !salvando && onConfirmar) {
-      onConfirmar({
-        tipoAjuste,
-        valor,
-        novoEstoque,
-      });
-    }
+    if (visivel && !salvando && onConfirmar) onConfirmar({ tipoAjuste, valor, novoEstoque });
   }
 
   return (
-    <Modal
-      transparent
-      visible={montado}
-      animationType="none"
-      statusBarTranslucent
-      onRequestClose={fecharSeguro}
+    <FolhaV4
+      visivel={visivel}
+      onFechar={fecharSeguro}
+      bloqueada={salvando}
+      titulo="Ajustar estoque"
+      subtitulo={`${produto.nomeExibicao || produto.nome} · ${subtituloEstoque}`}
+      rodape={<Botao carregando={salvando} haptico="sucesso" onPress={confirmar}>Confirmar ajuste</Botao>}
     >
-      <View style={styles.overlayRoot}>
-        <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]}>
-          <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={fecharSeguro} />
-        </Animated.View>
-
-        <Animated.View accessibilityViewIsModal style={[styles.sheet, {
-          paddingBottom: Math.max(bottom, espaco.x6),
-          paddingLeft: medida.sheet.padding + left,
-          paddingRight: medida.sheet.padding + right,
-          transform: [{ translateY: Animated.add(translateY, arrasto) }],
-        }]}>
-          {/* Alça superior */}
-          <View style={styles.handleWrapper} {...gestoAlca.panHandlers}>
-            <View style={styles.handle} />
-          </View>
-          <ScrollView style={styles.conteudoRolavel} bounces={false}>
-
-          {/* Cabeçalho do modal */}
-          <View style={styles.cabecalho}>
-            <View style={styles.cabecalhoTexto}>
-              <Text accessibilityRole="header" style={styles.titulo}>
-                Ajustar estoque
-              </Text>
-              <Text
-                numberOfLines={1}
-                style={styles.subtitulo}
-              >
-                {produto.nomeExibicao || produto.nome} · {subtituloEstoque}
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              activeOpacity={0.8}
-              style={styles.botaoFechar}
-              hitSlop={5}
-              onPress={fecharSeguro}
-              disabled={salvando}
-              accessibilityRole="button"
-              accessibilityLabel="Fechar ajuste de estoque"
-              accessibilityState={{ disabled: salvando }}
-            >
-              <IconeFechar cor={tema.tinta} />
-            </TouchableOpacity>
-          </View>
-
-          {/* Tipo de ajuste */}
-          <Text style={styles.rotuloSecao}>
-            Tipo de ajuste
-          </Text>
-
-          <View style={styles.tiposLinha}>
-            {TIPOS_AJUSTE.map((tipo) => {
-              const ativo = tipoAjuste === tipo;
-              return (
-                <TouchableOpacity
-                  key={tipo}
-                  activeOpacity={0.8}
-                  style={[styles.tipoBotao, ativo && styles.tipoBotaoAtivo]}
-                  onPress={() => selecionarTipo(tipo)}
-                  disabled={salvando}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: ativo, disabled: salvando }}
-                >
-                  <Text numberOfLines={1} maxFontSizeMultiplier={1.3}
-                    style={[
-                      styles.tipoTexto,
-                      ativo && styles.tipoTextoAtivo,
-                    ]}
-                  >
-                    {tipo}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          {/* Card de quantidade */}
-          <View style={styles.cardStepper}>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              style={styles.botaoMenos}
-              onPress={diminuir}
-              disabled={salvando}
-              accessibilityRole="button"
-              accessibilityLabel="Diminuir quantidade"
-            >
-              <IconeMenos cor={tema.tinta} />
-            </TouchableOpacity>
-
-            <View style={styles.valorCentro} accessibilityLiveRegion="polite">
-              <Text style={styles.valorPrincipal}>
-                {textoPrincipal}
-              </Text>
-              <Text style={styles.valorUnidades}>
-                {valor === 1 ? 'unidade' : 'unidades'}
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              activeOpacity={0.85}
-              style={styles.botaoMais}
-              onPress={aumentar}
-              disabled={salvando}
-              accessibilityRole="button"
-              accessibilityLabel="Aumentar quantidade"
-            >
-              <IconeMais cor={tema.ctaIcone} />
-            </TouchableOpacity>
-          </View>
-
-          {/* Atalhos rápidos */}
-          <View style={styles.atalhosLinha}>
-            {atalhos.map((item) => (
-              <TouchableOpacity
-                key={item}
-                activeOpacity={0.8}
-                style={styles.botaoAtalho}
-                onPress={() => aplicarAtalho(item)}
-                disabled={salvando}
-              >
-                <Text style={styles.textoAtalho}>
-                  {tipoAjuste === 'Perda' ? `-${item}` : `+${item}`}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          {/* Resultado previsto */}
-          <View style={styles.bannerResultado}>
-            <Text style={styles.textoFicaCom}>
-              Fica com
-            </Text>
-            <Text style={styles.textoResultadoUn}>
-              {formatarSaldo(novoEstoque)} un.
-            </Text>
-          </View>
-
-          {erro ? (
-            <View style={styles.cardErro} accessibilityLiveRegion="polite">
-              <Text style={styles.cardErroTexto}>
-                {erro}
-              </Text>
-            </View>
-          ) : null}
-
-          {/* Botão confirmar */}
-          <TouchableOpacity
-            activeOpacity={0.85}
-            style={[styles.botaoConfirmar, salvando && styles.botaoConfirmarDesabilitado]}
-            onPress={confirmar}
-            disabled={salvando}
-            accessibilityRole="button"
-            accessibilityState={{ busy: salvando }}
-          >
-            {salvando ? (
-              <ActivityIndicator color={tema.ctaTexto} accessibilityLabel="Salvando ajuste de estoque" />
-            ) : (
-              <Text style={styles.textoConfirmar}>
-                Confirmar ajuste
-              </Text>
-            )}
-          </TouchableOpacity>
-          </ScrollView>
-        </Animated.View>
+      <View style={styles.grupo}>
+        <Text style={[tipo.apoioForte, { color: tema.tinta }]}>Tipo de ajuste</Text>
+        <FileiraChips segmentado rotulo="Tipo de ajuste" valor={tipoAjuste} onChange={selecionarTipo}
+          opcoes={TIPOS_AJUSTE.map((id) => ({ id, rotulo: id, desabilitado: salvando }))} />
       </View>
-    </Modal>
+
+      <View style={styles.grupo}>
+        <View style={[styles.cartao, { backgroundColor: tema.superficie }]}>
+          <Stepper variante="grande" valor={valor} rotulo="quantidade" minimo={0}
+            maximo={tipoAjuste === 'Perda' ? estoqueAtual : undefined}
+            onMenos={() => setValor((atual) => limitar(atual - 1))}
+            onMais={() => setValor((atual) => limitar(atual + 1))}
+            texto={(
+              <View style={styles.valor} accessibilityLiveRegion="polite">
+                <Rebote chave={valor}>
+                  <Text maxFontSizeMultiplier={1.2} style={[tipo.dinheiro, { color: tema.tinta }]}>{textoPrincipal}</Text>
+                </Rebote>
+                <Text style={[tipo.apoio, { color: tema.tintaFraca }]}>{valor === 1 ? 'unidade' : 'unidades'}</Text>
+              </View>
+            )} />
+        </View>
+        <View style={styles.atalhos}>
+          {atalhos.map((item) => (
+            <View key={item} style={styles.atalho}>
+              <Botao variante="secundario" tamanho="medio" haptico desabilitado={salvando}
+                rotulo={`${tipoAjuste === 'Perda' ? 'Tirar' : 'Somar'} ${item}`}
+                onPress={() => setValor((atual) => limitar(atual + item))}>
+                {tipoAjuste === 'Perda' ? `−${item}` : `+${item}`}
+              </Botao>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      <View accessible accessibilityLabel={`Fica com ${formatarSaldo(novoEstoque)} unidades`}
+        style={[styles.resultado, { backgroundColor: tema.sucesso[0] }]}>
+        <Text style={[tipo.apoioForte, styles.flexivel, { color: tema.sucesso[1] }]}>Fica com</Text>
+        <Text style={[tipo.secao, numero, { color: tema.sucesso[1] }]}>{formatarSaldo(novoEstoque)} un.</Text>
+      </View>
+
+      {erro ? <NotaV4 tema={tema} cor={tema.erro} icone="alert">{erro}</NotaV4> : null}
+    </FolhaV4>
   );
 }
 
-// Cores do V4 (AjustarEstoque.png / EscuroAjustarEstoque.png): sheet no fundo do tema sobre a
-// sobreposição, opções em superfície e a escolhida em "seleção", "+" no par cta/ctaIcone,
-// resultado no par semântico de sucesso. Sem sombras: a profundidade vem das superfícies.
-const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
-  overlayRoot: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: tema.sobreposicao,
-  },
-  sheet: {
-    maxHeight: '96%',
-    backgroundColor: tema.fundo,
-    borderTopLeftRadius: medida.sheet.raio,
-    borderTopRightRadius: medida.sheet.raio,
-    paddingTop: espaco.x2,
-  },
-  handleWrapper: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 24,
-  },
-  conteudoRolavel: { flexGrow: 0, flexShrink: 1 },
-  handle: {
-    width: medida.sheet.alca.largura,
-    height: medida.sheet.alca.altura,
-    borderRadius: raio.pilula,
-    backgroundColor: tema.alcaSheet,
-  },
-  cabecalho: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: 18,
-  },
-  cabecalhoTexto: {
-    flex: 1,
-    paddingRight: 12,
-  },
-  titulo: {
-    ...tipo.secao,
-    color: tema.tinta,
-  },
-  subtitulo: {
-    ...tipo.corpo,
-    color: tema.tintaSuave,
-    marginTop: 3,
-  },
-  botaoFechar: {
-    width: medida.botaoIcone,
-    height: medida.botaoIcone,
-    borderRadius: raio.r24,
-    backgroundColor: tema.superficie,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rotuloSecao: {
-    ...tipo.apoioForte,
-    color: tema.tinta,
-    marginBottom: 10,
-  },
-  tiposLinha: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 14,
-  },
-  tipoBotao: {
-    flex: 1,
-    minHeight: medida.chip,
-    borderRadius: raio.pilula,
-    backgroundColor: tema.superficie,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tipoBotaoAtivo: {
-    backgroundColor: tema.selecao,
-  },
-  tipoTexto: {
-    ...tipo.apoioForte,
-    color: tema.tinta,
-  },
-  tipoTextoAtivo: {
-    ...tipo.apoioForte,
-    color: tema.selecaoTexto,
-  },
-  cardStepper: {
-    backgroundColor: tema.superficie,
-    borderRadius: 22,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  botaoMenos: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: tema.fundo,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  botaoMais: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: tema.cta,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  valorCentro: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  valorPrincipal: {
-    ...tipo.titulo,
-    ...numero,
-    color: tema.tinta,
-  },
-  valorUnidades: {
-    ...tipo.apoio,
-    color: tema.tintaSuave,
-    marginTop: -2,
-  },
-  atalhosLinha: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 14,
-  },
-  botaoAtalho: {
-    flex: 1,
-    minHeight: medida.chip,
-    borderRadius: raio.pilula,
-    backgroundColor: tema.superficie,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  textoAtalho: {
-    ...tipo.apoioForte,
-    color: tema.tinta,
-  },
-  bannerResultado: {
-    backgroundColor: tema.sucesso[0],
-    borderRadius: 18,
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14,
-  },
-  textoFicaCom: {
-    ...tipo.corpoForte,
-    color: tema.sucesso[1],
-  },
-  textoResultadoUn: {
-    ...tipo.secao,
-    ...numero,
-    color: tema.sucesso[1],
-  },
-  cardErro: {
-    backgroundColor: tema.erro[0],
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    marginBottom: 12,
-  },
-  cardErroTexto: {
-    ...tipo.apoio,
-    color: tema.erro[1],
-  },
-  botaoConfirmar: {
-    minHeight: medida.botao,
-    borderRadius: raio.pilula,
-    backgroundColor: tema.cta,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  botaoConfirmarDesabilitado: {
-    opacity: 0.7,
-  },
-  textoConfirmar: {
-    ...tipo.corpoForte,
-    color: tema.ctaTexto,
+// AjustarEstoque.png / EscuroAjustarEstoque.png
+const useEstilos = criarUseEstilos(() => StyleSheet.create({
+  flexivel: { flex: 1, minWidth: 0 },
+  grupo: { gap: espaco.x3 },
+  cartao: { borderRadius: raio.r28, padding: espaco.x4, flexDirection: 'row' },
+  valor: { flex: 1, alignItems: 'center' },
+  atalhos: { flexDirection: 'row', gap: espaco.x2 },
+  atalho: { flex: 1 },
+  resultado: {
+    borderRadius: raio.r20, paddingHorizontal: espaco.x4, paddingVertical: espaco.x3,
+    flexDirection: 'row', alignItems: 'center', gap: espaco.x2,
   },
 }));

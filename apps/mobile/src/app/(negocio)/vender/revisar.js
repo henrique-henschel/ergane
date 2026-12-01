@@ -29,6 +29,7 @@ export default function RotaRevisarVenda() {
       revisaoDesatualizada={negocio.revisaoDesatualizada}
       onAtualizarRevisao={negocio.atualizarRevisao}
       onRemoverItem={negocio.removerItemCarrinho}
+      onAlterarQuantidade={negocio.alterarQuantidade}
       onVoltar={() => {
         if (negocio.vendaTravada()) return;
         router.back();

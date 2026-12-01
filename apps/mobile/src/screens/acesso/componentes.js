@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,7 +12,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { acesso, espaco, grade, marca, medida, raio, tipo } from '../../../theme';
+import { acesso, espaco, grade, marca, medida, opacidade, raio, tipo } from '../../../theme';
+import { Tocavel } from '../../components/Tocavel';
 import { useTema } from '../../ajustes/ProvedorAparencia';
 import { ICONES_PRODUTO, ICONES_UI } from './icones';
 
@@ -54,14 +54,16 @@ export function useOperacao() {
   return { carregando, erro, executar, limparErro: () => setErro(null) };
 }
 
-export function Icone({ nome, cor, tamanho = medida.nav.icone }) {
+export function Icone({ nome, cor, tamanho = medida.icone.padrao, traco = medida.traco.padrao }) {
+  const caminho = ICONES_UI[nome] ?? ICONES_PRODUTO[nome];
+  if (!caminho) return null;
   return (
-    <Svg width={tamanho} height={tamanho} viewBox="0 0 24 24" accessible={false}>
+    <Svg width={tamanho} height={tamanho} viewBox="0 0 24 24" accessible={false} pointerEvents="none">
       <Path
-        d={ICONES_UI[nome] ?? ICONES_PRODUTO[nome]}
+        d={caminho}
         fill="none"
         stroke={cor}
-        strokeWidth={2}
+        strokeWidth={traco}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -109,21 +111,16 @@ export function TelaAcesso({ children, rodape, cor, onVoltar, rolagem = true, bl
 function BotaoVoltar({ onPress, desabilitado }) {
   const tema = useTemaAcesso();
   return (
-    <Pressable
+    <Tocavel
       accessibilityRole="button"
       accessibilityLabel="Voltar"
       accessibilityState={{ disabled: desabilitado }}
       disabled={desabilitado}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.voltar,
-        { backgroundColor: tema.superficie },
-        desabilitado && styles.desabilitado,
-        pressed && styles.pressionado,
-      ]}
+      style={[styles.voltar, { backgroundColor: tema.superficie }, desabilitado && styles.desabilitado]}
     >
-      <Icone nome="back" cor={tema.tinta} />
-    </Pressable>
+      <Icone nome="back" cor={tema.tinta} traco={medida.traco.cabecalho} />
+    </Tocavel>
   );
 }
 
@@ -139,6 +136,22 @@ export function Titulo({ titulo, subtitulo }) {
   );
 }
 
+export function coresDoBotao(tema, variante) {
+  return {
+    principal: [tema.cta, tema.ctaTexto, tema.ctaIcone],
+    destaque: [tema.destaque, tema.destaqueTexto, tema.destaqueTexto],
+    secundario: [tema.superficie, tema.tinta, tema.tinta],
+    suave: [tema.preenchimento, tema.tinta, tema.tinta],
+    risco: [tema.erro[0], tema.textoErro, tema.textoErro],
+    texto: ['transparent', tema.tintaSuave, tema.tintaSuave],
+    contorno: [marca.forest, acesso.marcaTexto, acesso.marcaTexto],
+  }[variante];
+}
+
+/**
+ * Botão do V4. Variantes: principal, destaque, secundario, suave, risco, texto, contorno.
+ * `tamanho`: 'grande' (56) ou 'medio' (48). `ajustado` encolhe à largura do conteúdo.
+ */
 export function Botao({
   children,
   onPress,
@@ -146,79 +159,95 @@ export function Botao({
   icone,
   carregando = false,
   desabilitado = false,
+  tamanho = 'grande',
+  ajustado = false,
+  rotulo,
+  haptico,
 }) {
   const tema = useTemaAcesso();
-  const cores = {
-    principal: [tema.cta, tema.ctaTexto, tema.ctaIcone],
-    destaque: [tema.destaque, tema.destaqueTexto, tema.destaqueTexto],
-    secundario: [tema.superficie, tema.tinta, tema.tinta],
-    contorno: [marca.forest, acesso.marcaTexto, acesso.marcaTexto],
-  };
-  const [fundo, tinta, tintaIcone] = cores[variante];
+  const [fundo, tinta, tintaIcone] = coresDoBotao(tema, variante);
   const desativado = desabilitado || carregando;
+  const altura = tamanho === 'medio' ? medida.botaoMedio : medida.botao;
 
   return (
-    <Pressable
+    <Tocavel
       accessibilityRole="button"
-      accessibilityLabel={children}
+      accessibilityLabel={rotulo ?? (typeof children === 'string' ? children : undefined)}
       accessibilityState={{ disabled: desativado, busy: carregando }}
       disabled={desativado}
       onPress={onPress}
-      style={({ pressed }) => [
+      haptico={haptico}
+      style={[
         styles.botao,
-        { backgroundColor: fundo },
+        { backgroundColor: fundo, minHeight: altura, borderRadius: altura / 2 },
+        ajustado && styles.botaoAjustado,
         variante === 'contorno' && styles.botaoContorno,
         desabilitado && styles.desabilitado,
-        pressed && styles.pressionado,
       ]}
     >
       {carregando ? (
         <ActivityIndicator color={tinta} />
       ) : (
         <>
-          {icone && <Icone nome={icone} cor={tintaIcone} tamanho={tipo.apoio.lineHeight} />}
-          <Text style={[tipo.corpoForte, styles.botaoTexto, { color: tinta }]}>{children}</Text>
+          {icone && <Icone nome={icone} cor={tintaIcone} tamanho={medida.icone.botao} traco={medida.traco.botao} />}
+          <Text numberOfLines={1} style={[tamanho === 'medio' ? tipo.apoioForte : tipo.corpoForte, styles.botaoTexto, { color: tinta }]}>
+            {children}
+          </Text>
         </>
       )}
-    </Pressable>
+    </Tocavel>
   );
 }
 
-export function Campo({ rotulo, erro, ajuda, senha, inputRef, ...entrada }) {
+export function Campo({
+  rotulo, erro, ajuda, senha, inputRef, prefixo, sufixo, obrigatorio, opcional, multiline, fundo, ...entrada
+}) {
   const tema = useTemaAcesso();
   const [senhaVisivel, setSenhaVisivel] = useState(false);
   const [emFoco, setEmFoco] = useState(false);
   return (
     <View style={styles.campoBloco}>
-      <Text style={[tipo.apoioForte, { color: tema.tinta }]}>{rotulo}</Text>
+      {rotulo ? (
+        <Text style={[tipo.apoioForte, { color: tema.tinta }]}>
+          {rotulo}
+          {obrigatorio && <Text style={{ color: tema.textoErro }}> *</Text>}
+          {opcional && <Text style={[tipo.apoio, { color: tema.tintaFraca }]}> (opcional)</Text>}
+        </Text>
+      ) : null}
       <View
         style={[
           styles.campo,
-          { backgroundColor: tema.superficie },
+          multiline && styles.campoMultilinha,
+          { backgroundColor: fundo ?? tema.superficie },
         ]}
       >
+        {prefixo && <Text style={[tipo.corpoForte, { color: tema.tintaFraca }]}>{prefixo}</Text>}
         <TextInput
           {...entrada}
+          multiline={multiline}
           ref={inputRef}
-          accessibilityLabel={rotulo}
-          style={[tipo.corpo, styles.campoTexto, { color: tema.tinta }]}
+          accessibilityLabel={entrada.accessibilityLabel ?? rotulo}
+          style={[tipo.corpo, styles.campoTexto, multiline && styles.campoTextoMultilinha, { color: tema.tinta }]}
           placeholderTextColor={tema.placeholder}
           secureTextEntry={Boolean(senha && !senhaVisivel)}
-          onFocus={() => setEmFoco(true)}
-          onBlur={() => setEmFoco(false)}
+          onFocus={(evento) => { setEmFoco(true); entrada.onFocus?.(evento); }}
+          onBlur={(evento) => { setEmFoco(false); entrada.onBlur?.(evento); }}
         />
+        {sufixo && <Text style={[tipo.apoioForte, { color: tema.tintaFraca }]}>{sufixo}</Text>}
         {senha && (
-          <Pressable
+          <Tocavel
+            escala={false}
             style={styles.exibirSenha}
             accessibilityRole="button"
             accessibilityLabel={senhaVisivel ? 'Ocultar senha' : 'Mostrar senha'}
             onPress={() => setSenhaVisivel((visivel) => !visivel)}
           >
-            <Icone nome="eye" cor={tema.tintaSuave} />
-          </Pressable>
+            <Icone nome={senhaVisivel ? 'eyeOff' : 'eye'} cor={tema.tintaSuave} />
+          </Tocavel>
         )}
         {(erro || emFoco) && (
-          <View pointerEvents="none" style={[styles.campoBorda, { borderColor: erro ? tema.textoErro : tema.tinta }]} />
+          <View pointerEvents="none" style={[styles.campoBorda, multiline && styles.campoBordaMultilinha,
+            { borderColor: erro ? tema.textoErro : tema.tinta }]} />
         )}
       </View>
       {erro ? (
@@ -308,13 +337,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexDirection: 'row',
     gap: espaco.x2,
-    paddingHorizontal: espaco.x5,
+    paddingHorizontal: medida.botaoPadding,
     paddingVertical: espaco.x3,
   },
+  botaoAjustado: { alignSelf: 'flex-start' },
   botaoContorno: { borderWidth: 1, borderColor: acesso.marcaContorno },
   botaoTexto: { textAlign: 'center', flexShrink: 1 },
-  pressionado: { opacity: 0.76 },
-  desabilitado: { opacity: 0.4 },
+  desabilitado: { opacity: opacidade.desabilitado },
   campoBloco: { gap: espaco.x2 },
   campo: {
     minHeight: medida.campo,
@@ -322,9 +351,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: espaco.x5,
+    gap: espaco.x2,
   },
+  campoMultilinha: { alignItems: 'flex-start', borderRadius: raio.r20, minHeight: medida.campoMultilinha },
   campoTexto: { flex: 1, minWidth: 0, paddingVertical: espaco.x3, paddingHorizontal: 0 },
-  campoBorda: { ...StyleSheet.absoluteFillObject, borderRadius: raio.r26, borderWidth: 2 },
+  campoTextoMultilinha: { textAlignVertical: 'top', minHeight: medida.campoMultilinha },
+  campoBorda: { ...StyleSheet.absoluteFillObject, borderRadius: raio.r26, borderWidth: medida.bordaFoco },
+  campoBordaMultilinha: { borderRadius: raio.r20 },
   exibirSenha: {
     width: medida.alvoMinimo,
     minHeight: medida.alvoMinimo,

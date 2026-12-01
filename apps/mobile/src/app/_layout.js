@@ -3,7 +3,9 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
+import { StyleSheet } from 'react-native';
 import { useAparencia, ProvedorAparencia } from '../ajustes/ProvedorAparencia';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ProvedorSessao, useSessao } from '../auth/ProvedorSessao';
 import { useMovimentoReduzido } from '../hooks/useMovimentoReduzido';
@@ -54,12 +56,16 @@ function Rotas({ fontePronta }) {
 export default function Layout() {
   const [fontes, erro] = useFonts({ PlusJakartaSans_500Medium, PlusJakartaSans_700Bold });
   return (
-    <SafeAreaProvider>
-      <ProvedorAparencia>
-        <ProvedorSessao>
-          <Rotas fontePronta={fontes || Boolean(erro)} />
-        </ProvedorSessao>
-      </ProvedorAparencia>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={styles.raiz}>
+      <SafeAreaProvider>
+        <ProvedorAparencia>
+          <ProvedorSessao>
+            <Rotas fontePronta={fontes || Boolean(erro)} />
+          </ProvedorSessao>
+        </ProvedorAparencia>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({ raiz: { flex: 1 } });

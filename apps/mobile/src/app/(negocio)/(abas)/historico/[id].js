@@ -1,33 +1,8 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, SafeAreaView, StyleSheet, Text, TouchableOpacity, useColorScheme, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSessao } from '../../../../auth/ProvedorSessao';
 import DetalheVenda from '../../../../screens/venda/DetalheVenda';
-import { temaAtual, tipo } from '../../../../../theme';
-
-function EstadoCarregamento({ carregando, erro, tentarNovamente }) {
-  const tema = temaAtual(useColorScheme());
-
-  return (
-    <SafeAreaView style={[styles.estadoTela, { backgroundColor: tema.fundo }]}>
-      <View style={styles.estadoConteudo}>
-        {carregando ? (
-          <ActivityIndicator size="large" color={tema.tinta} accessibilityLabel="Carregando venda" />
-        ) : (
-          <>
-            <Text style={[tipo.corpo, { color: tema.textoErro }]}>{erro}</Text>
-            <TouchableOpacity accessibilityRole="button" onPress={tentarNovamente} style={styles.botaoTentar}>
-              <Text style={[tipo.apoioForte, { color: tema.tinta }]}>Tentar novamente</Text>
-            </TouchableOpacity>
-            <TouchableOpacity accessibilityRole="button" onPress={() => router.dismissTo('/historico')}>
-              <Text style={[tipo.apoio, { color: tema.link }]}>Voltar ao histórico</Text>
-            </TouchableOpacity>
-          </>
-        )}
-      </View>
-    </SafeAreaView>
-  );
-}
+import CarregandoRota from '../../../../components/CarregandoRota';
 
 export default function RotaDetalheVenda() {
   const { id } = useLocalSearchParams();
@@ -72,10 +47,11 @@ export default function RotaDetalheVenda() {
 
   if (carregando || !venda) {
     return (
-      <EstadoCarregamento
-        carregando={carregando}
-        erro={erro || 'Venda não encontrada.'}
-        tentarNovamente={() => setTentativa((valor) => valor + 1)}
+      <CarregandoRota
+        erro={carregando ? null : erro || 'Venda não encontrada.'}
+        onTentar={() => setTentativa((valor) => valor + 1)}
+        onVoltar={() => router.dismissTo('/historico')}
+        rotuloVoltar="Voltar ao histórico"
       />
     );
   }
@@ -91,8 +67,3 @@ export default function RotaDetalheVenda() {
   );
 }
 
-const styles = StyleSheet.create({
-  estadoTela: { flex: 1 },
-  estadoConteudo: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, gap: 16 },
-  botaoTentar: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
-});

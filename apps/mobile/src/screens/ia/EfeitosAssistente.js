@@ -3,7 +3,7 @@ import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native
 import { BlurView } from 'expo-blur';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
-import { espaco, marca, raio, temas, tipo } from '../../../theme';
+import { espaco, marca, medida, raio, temas, tipo } from '../../../theme';
 import { useMovimentoReduzido } from '../../hooks/useMovimentoReduzido';
 
 const CaminhoAnimado = Animated.createAnimatedComponent(Path);
@@ -118,7 +118,7 @@ export function ThinkingOrb({ preparando }) {
 }
 
 const styles = StyleSheet.create({
-  vidro: { minHeight: 56, borderRadius: raio.r26, overflow: 'hidden', backgroundColor: temas.escuro.preenchimento },
+  vidro: { minHeight: medida.botao, borderRadius: raio.r26, overflow: 'hidden', backgroundColor: temas.escuro.preenchimento },
   conteudo: { flexDirection: 'row', alignItems: 'center', gap: espaco.x1, padding: espaco.x1, zIndex: 1 },
   borda: { zIndex: 2 },
   pensamento: { flexDirection: 'row', alignItems: 'center', gap: espaco.x2 },

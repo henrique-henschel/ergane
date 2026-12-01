@@ -1,7 +1,7 @@
 import { Stack, usePathname } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { temas } from '../../../theme';
+import { marca, temas } from '../../../theme';
 import { useTema } from '../../ajustes/ProvedorAparencia';
 import { useSessao } from '../../auth/ProvedorSessao';
 import { useMovimentoReduzido } from '../../hooks/useMovimentoReduzido';
@@ -20,7 +20,7 @@ export default function LayoutNegocio() {
 
   return (
     <View style={[styles.tela, { paddingTop: top, paddingLeft: left, paddingRight: right,
-      backgroundColor: imersiva ? temas.escuro.fundo : tema.fundo }]}>
+      backgroundColor: caminho === '/avanca' ? marca.forest : imersiva ? temas.escuro.fundo : tema.fundo }]}>
       {sessao.revalidando && (
         <View style={styles.validando}>
           <ActivityIndicator color={tema.tinta} accessibilityLabel="Verificando acesso" />

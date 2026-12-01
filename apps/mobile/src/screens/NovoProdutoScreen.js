@@ -1,35 +1,30 @@
-// UC03 — Cadastrar produto e UC05 — Editar produto (Figma 3.3 · Novo / editar produto).
+// UC03 — Cadastrar produto e UC05 — Editar produto (ProdutoNovo.png · Novo / editar produto).
 // Com a prop `produto` (formato das telas, com `versao`) a tela abre preenchida e salva a edição.
-// Obrigatórios: nome e preço. Opcionais: custo, categoria e "Mais detalhes" (diferenciador, descrição, validade).
-// O card "Controlar estoque" do Figma pertence ao UC08 (D03 pendente) e ainda não está nesta tela.
-// As chamadas usam a sessão do UC01: o produto é salvo no negócio selecionado pelo usuário logado.
+// Obrigatórios: nome e preço. Opcionais: custo, categoria, estoque e "Mais detalhes" (diferenciador, descrição, validade).
+// "Controlar estoque" (UC08): no cadastro, a quantidade inicial é gravada logo após salvar o produto
+// (PUT /quantidade). Aviso mínimo e bloqueio dependem da D03 e ficam desabilitados até a API aceitar.
 
 import { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { espaco, grade, medida, raio, tipo } from '../../theme';
 import { useSessao } from '../auth/ProvedorSessao';
+import { RodapeFixo } from '../components/Blocos';
+import { FileiraChips, Interruptor, OpcaoRadio } from '../components/Controles';
+import { MidiaProduto } from '../components/Midia';
+import { Entrada, useTransicoes } from '../components/Movimento';
+import { CabecalhoV4, NotaV4 } from '../components/TelaV4';
+import { Tocavel } from '../components/Tocavel';
 import { criarUseEstilos, useTema } from '../hooks/useTema';
 import { useProtegerFormulario } from '../hooks/useProtegerFormulario';
 import { listarCategorias } from '../services/categorias';
-import { cadastrarProduto, editarProduto, novaChaveOperacao } from '../services/produtos';
+import { ajustarQuantidadeProduto, cadastrarProduto, editarProduto, novaChaveOperacao } from '../services/produtos';
 import { formatarEntradaData, paraDataApi } from '../utils/data';
 import { formatarEntradaDinheiro, paraDecimalApi } from '../utils/dinheiro';
-import { sugerirIcone } from '../utils/iconeProduto';
-import { paraFormularioProduto } from '../utils/produtoExibicao';
+import { estadoEstoque, formatarSaldo, paraFormularioProduto } from '../utils/produtoExibicao';
+import { sugerirIcone } from '../utils/produtoIcone';
+import { Botao, Campo, Icone } from './acesso/componentes';
 
 const LIMITE_NOME = 60;
 const LIMITE_DIFERENCIADOR = 100;
@@ -61,8 +56,10 @@ const CAMPOS_MAIS_DETALHES = ['diferenciador', 'descricao', 'validade'];
 export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onVoltar, onProdutoSalvo }) {
   const editando = Boolean(produtoEmEdicao);
   const { requisitar } = useSessao();
+  const tema = useTema();
   const styles = useEstilos();
-  const CORES = useCores();
+  const transicoes = useTransicoes();
+  const [alturaRodape, definirAlturaRodape] = useState(0);
 
   const [formularioInicial] = useState(() =>
     editando ? paraFormularioProduto(produtoEmEdicao) : FORMULARIO_VAZIO
@@ -71,8 +68,14 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
   const [erros, setErros] = useState({});
   const [erroGeral, setErroGeral] = useState(null);
   const [salvando, setSalvando] = useState(false);
+  const estoqueAtual = editando ? estadoEstoque(produtoEmEdicao.quantidade) : null;
+  const [estoque, setEstoque] = useState(() => ({
+    controlar: editando ? estoqueAtual.saldo != null : false,
+    quantidade: '',
+  }));
   const liberarSaida = useProtegerFormulario({
-    alterado: Object.keys(FORMULARIO_VAZIO).some((campo) => formulario[campo] !== formularioInicial[campo]),
+    alterado: Object.keys(FORMULARIO_VAZIO).some((campo) => formulario[campo] !== formularioInicial[campo])
+      || (!editando && estoque.controlar),
     ocupado: salvando,
   });
   // Na edição, "Mais detalhes" já abre se algum desses campos estiver preenchido
@@ -92,14 +95,10 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
     let ativa = true;
     listarCategorias(requisitar)
       .then((lista) => {
-        if (ativa) {
-          setCategorias({ estado: 'pronto', lista: lista || [] });
-        }
+        if (ativa) setCategorias({ estado: 'pronto', lista: lista || [] });
       })
       .catch(() => {
-        if (ativa) {
-          setCategorias((atual) => ({ ...atual, estado: 'erro' }));
-        }
+        if (ativa) setCategorias((atual) => ({ ...atual, estado: 'erro' }));
       });
     return () => {
       ativa = false;
@@ -115,9 +114,7 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
     setFormulario((atual) => ({ ...atual, [campo]: valor }));
     setErros((atuais) => {
       const chaveErro = campo === 'categoriaId' ? 'categoria' : campo;
-      if (!atuais[chaveErro]) {
-        return atuais;
-      }
+      if (!atuais[chaveErro]) return atuais;
       const { [chaveErro]: _removido, ...restantes } = atuais;
       return restantes;
     });
@@ -126,17 +123,12 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
 
   function validarLocalmente() {
     const encontrados = {};
-
-    if (!formulario.nome.trim()) {
-      encontrados.nome = 'Erro! O nome é obrigatório.';
+    if (!formulario.nome.trim()) encontrados.nome = 'Erro! O nome é obrigatório.';
+    if (paraDecimalApi(formulario.preco) === null) encontrados.preco = 'Erro! O preço de venda é obrigatório.';
+    if (paraDataApi(formulario.validade) === undefined) encontrados.validade = 'Erro! Informe a validade no formato DD/MM/AAAA.';
+    if (!editando && estoque.controlar && estoque.quantidade.trim() === '') {
+      encontrados.quantidade = 'Informe quantas unidades você tem agora.';
     }
-    if (paraDecimalApi(formulario.preco) === null) {
-      encontrados.preco = 'Erro! O preço de venda é obrigatório.';
-    }
-    if (paraDataApi(formulario.validade) === undefined) {
-      encontrados.validade = 'Erro! Informe a validade no formato DD/MM/AAAA.';
-    }
-
     return encontrados;
   }
 
@@ -158,7 +150,6 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
       setErroGeral(`${erro.message} Seus dados foram mantidos.`);
       return;
     }
-
     if (erro.status === 404) {
       // Na edição, o próprio produto pode não existir mais neste negócio
       if (editando && erro.message.includes('Produto')) {
@@ -170,37 +161,26 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
       carregarCategorias();
       return;
     }
-
     const porCampo = {};
     Object.entries(erro.campos || {}).forEach(([campoApi, mensagem]) => {
       const campo = CAMPOS_DA_API[campoApi];
-      if (campo) {
-        porCampo[campo] = mensagem;
-      }
+      if (campo) porCampo[campo] = mensagem;
     });
-
     if (Object.keys(porCampo).length === 0) {
       setErroGeral(erro.message);
       return;
     }
-
     setErros(porCampo);
-    if (CAMPOS_MAIS_DETALHES.some((campo) => porCampo[campo])) {
-      setMaisDetalhes(true);
-    }
+    if (CAMPOS_MAIS_DETALHES.some((campo) => porCampo[campo])) setMaisDetalhes(true);
   }
 
   async function salvar() {
-    if (enviando.current) {
-      return;
-    }
+    if (enviando.current) return;
 
     const encontrados = validarLocalmente();
     if (Object.keys(encontrados).length > 0) {
       setErros(encontrados);
-      if (encontrados.validade) {
-        setMaisDetalhes(true);
-      }
+      if (encontrados.validade) setMaisDetalhes(true);
       return;
     }
 
@@ -221,10 +201,14 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
 
     try {
       // Versão desatualizada (409) chega como erro geral e o preenchimento é mantido (RT07)
-      const produto = editando
+      let produto = editando
         ? await editarProduto(requisitar, produtoEmEdicao, dados)
         : await cadastrarProduto(requisitar, dados, tentativa.current.chave);
       tentativa.current = null;
+      if (!editando && estoque.controlar) {
+        // O produto já existe: se a quantidade falhar, ela pode ser ajustada no detalhe.
+        produto = await ajustarQuantidadeProduto(requisitar, produto.id, Number(estoque.quantidade)).catch(() => produto);
+      }
       const categoria = categorias.lista.find((item) => item.id === produto.categoriaId);
       if (onProdutoSalvo) liberarSaida();
       onProdutoSalvo?.(produto, categoria?.nome ?? null);
@@ -238,561 +222,188 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
 
   const nomeExibido = formulario.nome.trim() || 'Nome do produto';
   const diferenciadorExibido = formulario.diferenciador.trim();
-  const { icone, palavra } = sugerirIcone(formulario.nome);
+  const { palavra } = sugerirIcone(formulario.nome);
+  const categoriaNome = categorias.lista.find((item) => item.id === formulario.categoriaId)?.nome ?? null;
+  const opcoesCategoria = [
+    ...categorias.lista.map((categoria) => ({ id: categoria.id, rotulo: categoria.nome })),
+    { id: null, rotulo: 'Sem categoria' },
+  ];
 
   return (
-    <SafeAreaView edges={['bottom']} style={styles.container}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+    <View style={styles.container}>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
-          contentContainerStyle={styles.conteudo}
+          contentContainerStyle={[styles.conteudo, { paddingBottom: alturaRodape + espaco.x4 }]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.cabecalho}>
-            <TouchableOpacity
-              style={styles.botaoVoltar}
-              onPress={onVoltar}
-              disabled={salvando}
-              accessibilityState={{ disabled: salvando }}
-              accessibilityRole="button"
-              accessibilityLabel="Voltar"
-            >
-              <MaterialCommunityIcons name="chevron-left" size={24} color={CORES.texto} />
-            </TouchableOpacity>
-            <Text style={styles.tituloTela} accessibilityRole="header" numberOfLines={1}>
-              {editando ? 'Editar produto' : 'Novo produto'}
-            </Text>
-            <View style={styles.espacoCabecalho} />
-          </View>
+          <CabecalhoV4 titulo={editando ? 'Editar produto' : 'Novo produto'} tema={tema} onVoltar={onVoltar} desabilitado={salvando} />
 
-          <View style={styles.cardPrevia}>
-            <View style={styles.icone}>
-              <MaterialCommunityIcons name={icone} size={40} color={CORES.icone} />
-            </View>
-            <View style={styles.previaTextos}>
-              <Text style={styles.previaNome} numberOfLines={2}>
+          <Entrada style={[styles.previa, { backgroundColor: tema.superficie }]}>
+            <MidiaProduto variante="previa" nome={formulario.nome} categoria={categoriaNome} tamanho={medida.midiaPrevia} />
+            <View style={styles.flexivel}>
+              <Text style={[tipo.corpoForte, { color: tema.tinta }]} numberOfLines={2}>
                 {nomeExibido}
-                {diferenciadorExibido ? (
-                  <Text style={styles.previaDiferenciador}>{` · ${diferenciadorExibido}`}</Text>
-                ) : null}
+                {diferenciadorExibido ? <Text style={{ color: tema.tintaSuave }}>{` · ${diferenciadorExibido}`}</Text> : null}
               </Text>
-              <Text style={styles.previaDescricao}>
-                {palavra
-                  ? `Ícone escolhido pela palavra “${palavra}”.`
-                  : 'O ícone é escolhido pelo nome do produto.'}
+              <Text style={[tipo.apoio, { color: tema.tintaFraca }]}>
+                {palavra ? `Ícone escolhido pela palavra “${palavra}”.` : 'O ícone é escolhido pelo nome do produto.'}
               </Text>
-              <TouchableOpacity onPress={() => setAvisoFoto(true)} accessibilityRole="button">
-                <Text style={styles.link}>Adicionar foto</Text>
-              </TouchableOpacity>
-              {avisoFoto ? (
-                <Text style={styles.ajuda}>Fotos ainda não podem ser salvas. Em breve!</Text>
+              <Tocavel accessibilityRole="button" onPress={() => setAvisoFoto(true)} style={styles.link} escala={false}>
+                <Text style={[tipo.apoioForte, { color: tema.link }]}>Adicionar foto</Text>
+              </Tocavel>
+              {avisoFoto ? <Text style={[tipo.apoio, { color: tema.tintaFraca }]}>Fotos ainda não podem ser salvas. Em breve!</Text> : null}
+            </View>
+          </Entrada>
+
+          <View style={styles.campos}>
+            <Campo
+              rotulo="Nome"
+              obrigatorio
+              value={formulario.nome}
+              onChangeText={(valor) => alterar('nome', valor)}
+              placeholder="Ex.: Pastel de frango"
+              maxLength={LIMITE_NOME}
+              autoCapitalize="sentences"
+              erro={erros.nome}
+              ajuda={`${formulario.nome.length}/${LIMITE_NOME} · Aparece no card e no recibo`}
+            />
+
+            <View>
+              <View style={styles.linhaValores}>
+                <View style={styles.flexivel}>
+                  <Campo rotulo="Preço" obrigatorio prefixo="R$" keyboardType="number-pad" placeholder="0,00"
+                    value={formulario.preco} onChangeText={(texto) => alterar('preco', formatarEntradaDinheiro(texto))}
+                    erro={erros.preco} />
+                </View>
+                <View style={styles.flexivel}>
+                  <Campo rotulo="Custo" prefixo="R$" keyboardType="number-pad" placeholder="Opcional"
+                    value={formulario.custo} onChangeText={(texto) => alterar('custo', formatarEntradaDinheiro(texto))}
+                    erro={erros.custo} />
+                </View>
+              </View>
+              <Text style={[tipo.apoio, styles.ajuda, { color: tema.tintaFraca }]}>
+                Com o custo, a análise mostra a diferença entre preço e custo. Sem ele, nada é estimado.
+              </Text>
+            </View>
+
+            <View style={styles.grupo}>
+              <Text style={[tipo.apoioForte, { color: tema.tinta }]}>Categoria</Text>
+              {categorias.estado === 'erro' ? (
+                <NotaV4 tema={tema} cor={tema.atencao} icone="alert" acao={(
+                  <Tocavel accessibilityRole="button" onPress={carregarCategorias} style={styles.link} escala={false}>
+                    <Text style={[tipo.apoioForte, { color: tema.atencao[1] }]}>Tentar de novo</Text>
+                  </Tocavel>
+                )}>
+                  Não foi possível carregar as categorias. O produto pode ser salvo sem categoria.
+                </NotaV4>
+              ) : categorias.estado === 'carregando' && categorias.lista.length === 0 ? (
+                <Text style={[tipo.apoio, { color: tema.tintaFraca }]}>Carregando categorias…</Text>
+              ) : (
+                <FileiraChips rotulo="Categoria" valor={formulario.categoriaId} opcoes={opcoesCategoria}
+                  onChange={(id) => alterar('categoriaId', id)} />
+              )}
+              {erros.categoria ? <Text style={[tipo.apoioForte, { color: tema.textoErro }]}>{erros.categoria}</Text> : null}
+            </View>
+
+            <View style={[styles.cartao, { backgroundColor: tema.superficie }]}>
+              <View style={styles.linhaInterruptor}>
+                <View style={styles.flexivel}>
+                  <Text style={[tipo.corpoForte, { color: tema.tinta }]}>Controlar estoque</Text>
+                  <Text style={[tipo.apoio, { color: tema.tintaFraca }]}>A cada venda, a quantidade baixa sozinha.</Text>
+                </View>
+                <Interruptor rotulo="Controlar estoque" ligado={estoque.controlar} desabilitado={editando}
+                  onChange={(ligado) => setEstoque((atual) => ({ ...atual, controlar: ligado }))} />
+              </View>
+              {editando && (
+                <Text style={[tipo.apoio, { color: tema.tintaFraca }]}>
+                  {estoque.controlar
+                    ? `Hoje: ${formatarSaldo(estoqueAtual.saldo)} un. Para mudar, use “Ajustar estoque” no detalhe do produto.`
+                    : 'Para começar a controlar, use “Ajustar estoque” no detalhe do produto.'}
+                </Text>
+              )}
+              {!editando && estoque.controlar && (
+                <Animated.View {...transicoes} style={styles.estoque}>
+                  <View style={styles.linhaValores}>
+                    <View style={styles.flexivel}>
+                      <Campo rotulo="Quantidade agora" fundo={tema.fundo} sufixo="un." keyboardType="number-pad" placeholder="0"
+                        value={estoque.quantidade} erro={erros.quantidade}
+                        onChangeText={(texto) => {
+                          setEstoque((atual) => ({ ...atual, quantidade: texto.replace(/\D/g, '') }));
+                          setErros(({ quantidade: _ignorado, ...resto }) => resto);
+                        }} />
+                    </View>
+                    <View style={styles.flexivel}>
+                      <Campo rotulo="Avisar com" fundo={tema.fundo} sufixo="un." editable={false} placeholder="—"
+                        accessibilityHint="Indisponível nesta versão" />
+                    </View>
+                  </View>
+                  <Text style={[tipo.apoioForte, { color: tema.tinta }]}>Quando acabar</Text>
+                  <OpcaoRadio marcado titulo="Só avisar" descricao="A venda continua; você recebe um aviso." />
+                  <OpcaoRadio desabilitado marcado={false} titulo="Bloquear a venda" descricao="Não deixa vender sem quantidade disponível." />
+                  <Text style={[tipo.apoio, { color: tema.tintaFraca }]}>
+                    Aviso mínimo e bloqueio chegam junto com a regra de estoque (D03).
+                  </Text>
+                </Animated.View>
+              )}
+            </View>
+
+            <View style={[styles.cartao, { backgroundColor: tema.superficie }]}>
+              <Tocavel style={styles.linhaInterruptor} escala={false} onPress={() => setMaisDetalhes((aberto) => !aberto)}
+                accessibilityRole="button" accessibilityState={{ expanded: maisDetalhes }}>
+                <View style={styles.flexivel}>
+                  <Text style={[tipo.corpoForte, { color: tema.tinta }]}>Mais detalhes</Text>
+                  <Text style={[tipo.apoio, { color: tema.tintaFraca }]}>Diferenciador, descrição e validade. Opcional.</Text>
+                </View>
+                <View style={maisDetalhes && styles.girado}><Icone nome="down" cor={tema.tinta} /></View>
+              </Tocavel>
+              {maisDetalhes ? (
+                <Animated.View {...transicoes} style={styles.estoque}>
+                  <Campo rotulo="Diferenciador" fundo={tema.fundo} value={formulario.diferenciador}
+                    onChangeText={(valor) => alterar('diferenciador', valor)} placeholder="Ex.: Grande, sabor chocolate"
+                    maxLength={LIMITE_DIFERENCIADOR} erro={erros.diferenciador}
+                    ajuda="Separa produtos com o mesmo nome, como tamanhos ou sabores." />
+                  <Campo rotulo="Descrição" fundo={tema.fundo} multiline value={formulario.descricao}
+                    onChangeText={(valor) => alterar('descricao', valor)} placeholder="Opcional"
+                    maxLength={LIMITE_DESCRICAO} erro={erros.descricao}
+                    ajuda={`${formulario.descricao.length}/${LIMITE_DESCRICAO}`} />
+                  <Campo rotulo="Validade" fundo={tema.fundo} value={formulario.validade}
+                    onChangeText={(valor) => alterar('validade', formatarEntradaData(valor))}
+                    placeholder="DD/MM/AAAA" keyboardType="number-pad" maxLength={10} erro={erros.validade} />
+                </Animated.View>
               ) : null}
             </View>
+
+            {erroGeral ? <NotaV4 tema={tema} cor={tema.erro} icone="alert">{erroGeral}</NotaV4> : null}
           </View>
-
-          <Rotulo texto="Nome" obrigatorio />
-          <TextInput
-            style={[styles.campo, erros.nome && styles.campoComErro]}
-            value={formulario.nome}
-            onChangeText={(valor) => alterar('nome', valor)}
-            placeholder="Ex.: Pastel de frango"
-            placeholderTextColor={CORES.placeholder}
-            maxLength={LIMITE_NOME}
-            autoCapitalize="sentences"
-            accessibilityLabel="Nome"
-          />
-          <TextoAjuda erro={erros.nome}>
-            {`${formulario.nome.length}/${LIMITE_NOME} · Aparece no card e no recibo`}
-          </TextoAjuda>
-
-          <View style={styles.linhaValores}>
-            <View style={styles.colunaValor}>
-              <Rotulo texto="Preço" obrigatorio />
-              <CampoDinheiro
-                valor={formulario.preco}
-                onAlterar={(valor) => alterar('preco', valor)}
-                placeholder="0,00"
-                comErro={Boolean(erros.preco)}
-                rotulo="Preço"
-              />
-            </View>
-            <View style={styles.colunaValor}>
-              <Rotulo texto="Custo" />
-              <CampoDinheiro
-                valor={formulario.custo}
-                onAlterar={(valor) => alterar('custo', valor)}
-                placeholder="Opcional"
-                comErro={Boolean(erros.custo)}
-                rotulo="Custo"
-              />
-            </View>
-          </View>
-          {erros.preco ? <TextoAjuda erro={erros.preco} /> : null}
-          {erros.custo ? <TextoAjuda erro={erros.custo} /> : null}
-          <TextoAjuda>
-            Com o custo, a análise mostra a diferença entre preço e custo. Sem ele, nada é estimado.
-          </TextoAjuda>
-
-          <Rotulo texto="Categoria" />
-          <SeletorCategoria
-            categorias={categorias}
-            selecionada={formulario.categoriaId}
-            onSelecionar={(id) => alterar('categoriaId', id)}
-            onTentarDeNovo={carregarCategorias}
-          />
-          {erros.categoria ? <TextoAjuda erro={erros.categoria} /> : null}
-
-          <View style={styles.cardDetalhes}>
-            <TouchableOpacity
-              style={styles.cabecalhoDetalhes}
-              onPress={() => setMaisDetalhes((aberto) => !aberto)}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: maisDetalhes }}
-            >
-              <View style={styles.flex}>
-                <Text style={styles.tituloDetalhes}>Mais detalhes</Text>
-                <Text style={styles.ajudaDetalhes}>Diferenciador, descrição e validade. Opcional.</Text>
-              </View>
-              <MaterialCommunityIcons
-                name={maisDetalhes ? 'chevron-up' : 'chevron-down'}
-                size={24}
-                color={CORES.texto}
-              />
-            </TouchableOpacity>
-
-            {maisDetalhes ? (
-              <View style={styles.camposDetalhes}>
-                <Rotulo texto="Diferenciador" />
-                <TextInput
-                  style={[styles.campo, styles.campoClaro, erros.diferenciador && styles.campoComErro]}
-                  value={formulario.diferenciador}
-                  onChangeText={(valor) => alterar('diferenciador', valor)}
-                  placeholder="Ex.: Grande, sabor chocolate"
-                  placeholderTextColor={CORES.placeholder}
-                  maxLength={LIMITE_DIFERENCIADOR}
-                  accessibilityLabel="Diferenciador"
-                />
-                <TextoAjuda erro={erros.diferenciador}>
-                  Separa produtos com o mesmo nome, como tamanhos ou sabores.
-                </TextoAjuda>
-
-                <Rotulo texto="Descrição" />
-                <TextInput
-                  style={[
-                    styles.campo,
-                    styles.campoClaro,
-                    styles.campoMultilinha,
-                    erros.descricao && styles.campoComErro,
-                  ]}
-                  value={formulario.descricao}
-                  onChangeText={(valor) => alterar('descricao', valor)}
-                  placeholder="Opcional"
-                  placeholderTextColor={CORES.placeholder}
-                  maxLength={LIMITE_DESCRICAO}
-                  multiline
-                  textAlignVertical="top"
-                  accessibilityLabel="Descrição"
-                />
-                <TextoAjuda erro={erros.descricao}>
-                  {`${formulario.descricao.length}/${LIMITE_DESCRICAO}`}
-                </TextoAjuda>
-
-                <Rotulo texto="Validade" />
-                <TextInput
-                  style={[styles.campo, styles.campoClaro, erros.validade && styles.campoComErro]}
-                  value={formulario.validade}
-                  onChangeText={(valor) => alterar('validade', formatarEntradaData(valor))}
-                  placeholder="DD/MM/AAAA"
-                  placeholderTextColor={CORES.placeholder}
-                  keyboardType="number-pad"
-                  maxLength={10}
-                  accessibilityLabel="Validade"
-                />
-                {erros.validade ? <TextoAjuda erro={erros.validade} /> : null}
-              </View>
-            ) : null}
-          </View>
-
-          {erroGeral ? (
-            <View style={styles.erroGeral} accessibilityLiveRegion="polite">
-              <MaterialCommunityIcons name="alert-circle-outline" size={20} color={CORES.erro} />
-              <Text style={styles.erroGeralTexto}>{erroGeral}</Text>
-            </View>
-          ) : null}
         </ScrollView>
 
-        <View style={styles.rodape}>
-          <TouchableOpacity
-            style={[styles.botaoSalvar, salvando && styles.botaoSalvando]}
-            onPress={salvar}
-            disabled={salvando}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: salvando, busy: salvando }}
-          >
-            {salvando ? <ActivityIndicator color={CORES.ctaTexto} style={styles.indicador} /> : null}
-            <Text style={styles.botaoSalvarTexto}>{salvando ? 'Salvando…' : 'Salvar produto'}</Text>
-          </TouchableOpacity>
-        </View>
+        <RodapeFixo onAltura={definirAlturaRodape}>
+          <Botao carregando={salvando} haptico="sucesso" onPress={salvar}>Salvar produto</Botao>
+        </RodapeFixo>
       </KeyboardAvoidingView>
-    </SafeAreaView>
-  );
-}
-
-function Rotulo({ texto, obrigatorio = false }) {
-  const styles = useEstilos();
-  return (
-    <Text style={styles.rotulo}>
-      {texto}
-      {obrigatorio ? <Text style={styles.asterisco}> *</Text> : null}
-    </Text>
-  );
-}
-
-function TextoAjuda({ children, erro }) {
-  const styles = useEstilos();
-  if (erro) {
-    return (
-      <Text style={[styles.ajuda, styles.ajudaErro]} accessibilityLiveRegion="polite">
-        {erro}
-      </Text>
-    );
-  }
-  return children ? <Text style={styles.ajuda}>{children}</Text> : null;
-}
-
-function CampoDinheiro({ valor, onAlterar, placeholder, comErro, rotulo }) {
-  const styles = useEstilos();
-  const CORES = useCores();
-  return (
-    <View style={[styles.campo, styles.campoDinheiro, comErro && styles.campoComErro]}>
-      <Text style={styles.prefixoMoeda}>R$</Text>
-      <TextInput
-        style={styles.entradaDinheiro}
-        value={valor}
-        onChangeText={(texto) => onAlterar(formatarEntradaDinheiro(texto))}
-        placeholder={placeholder}
-        placeholderTextColor={CORES.placeholder}
-        keyboardType="number-pad"
-        accessibilityLabel={rotulo}
-      />
     </View>
   );
 }
 
-function SeletorCategoria({ categorias, selecionada, onSelecionar, onTentarDeNovo }) {
-  const styles = useEstilos();
-  const CORES = useCores();
-  if (categorias.estado === 'carregando' && categorias.lista.length === 0) {
-    return (
-      <View style={styles.estadoCategorias}>
-        <ActivityIndicator size="small" color={CORES.texto} />
-        <Text style={styles.ajuda}>Carregando categorias…</Text>
-      </View>
-    );
-  }
-
-  if (categorias.estado === 'erro') {
-    return (
-      <View style={styles.estadoCategorias}>
-        <Text style={[styles.ajuda, styles.flex]}>
-          Não foi possível carregar as categorias. O produto pode ser salvo sem categoria.
-        </Text>
-        <TouchableOpacity onPress={onTentarDeNovo} accessibilityRole="button">
-          <Text style={styles.link}>Tentar de novo</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
-
-  const opcoes = [
-    ...categorias.lista.map((categoria) => ({ id: categoria.id, nome: categoria.nome })),
-    { id: null, nome: 'Sem categoria' },
-  ];
-
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.chips}
-      contentContainerStyle={styles.chipsConteudo}
-      keyboardShouldPersistTaps="handled"
-    >
-      {opcoes.map((opcao) => {
-        const ativa = opcao.id === selecionada;
-        return (
-          <TouchableOpacity
-            key={opcao.id ?? 'sem-categoria'}
-            style={[styles.chip, ativa && styles.chipAtivo]}
-            onPress={() => onSelecionar(opcao.id)}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: ativa }}
-          >
-            <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.chipTexto, ativa && styles.chipTextoAtivo]}>{opcao.nome}</Text>
-          </TouchableOpacity>
-        );
-      })}
-    </ScrollView>
-  );
-}
-
-// Papéis de cor desta tela → tokens do theme.js (claro e escuro).
-function coresDoTema(tema) {
-  return {
-    fundo: tema.fundo,
-    superficie: tema.superficie,
-    superficieClara: tema.elevada,
-    texto: tema.tinta,
-    textoSecundario: tema.tintaSuave,
-    placeholder: tema.placeholder,
-    icone: tema.categoria.salgados[1],
-    fundoIcone: tema.categoria.salgados[0],
-    link: tema.link,
-    erro: tema.textoErro,
-    fundoErro: tema.erro[0],
-    selecao: tema.selecao,
-    selecaoTexto: tema.selecaoTexto,
-    cta: tema.cta,
-    ctaTexto: tema.ctaTexto,
-  };
-}
-
-function useCores() {
-  return coresDoTema(useTema());
-}
-
-const useEstilos = criarUseEstilos((tema) => {
-  const CORES = coresDoTema(tema);
-  return StyleSheet.create({
-  flex: {
-    flex: 1,
+// ProdutoNovo.png / EscuroProdutoNovo.png
+const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tema.fundo },
+  flex: { flex: 1 },
+  flexivel: { flex: 1, minWidth: 0, gap: espaco.x1 },
+  conteudo: { paddingHorizontal: grade.margem },
+  previa: {
+    marginTop: espaco.x6, borderRadius: raio.r28, padding: espaco.x4,
+    flexDirection: 'row', alignItems: 'center', gap: espaco.x4,
   },
-  container: {
-    flex: 1,
-    backgroundColor: CORES.fundo,
-  },
-  conteudo: {
-    paddingHorizontal: grade.margem,
-    paddingBottom: 120,
-  },
-  cabecalho: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: espaco.x6,
-    gap: espaco.x2,
-  },
-  botaoVoltar: {
-    width: medida.botaoIcone,
-    height: medida.botaoIcone,
-    borderRadius: raio.r24,
-    backgroundColor: CORES.superficie,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tituloTela: {
-    ...tipo.secao,
-    color: CORES.texto,
-    flex: 1,
-    minWidth: 0,
-    textAlign: 'center',
-  },
-  espacoCabecalho: {
-    width: medida.botaoIcone,
-  },
-  cardPrevia: {
-    flexDirection: 'row',
-    backgroundColor: CORES.superficie,
-    borderRadius: raio.r28,
-    padding: espaco.x4,
-    gap: espaco.x4,
-    marginBottom: espaco.x6,
-  },
-  icone: {
-    width: 76,
-    height: 76,
-    borderRadius: 16,
-    backgroundColor: CORES.fundoIcone,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  previaTextos: {
-    flex: 1,
-    justifyContent: 'center',
-    gap: 4,
-  },
-  previaNome: {
-    ...tipo.corpoForte,
-    color: CORES.texto,
-  },
-  previaDiferenciador: {
-    ...tipo.apoio,
-    color: CORES.textoSecundario,
-  },
-  previaDescricao: {
-    ...tipo.apoio,
-    color: CORES.textoSecundario,
-  },
-  link: {
-    ...tipo.apoioForte,
-    color: CORES.link,
-    marginTop: 4,
-  },
-  rotulo: {
-    ...tipo.apoioForte,
-    color: CORES.texto,
-    marginBottom: 8,
-  },
-  asterisco: {
-    color: CORES.erro,
-  },
-  campo: {
-    ...tipo.corpo,
-    backgroundColor: CORES.superficie,
-    borderRadius: raio.r26,
-    minHeight: medida.campo,
-    paddingHorizontal: espaco.x5,
-    color: CORES.texto,
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  campoClaro: {
-    backgroundColor: CORES.superficieClara,
-  },
-  campoMultilinha: {
-    minHeight: 96,
-    borderRadius: 18,
-    paddingTop: 14,
-    paddingBottom: 14,
-  },
-  campoComErro: {
-    borderColor: CORES.erro,
-  },
-  campoDinheiro: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  prefixoMoeda: {
-    ...tipo.corpoForte,
-    color: CORES.textoSecundario,
-  },
-  entradaDinheiro: {
-    ...tipo.corpo,
-    flex: 1,
-    minHeight: 46,
-    color: CORES.texto,
-  },
-  ajuda: {
-    ...tipo.apoio,
-    color: CORES.textoSecundario,
-    marginTop: 6,
-    marginBottom: 14,
-  },
-  ajudaErro: {
-    color: CORES.erro,
-  },
-  linhaValores: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  colunaValor: {
-    flex: 1,
-  },
-  chips: {
-    marginHorizontal: -grade.margem,
-    marginBottom: 20,
-  },
-  chipsConteudo: {
-    paddingHorizontal: grade.margem,
-    gap: espaco.x2,
-  },
-  chip: {
-    backgroundColor: CORES.superficie,
-    borderRadius: raio.pilula,
-    paddingHorizontal: espaco.x4,
-    minHeight: medida.chip,
-    justifyContent: 'center',
-  },
-  chipAtivo: {
-    backgroundColor: CORES.selecao,
-  },
-  chipTexto: {
-    ...tipo.apoioForte,
-    color: CORES.texto,
-  },
-  chipTextoAtivo: {
-    ...tipo.apoioForte,
-    color: CORES.selecaoTexto,
-  },
-  estadoCategorias: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 14,
-  },
-  cardDetalhes: {
-    backgroundColor: CORES.superficie,
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 16,
-  },
-  cabecalhoDetalhes: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  tituloDetalhes: {
-    ...tipo.corpoForte,
-    color: CORES.texto,
-  },
-  ajudaDetalhes: {
-    ...tipo.apoio,
-    color: CORES.textoSecundario,
-    marginTop: 2,
-  },
-  camposDetalhes: {
-    marginTop: 16,
-  },
-  erroGeral: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    backgroundColor: CORES.fundoErro,
-    borderRadius: 16,
-    padding: 14,
-  },
-  erroGeralTexto: {
-    ...tipo.apoio,
-    flex: 1,
-    color: CORES.erro,
-  },
-  rodape: {
-    position: 'absolute',
-    left: grade.margem,
-    right: grade.margem,
-    bottom: 16,
-  },
-  botaoSalvar: {
-    flexDirection: 'row',
-    minHeight: medida.botao,
-    borderRadius: raio.r28,
-    backgroundColor: CORES.cta,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  botaoSalvando: {
-    opacity: 0.7,
-  },
-  indicador: {
-    marginRight: 10,
-  },
-  botaoSalvarTexto: {
-    ...tipo.corpoForte,
-    color: CORES.ctaTexto,
-  },
-  });
-});
+  link: { minHeight: medida.alvoMinimo, justifyContent: 'center', alignSelf: 'flex-start' },
+  campos: { marginTop: espaco.x6, gap: grade.campoTopo },
+  linhaValores: { flexDirection: 'row', gap: grade.gutter },
+  ajuda: { marginTop: espaco.x2 },
+  grupo: { gap: espaco.x2 },
+  cartao: { borderRadius: raio.r28, padding: espaco.x4, gap: espaco.x4 },
+  linhaInterruptor: { flexDirection: 'row', alignItems: 'center', gap: espaco.x4, minHeight: medida.alvoMinimo },
+  estoque: { gap: espaco.x4 },
+  girado: { transform: [{ rotate: '180deg' }] },
+}));

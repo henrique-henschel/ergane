@@ -22,6 +22,7 @@ export default function RotaProdutos() {
       onNovoProduto={() => router.push('/produtos/novo')}
       onAbrirCategorias={() => router.push('/categorias')}
       onVoltarVazio={() => router.dismissTo('/inicio')}
+      onVenderPorValor={() => router.push({ pathname: '/vender', params: { avulso: '1' } })}
     />
   );
 }

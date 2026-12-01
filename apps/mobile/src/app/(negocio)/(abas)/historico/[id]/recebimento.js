@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, SafeAreaView, StyleSheet, Text, TouchableOpacity, useColorScheme, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSessao } from '../../../../../auth/ProvedorSessao';
 import InformarRecebimento from '../../../../../screens/venda/InformarRecebimento';
-import { temaAtual, tipo } from '../../../../../../theme';
+import CarregandoRota from '../../../../../components/CarregandoRota';
 
 export default function RotaInformarRecebimento() {
   const { id } = useLocalSearchParams();
@@ -13,7 +12,6 @@ export default function RotaInformarRecebimento() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [tentativa, setTentativa] = useState(0);
-  const tema = temaAtual(useColorScheme());
 
   useEffect(() => {
     let ativo = true;
@@ -47,36 +45,23 @@ export default function RotaInformarRecebimento() {
 
   if (carregando || !venda) {
     return (
-      <SafeAreaView style={[styles.estadoTela, { backgroundColor: tema.fundo }]}>
-        <View style={styles.estadoConteudo}>
-          {carregando ? (
-            <ActivityIndicator size="large" color={tema.tinta} accessibilityLabel="Carregando venda" />
-          ) : (
-            <>
-              <Text style={[tipo.corpo, { color: tema.textoErro }]}>{erro || 'Venda não encontrada.'}</Text>
-              <TouchableOpacity accessibilityRole="button" onPress={() => setTentativa((valor) => valor + 1)}>
-                <Text style={[tipo.apoioForte, { color: tema.tinta }]}>Tentar novamente</Text>
-              </TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button" onPress={() => router.back()}>
-                <Text style={[tipo.apoio, { color: tema.link }]}>Voltar</Text>
-              </TouchableOpacity>
-            </>
-          )}
-        </View>
-      </SafeAreaView>
+      <CarregandoRota
+        titulo="Informar recebimento"
+        erro={carregando ? null : erro || 'Venda não encontrada.'}
+        onTentar={() => setTentativa((valor) => valor + 1)}
+        onVoltar={() => router.back()}
+      />
     );
   }
 
   if (venda.situacao === 'CANCELADA') {
     return (
-      <SafeAreaView style={[styles.estadoTela, { backgroundColor: tema.fundo }]}>
-        <View style={styles.estadoConteudo}>
-          <Text style={[tipo.corpo, { color: tema.textoErro }]}>Não é possível informar recebimento de uma venda cancelada.</Text>
-          <TouchableOpacity accessibilityRole="button" onPress={() => router.back()}>
-            <Text style={[tipo.apoioForte, { color: tema.tinta }]}>Voltar à venda</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
+      <CarregandoRota
+        titulo="Informar recebimento"
+        aviso="Não é possível informar recebimento de uma venda cancelada."
+        onVoltar={() => router.back()}
+        rotuloVoltar="Voltar à venda"
+      />
     );
   }
 
@@ -90,7 +75,3 @@ export default function RotaInformarRecebimento() {
   );
 }
 
-const styles = StyleSheet.create({
-  estadoTela: { flex: 1 },
-  estadoConteudo: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, gap: 16 },
-});

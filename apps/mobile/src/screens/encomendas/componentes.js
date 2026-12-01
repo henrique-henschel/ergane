@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SELOS, espaco, grade, medida, numero, raio, tipo } from '../../../theme';
+import { StyleSheet } from 'react-native';
+import { espaco, grade, numero, raio } from '../../../theme';
+import { Chip as ChipV4, Selo } from '../../components/Controles';
+import { BotaoIcone, CabecalhoV4 } from '../../components/TelaV4';
 import { etapasEncomenda } from '../../services/encomendas';
 import { formatarCentavos, paraCentavos } from '../../utils/dinheiro';
-import { Icone } from '../acesso/componentes';
 
 const dias = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'UTC' });
 const nomesSituacao = Object.fromEntries([...etapasEncomenda, ['CANCELADA', 'Cancelada']]);
@@ -28,46 +29,21 @@ export function dinheiroPedido(valor) {
   return centavos === null ? '—' : formatarCentavos(centavos);
 }
 
+/** Cabeçalho das telas de encomenda: CabecalhoV4 com ação opcional à direita. */
 export function CabecalhoPedido({ titulo, tema, retorno, acao, onVoltar, bloqueado }) {
   const voltar = onVoltar ?? (() => router.canGoBack() ? router.back() : router.replace(retorno));
   return (
-    <View style={[styles.linha, styles.cabecalho]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={voltar} disabled={bloqueado}
-        accessibilityState={{ disabled: Boolean(bloqueado) }}
-        style={[styles.botaoIcone, { backgroundColor: tema.superficie }]}>
-        <Icone nome="back" cor={tema.tinta} />
-      </Pressable>
-      <Text accessibilityRole="header" numberOfLines={1}
-        style={[tipo.secao, styles.flexivel, styles.titulo, { color: tema.tinta }]}>{titulo}</Text>
-      {acao ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={acao.rotulo} onPress={acao.onPress}
-          style={[styles.botaoIcone, { backgroundColor: tema.superficie }]}>
-          <Icone nome={acao.icone} cor={tema.tinta} />
-        </Pressable>
-      ) : <View style={styles.espacoIcone} />}
-    </View>
+    <CabecalhoV4 titulo={titulo} tema={tema} onVoltar={voltar} desabilitado={Boolean(bloqueado)}
+      direita={acao ? <BotaoIcone nome={acao.icone} rotulo={acao.rotulo} tema={tema} onPress={acao.onPress} /> : undefined} />
   );
 }
 
 export function Chip({ children, selecionado, tema, onPress }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: selecionado }}
-      onPress={onPress} style={[styles.chip, { backgroundColor: selecionado ? tema.selecao : tema.superficie }]}>
-      <Text numberOfLines={1} maxFontSizeMultiplier={1.3}
-        style={[tipo.apoioForte, { color: selecionado ? tema.selecaoTexto : tema.tintaSuave }]}>{children}</Text>
-    </Pressable>
-  );
+  return <ChipV4 selecionado={selecionado} tema={tema} onPress={onPress}>{children}</ChipV4>;
 }
 
 export function SeloPedido({ situacao, tema }) {
-  const rotulo = nomesSituacao[situacao] ?? 'Situação não informada';
-  const cor = SELOS[rotulo]?.[tema.nome];
-  return (
-    <View style={[styles.selo, { backgroundColor: cor?.fundo ?? tema.neutro[0] }]}>
-      <Text numberOfLines={1} maxFontSizeMultiplier={1.3}
-        style={[tipo.selo, { color: cor?.tinta ?? tema.neutro[1] }]}>{rotulo}</Text>
-    </View>
-  );
+  return <Selo texto={nomesSituacao[situacao] ?? 'Situação não informada'} tema={tema} />;
 }
 
 export const styles = StyleSheet.create({
@@ -75,12 +51,6 @@ export const styles = StyleSheet.create({
   conteudo: { paddingHorizontal: grade.margem },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco.x2 },
   flexivel: { flex: 1, minWidth: 0 },
-  cabecalho: { minHeight: medida.cabecalho },
-  botaoIcone: { width: medida.botaoIcone, height: medida.botaoIcone, borderRadius: raio.r24, justifyContent: 'center', alignItems: 'center' },
-  espacoIcone: { width: medida.botaoIcone },
-  titulo: { textAlign: 'center' },
-  chip: { minHeight: medida.chip, paddingHorizontal: espaco.x4, borderRadius: raio.pilula, justifyContent: 'center', alignItems: 'center' },
-  selo: { alignSelf: 'flex-start', minHeight: medida.selo, borderRadius: raio.r12, paddingHorizontal: espaco.x3, justifyContent: 'center' },
   cartao: { borderRadius: raio.r28, padding: espaco.x4, gap: espaco.x3 },
   valor: { ...numero, flexShrink: 0 },
 });

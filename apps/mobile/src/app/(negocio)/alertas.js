@@ -1,10 +1,15 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Platform, Pressable, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Alert, Linking, Platform, SectionList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { espaco, grade, medida, numero, raio, tipo } from '../../../theme';
 import { useTema } from '../../ajustes/ProvedorAparencia';
+import { Esqueleto } from '../../components/Blocos';
+import { LeadIcone } from '../../components/Midia';
+import { Entrada } from '../../components/Movimento';
+import { BotaoIcone, CabecalhoV4, NotaV4 } from '../../components/TelaV4';
+import { Tocavel } from '../../components/Tocavel';
+import { Botao } from '../../screens/acesso/componentes';
 import { useNegocio } from '../../negocio/ProvedorNegocio';
 import { consultarAlertas } from '../../services/alertas';
 import { notificacoesDoSistema } from '../../notificacoes';
@@ -45,16 +50,15 @@ function abrirOrigem(alerta) {
 function Acao({ children, onPress }) {
   const tema = useTema();
   return (
-    <TouchableOpacity accessibilityRole="button" style={styles.acao} onPress={onPress}>
+    <Tocavel accessibilityRole="button" style={styles.acao} escala={false} onPress={onPress}>
       <Text style={[tipo.apoioForte, { color: tema.link }]}>{children}</Text>
-    </TouchableOpacity>
+    </Tocavel>
   );
 }
 
-function Aviso({ alerta }) {
+function Aviso({ alerta, indice }) {
   const tema = useTema();
   const estoque = alerta.tipo === 'SALDO_MINIMO';
-  const [fundo, tinta] = estoque ? tema.atencao : tema.sucesso;
   const formato = estoque ? new Intl.NumberFormat('pt-BR')
     : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   const periodo = alerta.inicio === alerta.fim ? formatarData(alerta.inicio)
@@ -69,30 +73,30 @@ function Aviso({ alerta }) {
   }
 
   return (
-    <View style={[styles.cartao, { backgroundColor: tema.superficie }]}>
-      <View style={[styles.lead, { backgroundColor: fundo }]} importantForAccessibility="no">
-        <MaterialCommunityIcons name={estoque ? 'package-variant-closed' : 'target'} color={tinta} size={medida.nav.icone} />
-      </View>
+    <Entrada indice={indice} style={[styles.cartao, { backgroundColor: tema.superficie }]}>
+      <LeadIcone icone={estoque ? 'box' : 'target'} cor={estoque ? tema.atencao : tema.sucesso} tema={tema} />
       <View style={styles.textoCartao}>
         <View style={styles.tituloCartao}>
           <Text accessibilityRole="header" style={[tipo.corpoForte, styles.textoTitulo, { color: tema.tinta }]}>
             {alerta.titulo}
           </Text>
-          <Text style={[tipo.apoio, numero, { color: tema.tintaSuave }]}>{horario}</Text>
+          <Text style={[tipo.apoio, numero, { color: tema.tintaFraca }]}>{horario}</Text>
         </View>
         <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>
-          <Text style={tipo.apoioForte}>Por quê? </Text>{alerta.motivo}
+          <Text style={tipo.apoioForte}>Por quê: </Text>{alerta.motivo}
         </Text>
-        <Text style={[tipo.apoio, numero, { color: tema.tintaSuave }]}>
+        <Text style={[tipo.apoio, numero, { color: tema.tintaFraca }]}>
           {`${estoque ? 'Saldo' : 'Total'}: ${formato.format(alerta.valorConsiderado)} · ${estoque ? 'Limite' : 'Meta'}: ${formato.format(alerta.limite)}\nPeríodo: ${periodo}`}
         </Text>
-        <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>
+        <Text style={[tipo.apoio, { color: tema.tintaFraca }]}>
           {atualidadeDoAlerta[alerta.atualidade] ?? atualidadeDoAlerta.REGISTRO_HISTORICO}
         </Text>
-        <Acao onPress={() => abrirOrigem(alerta)}>{estoque ? 'Abrir produto' : 'Ver vendas do período'}</Acao>
-        {Platform.OS === 'android' && <Acao onPress={mostrarNaBarra}>Mostrar na barra do Android</Acao>}
+        <View style={styles.acoes}>
+          <Acao onPress={() => abrirOrigem(alerta)}>{estoque ? 'Ajustar estoque' : 'Ver vendas do período'}</Acao>
+          {Platform.OS === 'android' && <Acao onPress={mostrarNaBarra}>Mostrar na barra</Acao>}
+        </View>
       </View>
-    </View>
+    </Entrada>
   );
 }
 
@@ -137,36 +141,26 @@ export default function Alertas() {
       stickySectionHeadersEnabled={false}
       contentContainerStyle={[styles.conteudo, { paddingBottom: Math.max(espaco.x6, bottom) }]}
       ListHeaderComponent={(
-        <View style={styles.cabecalho}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Voltar"
-            style={[styles.botaoIcone, { backgroundColor: tema.superficie }]}
-            onPress={() => router.canGoBack() ? router.back() : router.replace('/inicio')}>
-            <MaterialCommunityIcons name="chevron-left" size={medida.nav.icone} color={tema.tinta} />
-          </Pressable>
-          <Text accessibilityRole="header" style={[tipo.secao, styles.titulo, { color: tema.tinta }]}>Avisos</Text>
-          {Platform.OS === 'android' ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Ajustes de notificações do Android"
-              style={[styles.botaoIcone, { backgroundColor: tema.superficie }]}
-              onPress={ajustarNotificacoes}>
-              <MaterialCommunityIcons name="tune-variant" size={medida.nav.icone} color={tema.tinta} />
-            </Pressable>
-          ) : <View style={styles.botaoIcone} />}
-        </View>
+        <CabecalhoV4 titulo="Avisos" tema={tema}
+          onVoltar={() => router.canGoBack() ? router.back() : router.replace('/inicio')}
+          direita={Platform.OS === 'android' ? (
+            <BotaoIcone nome="sliders" rotulo="Ajustes de notificações do Android" tema={tema} onPress={ajustarNotificacoes} />
+          ) : undefined} />
       )}
       renderSectionHeader={({ section }) => (
         <Text accessibilityRole="header" style={[tipo.secao, styles.dia, { color: tema.tinta }]}>{section.titulo}</Text>
       )}
-      renderItem={({ item }) => <Aviso alerta={item} />}
+      renderItem={({ item, index }) => <Aviso alerta={item} indice={index} />}
       ListEmptyComponent={!atual
-        ? <ActivityIndicator accessibilityLabel="Carregando avisos" color={tema.tinta} />
+        ? <View style={styles.estado}><Esqueleto altura={medida.linha * 2} /><Esqueleto altura={medida.linha * 2} /></View>
         : atual.erro ? (
-          <View>
-            <Text accessibilityLiveRegion="polite" style={[tipo.corpo, { color: tema.textoErro }]}>
+          <View style={styles.estado}>
+            <NotaV4 tema={tema} cor={tema.erro} icone="alert">
               Não foi possível consultar os avisos. Confira a conexão e tente novamente.
-            </Text>
-            <Acao onPress={() => setTentativa((valor) => valor + 1)}>Tentar novamente</Acao>
+            </NotaV4>
+            <Botao variante="secundario" tamanho="medio" icone="sync" onPress={() => setTentativa((valor) => valor + 1)}>Tentar de novo</Botao>
           </View>
-        ) : <Text style={[tipo.corpo, { color: tema.tinta }]}>Nenhum aviso disponível nesta página.</Text>}
+        ) : <View style={styles.estado}><NotaV4 tema={tema} icone="bell">Nenhum aviso disponível nesta página.</NotaV4></View>}
       ListFooterComponent={(
         <View style={styles.rodape}>
           {atual?.dados && pagina > 0 && <Acao onPress={() => setPagina(pagina - 1)}>Página anterior</Acao>}
@@ -178,15 +172,12 @@ export default function Alertas() {
 }
 
 const styles = StyleSheet.create({
-  conteudo: { paddingHorizontal: grade.margem, paddingTop: espaco.x4 },
-  cabecalho: { minHeight: medida.cabecalho, flexDirection: 'row', alignItems: 'center', gap: espaco.x2 },
-  titulo: { textAlign: 'center', flex: 1, minWidth: 0 },
-  botaoIcone: { width: medida.botaoIcone, height: medida.botaoIcone, borderRadius: raio.pilula,
-    alignItems: 'center', justifyContent: 'center' },
+  conteudo: { paddingHorizontal: grade.margem },
   dia: { marginTop: espaco.x6, marginBottom: espaco.x3 },
+  estado: { marginTop: espaco.x6, gap: espaco.x3 },
+  acoes: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco.x4 },
   acao: { minHeight: medida.alvoMinimo, alignSelf: 'flex-start', justifyContent: 'center' },
   cartao: { borderRadius: raio.r28, padding: espaco.x4, marginBottom: espaco.x3, flexDirection: 'row', gap: espaco.x3 },
-  lead: { width: medida.lead, height: medida.lead, borderRadius: raio.pilula, alignItems: 'center', justifyContent: 'center' },
   textoCartao: { flex: 1, minWidth: 0, gap: espaco.x1 },
   tituloCartao: { flexDirection: 'row', gap: espaco.x2, alignItems: 'flex-start', flexWrap: 'wrap' },
   textoTitulo: { flex: 1, minWidth: 0 },
