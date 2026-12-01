@@ -30,4 +30,16 @@ public class AlteracaoAuditadaService {
         entityManager.persist(new AlteracaoAuditada(contextoConta.getContaId(), tipo, entidadeId, null, versao,
                 null, json.writeValueAsString(valoresPosteriores), autorId, null));
     }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void registrarAlteracao(TipoEntidadeAuditada tipo, UUID entidadeId, Long versaoAnterior, long versaoNova,
+                                   Object valoresAnteriores, Object valoresPosteriores, UUID autorId, String motivo) {
+        AlteracaoAuditada alteracao = new AlteracaoAuditada(contextoConta.getContaId(), tipo, entidadeId, versaoAnterior,
+                versaoNova,
+                valoresAnteriores == null ? null : json.writeValueAsString(valoresAnteriores),
+                valoresPosteriores == null ? null : json.writeValueAsString(valoresPosteriores),
+                autorId, motivo);
+        entityManager.persist(alteracao);
+        entityManager.flush();
+    }
 }

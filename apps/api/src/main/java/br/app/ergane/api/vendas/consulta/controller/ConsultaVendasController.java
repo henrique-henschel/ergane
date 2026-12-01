@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
@@ -27,10 +28,11 @@ public class ConsultaVendasController {
 
     @GetMapping
     public ResponseEntity<ConsultaVendasResponse> listar(
-            @Valid @ModelAttribute ConsultaVendasFiltro filtro) {
+            @Valid @ModelAttribute ConsultaVendasFiltro filtro,
+            @RequestParam(defaultValue = "false") boolean incluirItens) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .body(consultaVendasService.listar(filtro));
+                .body(consultaVendasService.listar(filtro, incluirItens));
     }
 
     @GetMapping("/{id}")

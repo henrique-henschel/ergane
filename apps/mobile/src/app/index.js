@@ -1,5 +1,5 @@
 import { Redirect, router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useSessao } from '../auth/ProvedorSessao';
 import { BoasVindas, Desbloquear, EscolherNegocio } from '../screens/acesso';
@@ -7,14 +7,14 @@ import StatusAcesso from '../components/StatusAcesso';
 
 export default function Inicio() {
   const sessao = useSessao();
-  const [pedirSenha, definirPedirSenha] = useState(false);
+  const pedirSenha = useRef(false);
 
   useEffect(() => {
-    if (pedirSenha && sessao.estado === 'visitante') {
-      definirPedirSenha(false);
+    if (pedirSenha.current && sessao.estado === 'visitante') {
+      pedirSenha.current = false;
       router.push('/entrar');
     }
-  }, [pedirSenha, sessao.estado]);
+  }, [sessao.estado]);
 
   const estado = sessao.revalidando && sessao.estado === 'escolher' ? 'inicial' : sessao.estado;
 
@@ -24,14 +24,15 @@ export default function Inicio() {
         <ActivityIndicator accessibilityLabel="Verificando sessão" />
       </View>;
     case 'autorizado':
-      return <Redirect href="/produtos" />;
+      return <Redirect href="/inicio" />;
     case 'bloqueado':
       return (
         <Desbloquear
           nomeConta={sessao.nomeConta}
+          mensagem={sessao.erro?.message}
           onDesbloquear={sessao.desbloquear}
           onSenha={async () => {
-            definirPedirSenha(true);
+            pedirSenha.current = true;
             await sessao.usarSenha().catch(() => {});
           }}
         />

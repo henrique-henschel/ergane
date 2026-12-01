@@ -129,3 +129,18 @@ test('mensagem de conexão orienta a retentativa sem expor o erro bruto', async 
     message: 'Não foi possível conectar. Verifique sua internet e tente de novo.',
   });
 });
+
+test('cancelamento externo interrompe a chamada e é identificado como cancelado', async () => {
+  const controle = new AbortController();
+  const api = criarApi({
+    url: 'https://ergane.example',
+    requisitar: (url, opcoes) => new Promise((resolve, reject) => {
+      opcoes.signal.addEventListener('abort', () => reject(new DOMException('Abortado', 'AbortError')));
+    }),
+  });
+
+  const chamada = api.requisitar('acesso', '/api/produtos', { sinal: controle.signal });
+  controle.abort();
+
+  await assert.rejects(chamada, { cancelada: true });
+});

@@ -16,24 +16,29 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
   let credenciais = null;
   let registro = null;
   let modo = null;
+  let nomeUltimoNegocio = null;
   let gravacaoPendente = false;
   let gravandoBiometria = false;
   let revalidandoAoVoltar = false;
   let encerrando = false;
   let fila = Promise.resolve();
-  let requisicoes = 0;
+  let renovacaoEmAndamento = null;
+  // Muda a cada limpeza da sessão: respostas atrasadas da sessão anterior são descartadas.
+  let geracao = 0;
+  const requisicoesEmAndamento = new Set();
   const ouvintes = new Set();
   const operacoes = new Map();
 
   function publicar(situacao, { contas = [], conta = null, erro = null, revalidando = false } = {}) {
     if (encerrando && situacao !== 'visitante') return;
     if (revalidandoAoVoltar && !revalidando && ['autorizado', 'escolher'].includes(situacao)) return;
+    if (conta || situacao === 'escolher') nomeUltimoNegocio = conta?.nome ?? null;
     estado = {
       ...estado,
       estado: situacao,
       contas,
       conta,
-      nomeConta: conta?.nome ?? null,
+      nomeConta: situacao === 'bloqueado' ? nomeUltimoNegocio : conta?.nome ?? null,
       biometriaAtiva: modo === 'biometria' && situacao !== 'visitante',
       revalidando,
       erro,
@@ -44,8 +49,13 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
   function executar(nome, acao) {
     if (operacoes.has(nome)) return operacoes.get(nome);
 
-    // Só uma operação pode usar e substituir o refresh token por vez.
-    const pendente = fila.then(acao).finally(() => operacoes.delete(nome));
+    // Operações de ciclo de vida (entrar, trocar de negócio, sair...) rodam uma por vez
+    // e esperam as requisições que já estavam em andamento quando foram pedidas.
+    const emAndamento = [...requisicoesEmAndamento];
+    const pendente = fila
+      .then(() => Promise.allSettled(emAndamento))
+      .then(acao)
+      .finally(() => operacoes.delete(nome));
     operacoes.set(nome, pendente);
     fila = pendente.catch(() => {});
     return pendente;
@@ -67,9 +77,11 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
   }
 
   async function limparSessao(erro = null) {
+    geracao += 1;
     credenciais = null;
     registro = null;
     modo = null;
+    nomeUltimoNegocio = null;
     gravacaoPendente = false;
     publicar('visitante', { erro });
     try {
@@ -83,7 +95,7 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
   }
 
   async function gravar(tipo) {
-    gravandoBiometria = tipo === 'biometria';
+    gravandoBiometria = tipo === 'biometria' && modo !== 'biometria';
     try {
       await armazenamento.gravar(tipo, registro);
     } finally {
@@ -116,23 +128,34 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
     await gravarRegistro();
   }
 
-  async function renovar() {
-    if (!registroValido(registro)) throw sessaoExpirada();
-    const novas = await api.renovar(registro.refreshToken);
-    await receberCredenciais(novas, registro.senhaConfirmadaEm);
+  // O refresh token é rotacionado a cada uso: requisições paralelas compartilham uma única renovação.
+  function renovar() {
+    if (!renovacaoEmAndamento) {
+      renovacaoEmAndamento = (async () => {
+        if (!registroValido(registro)) throw sessaoExpirada();
+        const geracaoInicial = geracao;
+        const novas = await api.renovar(registro.refreshToken);
+        if (geracao !== geracaoInicial) throw sessaoExpirada();
+        await receberCredenciais(novas, registro.senhaConfirmadaEm);
+      })().finally(() => { renovacaoEmAndamento = null; });
+    }
+    return renovacaoEmAndamento;
   }
 
   async function comToken(requisicao) {
     if (!registroValido(registro)) throw sessaoExpirada();
+    if (renovacaoEmAndamento) await renovacaoEmAndamento.catch(() => {});
     if (gravacaoPendente) await gravarRegistro();
-    if (Date.parse(credenciais?.accessTokenExpiraEm) > agora() + margemAccessToken) {
+    const token = credenciais?.accessToken;
+    if (token && Date.parse(credenciais.accessTokenExpiraEm) > agora() + margemAccessToken) {
       try {
-        return await requisicao(credenciais.accessToken);
+        return await requisicao(token);
       } catch (erro) {
         if (erro.status !== 401 || senhaDeConfirmacaoInvalida(erro)) throw erro;
       }
     }
-    await renovar();
+    // Outra requisição pode ter renovado enquanto esta aguardava a resposta.
+    if (!credenciais?.accessToken || credenciais.accessToken === token) await renovar();
     return requisicao(credenciais.accessToken);
   }
 
@@ -247,20 +270,34 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
     });
   }
 
-  function requisitarAutenticado(nome, requisicao, contaEsperada) {
+  function requisicaoCancelada() {
+    return Object.assign(new Error('Requisição cancelada.'), { name: 'AbortError', cancelada: true });
+  }
+
+  // Requisições comuns rodam em paralelo entre si; só aguardam as operações de ciclo de vida
+  // já enfileiradas (login, troca de negócio, saída), que por sua vez esperam por elas.
+  function requisitarAutenticado(requisicao, { contaEsperada, sinal } = {}) {
     if (estado.estado !== 'autorizado') return Promise.reject(semNegocioAutorizado());
-    return executar(`${nome}:${++requisicoes}`, async () => {
+    if (sinal?.aborted) return Promise.reject(requisicaoCancelada());
+    const pendente = fila.then(async () => {
+      if (sinal?.aborted) throw requisicaoCancelada();
       if (estado.estado !== 'autorizado') throw semNegocioAutorizado();
       if (contaEsperada && contaEsperada !== estado.conta?.contaId) {
         throw new Error('A conta ativa foi alterada. Abra o negócio para continuar.');
       }
+      const geracaoInicial = geracao;
       try {
         return await comToken(requisicao);
       } catch (erro) {
-        if (erro.status === 401 && !senhaDeConfirmacaoInvalida(erro)) await limparSessao(erro);
+        if (erro.status === 401 && !senhaDeConfirmacaoInvalida(erro) && geracao === geracaoInicial) {
+          await limparSessao(erro);
+        }
         throw erro;
       }
     });
+    requisicoesEmAndamento.add(pendente);
+    pendente.finally(() => requisicoesEmAndamento.delete(pendente)).catch(() => {});
+    return pendente;
   }
 
   function conectarWebSocket(caminho, protocolo, contaEsperada) {
@@ -295,18 +332,19 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
     entrar: (dados) => executar('entrar', () => autenticar(dados)),
     // Chamada autenticada à API no negócio selecionado. Passa pela mesma fila das demais operações,
     // então a renovação do token nunca corre em paralelo; sessão expirada volta para o login.
+    // `opcoes.sinal` (AbortSignal) cancela a chamada quando a tela sai de foco.
     requisitar(caminho, opcoes) {
-      return requisitarAutenticado('requisitar', (token) => api.requisitar(token, caminho, opcoes), opcoes?.contaEsperada);
+      return requisitarAutenticado((token) => api.requisitar(token, caminho, opcoes), opcoes);
     },
     conectarWebSocket,
-    consultarVendas(filtros) {
-      return requisitarAutenticado('consultarVendas', (token) => api.listarVendas(token, filtros));
+    consultarVendas(filtros, { sinal } = {}) {
+      return requisitarAutenticado((token) => api.listarVendas(token, filtros, { sinal }), { sinal });
     },
-    detalharVenda(vendaId) {
-      return requisitarAutenticado('detalharVenda', (token) => api.detalharVenda(token, vendaId));
+    detalharVenda(vendaId, { sinal } = {}) {
+      return requisitarAutenticado((token) => api.detalharVenda(token, vendaId, { sinal }), { sinal });
     },
     registrarRecebimento(dados) {
-      return requisitarAutenticado('registrarRecebimento', (token) => api.registrarRecebimento(token, dados));
+      return requisitarAutenticado((token) => api.registrarRecebimento(token, dados));
     },
     cadastrar(dados) {
       return executar('cadastrar', async () => {
@@ -338,7 +376,9 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
     voltarAoApp() {
       // O próprio prompt nativo pode causar uma transição de AppState.
       if (operacoes.has('voltarAoApp')) return operacoes.get('voltarAoApp');
-      if (gravandoBiometria || !['autorizado', 'escolher'].includes(estado.estado)) return Promise.resolve();
+      const podeBloquear = ['autorizado', 'escolher'].includes(estado.estado)
+        || (modo === 'biometria' && estado.estado === 'indisponivel');
+      if (gravandoBiometria || !podeBloquear) return Promise.resolve();
       revalidandoAoVoltar = true;
       if (modo === 'biometria') {
         publicar('inicial');
@@ -348,18 +388,20 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
       return executar('voltarAoApp', async () => {
         revalidandoAoVoltar = false;
         if (encerrando) return;
+        if (modo === 'biometria') {
+          armazenamento.bloquear?.();
+          credenciais = null;
+          if (!gravacaoPendente) registro = null;
+          publicar('bloqueado');
+          return;
+        }
         if (gravacaoPendente) {
           publicar('indisponivel', {
             erro: new Error('Não foi possível proteger a sessão neste dispositivo. Tente de novo.'),
           });
           return;
         }
-        if (modo === 'biometria') {
-          registro = null;
-          credenciais = null;
-          gravacaoPendente = false;
-          publicar('bloqueado');
-        } else if (registro) {
+        if (registro) {
           await sincronizar();
         } else {
           await restaurar();
@@ -372,16 +414,19 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
         if (!await verificarBiometria()) {
           throw new Error('A biometria não está disponível. Entre com e-mail e senha.');
         }
+        let registroProtegido;
         try {
-          // A leitura deste registro exige o desafio nativo e libera somente o refresh token.
-          registro = await armazenamento.ler('biometria');
+          registroProtegido = await armazenamento.ler('biometria');
         } catch {
           throw new Error('Biometria não confirmada. Tente de novo ou entre com e-mail e senha.');
         }
-        if (!registroValido(registro)) {
+        if (!registroProtegido || !registroValido(gravacaoPendente ? registro : registroProtegido)) {
           await limparSessao(sessaoExpirada());
           throw sessaoExpirada();
         }
+        // Uma gravação pendente já tem o token mais recente. Revalide a biometria
+        // antes de recuperar essa gravação, pois o token anterior pode ter sido rotacionado.
+        if (!gravacaoPendente) registro = registroProtegido;
         await sincronizar();
       });
     },

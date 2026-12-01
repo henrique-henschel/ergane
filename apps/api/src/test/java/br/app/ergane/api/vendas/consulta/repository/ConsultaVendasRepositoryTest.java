@@ -106,6 +106,25 @@ class ConsultaVendasRepositoryTest {
     }
 
     @Test
+    void itensDeVariasVendasVemEmUmaConsultaAgrupadosEIsolados() {
+        var itens = repository.listarItensDasVendas(contaA, java.util.List.of(vendaComItem, vendaAgregada));
+
+        assertEquals(1, itens.size());
+        assertEquals(1, itens.get(vendaComItem).size());
+        assertEquals(produtoA, itens.get(vendaComItem).get(0).produtoId());
+        assertFalse(itens.containsKey(vendaAgregada));
+        assertTrue(repository.listarItensDasVendas(contaB, java.util.List.of(vendaComItem)).isEmpty());
+        assertTrue(repository.listarItensDasVendas(contaA, java.util.List.of()).isEmpty());
+    }
+
+    @Test
+    void resumoTrazFormaDePagamentoInformada() {
+        var filtro = new ConsultaVendasFiltro(LocalDate.of(2026, 11, 20), LocalDate.of(2026, 11, 20),
+                null, null, null, null, 0, 20);
+        assertEquals("PIX", repository.consultar(contaA, filtro).registros().get(0).formaPagamentoInformada());
+    }
+
+    @Test
     void resumoAgregadoExisteMasNaoPodeSerEncontradoPorProduto() {
         var semProduto = new ConsultaVendasFiltro(
                 LocalDate.of(2026, 11, 21), LocalDate.of(2026, 11, 21),

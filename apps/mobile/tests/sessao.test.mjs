@@ -417,3 +417,84 @@ test('sem negócio selecionado a requisição é recusada sem chamar a API', asy
   await assert.rejects(sessao.requisitar('/api/categorias'), { status: 401 });
   assert.equal(chamadas, 0);
 });
+
+test('requisições do negócio rodam em paralelo em vez de esperar uma pela outra', async () => {
+  const respostas = [Promise.withResolvers(), Promise.withResolvers()];
+  const iniciadas = [];
+  const { sessao } = prepararSessao({
+    apiExtra: {
+      requisitar: async (token, caminho) => {
+        iniciadas.push(caminho);
+        return respostas[iniciadas.length - 1].promise;
+      },
+    },
+  });
+  await sessao.iniciar();
+
+  const primeira = sessao.requisitar('/api/produtos');
+  const segunda = sessao.requisitar('/api/categorias');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  assert.deepEqual(iniciadas, ['/api/produtos', '/api/categorias']);
+  respostas[1].resolve('categorias');
+  respostas[0].resolve('produtos');
+  assert.deepEqual(await Promise.all([primeira, segunda]), ['produtos', 'categorias']);
+});
+
+test('401 simultâneos compartilham uma única renovação do refresh token', async () => {
+  let renovacoes = 0;
+  const { sessao } = prepararSessao({
+    apiExtra: {
+      renovar: async () => ({ ...credenciais, accessToken: `acesso-${++renovacoes}` }),
+      requisitar: async (token) => {
+        if (token === 'acesso-1') throw Object.assign(new Error('Token expirado'), { status: 401 });
+        return token;
+      },
+    },
+  });
+  await sessao.iniciar();
+
+  const tokens = await Promise.all([
+    sessao.requisitar('/api/produtos'), sessao.requisitar('/api/categorias'), sessao.requisitar('/api/vendas'),
+  ]);
+
+  assert.deepEqual(tokens, ['acesso-2', 'acesso-2', 'acesso-2']);
+  assert.equal(renovacoes, 2);
+});
+
+test('troca de negócio espera as requisições já em andamento', async () => {
+  const resposta = Promise.withResolvers();
+  const ordem = [];
+  const { sessao } = prepararSessao({
+    apiExtra: {
+      requisitar: async () => {
+        ordem.push('requisicao:inicio');
+        await resposta.promise;
+        ordem.push('requisicao:fim');
+      },
+      selecionar: async () => { ordem.push('selecionar'); },
+    },
+  });
+  await sessao.iniciar();
+
+  const requisicao = sessao.requisitar('/api/produtos');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const troca = sessao.selecionar(contaAutorizada.contaId);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  resposta.resolve();
+  await Promise.all([requisicao, troca]);
+
+  assert.deepEqual(ordem, ['requisicao:inicio', 'requisicao:fim', 'selecionar']);
+});
+
+test('requisição com sinal já cancelado não chama a API', async () => {
+  let chamadas = 0;
+  const { sessao } = prepararSessao({ apiExtra: { requisitar: async () => { chamadas += 1; } } });
+  await sessao.iniciar();
+  const controle = new AbortController();
+  controle.abort();
+
+  await assert.rejects(sessao.requisitar('/api/produtos', { sinal: controle.signal }), { cancelada: true });
+  assert.equal(chamadas, 0);
+  assert.equal(sessao.obterEstado().estado, 'autorizado');
+});

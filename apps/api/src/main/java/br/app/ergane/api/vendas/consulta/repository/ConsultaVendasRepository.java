@@ -5,6 +5,7 @@ import java.time.OffsetDateTime;
 
 import br.app.ergane.api.vendas.consulta.dto.ConsultaVendasFiltro;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
@@ -14,7 +15,10 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -29,7 +33,8 @@ public class ConsultaVendasRepository {
             new VendaResumoLinha(uuid(rs, "id"), rs.getObject("ocorrencia_data", LocalDate.class),
                     rs.getObject("ocorrencia_hora", LocalTime.class), rs.getString("ocorrencia_fuso"),
                     rs.getBigDecimal("total_registrado"), rs.getString("origem"),
-                    rs.getString("situacao"), rs.getBoolean("detalhada"));
+                    rs.getString("situacao"), rs.getBoolean("detalhada"),
+                    rs.getString("forma_pagamento_informada"));
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -62,7 +67,7 @@ public class ConsultaVendasRepository {
 
         String sql = """
                 select v.id, v.ocorrencia_data, v.ocorrencia_hora, v.ocorrencia_fuso,
-                       v.total_registrado, v.origem, v.situacao,
+                       v.total_registrado, v.origem, v.situacao, v.forma_pagamento_informada,
                        exists (select 1 from itens_venda i join produtos p on p.id = i.produto_id and p.conta_id = v.conta_id where i.venda_id = v.id) as detalhada
                 """ + fromAndWhere + """
                  order by v.ocorrencia_data desc, v.ocorrencia_hora desc nulls last, v.id desc
@@ -131,6 +136,32 @@ public class ConsultaVendasRepository {
         ), contaId, vendaId);
     }
 
+    /** busca os itens de varias vendas da conta em uma unica consulta, agrupados por venda. */
+    public Map<UUID, List<ItemLinha>> listarItensDasVendas(UUID contaId, List<UUID> vendaIds) {
+        if (vendaIds.isEmpty()) {
+            return Map.of();
+        }
+        String marcadores = String.join(", ", Collections.nCopies(vendaIds.size(), "?"));
+        List<Object> parametros = new ArrayList<>();
+        parametros.add(contaId);
+        parametros.addAll(vendaIds);
+        Map<UUID, List<ItemLinha>> itens = new HashMap<>();
+        RowCallbackHandler agrupar = rs -> itens.computeIfAbsent(uuid(rs, "venda_id"), id -> new ArrayList<>())
+                .add(new ItemLinha(uuid(rs, "id"), uuid(rs, "produto_id"), rs.getString("nome_snapshot"),
+                        rs.getString("diferenciador_snapshot"), rs.getBigDecimal("quantidade"),
+                        rs.getBigDecimal("preco_unitario_snapshot"), rs.getBigDecimal("custo_unitario_snapshot")));
+        jdbcTemplate.query("""
+                select i.venda_id, i.id, i.produto_id, i.nome_snapshot, i.diferenciador_snapshot,
+                       i.quantidade, i.preco_unitario_snapshot, i.custo_unitario_snapshot
+                from itens_venda i
+                join vendas v on v.id = i.venda_id
+                join produtos p on p.id = i.produto_id and p.conta_id = v.conta_id
+                where v.conta_id = ? and v.id in (%s)
+                order by i.venda_id, i.id asc
+                """.formatted(marcadores), agrupar, parametros.toArray());
+        return itens;
+    }
+
     private FiltroSql montarFiltro(UUID contaId, ConsultaVendasFiltro filtro) {
         StringBuilder sql = new StringBuilder("where v.conta_id = ?");
         List<Object> parametros = new ArrayList<>();
@@ -169,7 +200,8 @@ public class ConsultaVendasRepository {
     /** guarda os dados da venda usados no resumo da lista. */
     public record VendaResumoLinha(UUID id, LocalDate dataOcorrencia, LocalTime horaOcorrencia,
                                    String fusoOcorrencia, BigDecimal valor, String origem,
-                                   String situacao, boolean detalhada) { }
+                                   String situacao, boolean detalhada,
+                                   String formaPagamentoInformada) { }
 
     /** guarda os dados da venda usados na resposta de detalhe. */
     public record VendaDetalheLinha(UUID id, LocalDate dataOcorrencia, LocalTime horaOcorrencia,

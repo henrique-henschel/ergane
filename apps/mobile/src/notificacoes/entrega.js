@@ -25,7 +25,10 @@ export function criarEntregaNotificacoes({ disponivel, prepararCanal, consultarP
       if (!permissao.granted) return 'bloqueada';
       await agendar({
         identifier: identificador,
-        content: { title: modelo.titulo, body: modelo.corpo, sound: false },
+        content: {
+          title: modelo.titulo, body: modelo.corpo, sound: modelo.canal.teste ? 'default' : false,
+          ...(modelo.canal.teste && { data: { testeDesenvolvedor: true } }),
+        },
         trigger: { channelId: modelo.canal.id },
       });
       return 'publicada';
@@ -49,6 +52,7 @@ export function criarEntregaNotificacoes({ disponivel, prepararCanal, consultarP
       }
     },
     publicarAviso: (id) => publicar('aviso', id, { solicitar: true }),
+    publicarTeste: (id) => publicar('teste', id, { solicitar: true }),
     notificarVendaOfflineSincronizada: ({ operacaoId, vendaId } = {}) => (
       typeof vendaId === 'string' && vendaId.trim()
         ? publicar('vendaOfflineSincronizada', operacaoId) : Promise.resolve('invalida')

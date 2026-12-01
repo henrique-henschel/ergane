@@ -43,6 +43,7 @@ function Rotas({ fontePronta }) {
         <Stack.Protected guard={estado === 'autorizado'}>
           <Stack.Screen name="(negocio)" />
           <Stack.Screen name="ajustes" />
+          <Stack.Screen name="desenvolvedor" />
           <Stack.Screen name="trocar-negocio" />
         </Stack.Protected>
       </Stack>

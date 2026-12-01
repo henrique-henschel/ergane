@@ -19,6 +19,7 @@ public record EncomendaResponse(
         LocalDate entregaPrevista,
         String situacao,
         UUID vendaGeradaId,
+        Long versao,
         List<ItemEncomendaResponse> itens,
         Instant criadaEm
 ) {
@@ -35,6 +36,7 @@ public record EncomendaResponse(
                 encomenda.getEntregaPrevista(),
                 encomenda.getSituacao().name(),
                 encomenda.getVendaGeradaId(),
+                encomenda.getVersao(),
                 encomenda.getItens().stream().map(ItemEncomendaResponse::de).toList(),
                 encomenda.getCriadaEm()
         );

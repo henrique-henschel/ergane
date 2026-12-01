@@ -80,6 +80,36 @@ public class Encomenda {
         }
     }
 
+    /** UC16: atualiza os dados acordados da encomenda enquanto ainda estiver editável. */
+    public void editar(String referenciaPedido, String contatoOpcional, String descricao,
+                       BigDecimal totalCombinado, LocalDate entregaPrevista, List<ItemEncomenda> novosItens) {
+        this.referenciaPedido = referenciaPedido;
+        this.contatoOpcional = contatoOpcional;
+        this.descricao = descricao;
+        this.totalCombinado = totalCombinado;
+        this.entregaPrevista = entregaPrevista;
+        this.itens.clear();
+        if (novosItens != null) {
+            this.itens.addAll(novosItens);
+        }
+    }
+
+    /** UC17: altera o estado operacional do andamento da encomenda. */
+    public void alterarSituacao(SituacaoEncomenda novaSituacao) {
+        this.situacao = novaSituacao;
+    }
+
+    /** UC18: marca a encomenda como entregue e vincula a venda gerada. */
+    public void concluir(UUID vendaGeradaId) {
+        this.situacao = SituacaoEncomenda.ENTREGUE;
+        this.vendaGeradaId = vendaGeradaId;
+    }
+
+    /** UC19: cancela a encomenda preservando histórico e sinais. */
+    public void cancelar() {
+        this.situacao = SituacaoEncomenda.CANCELADA;
+    }
+
     public UUID getId() {
         return id;
     }

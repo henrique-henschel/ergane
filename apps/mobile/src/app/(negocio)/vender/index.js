@@ -20,7 +20,7 @@ export default function RotaVender() {
       onRemoverProduto={negocio.removerProduto}
       onAlterarQuantidade={negocio.alterarQuantidade}
       onRevisarVenda={() => router.push('/vender/revisar')}
-      onVoltar={() => router.dismissTo('/produtos')}
+      onVoltar={() => router.canGoBack() ? router.back() : router.replace('/inicio')}
     />
   );
 }

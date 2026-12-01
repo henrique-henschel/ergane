@@ -10,6 +10,7 @@ const acoes = {
 export default function CabecalhoVenda({
     titulo,
     onVoltar,
+    voltarDesabilitado = false,
     acaoDireita,
     onAcaoDireita,
     alinhamento = 'centro',
@@ -22,9 +23,11 @@ export default function CabecalhoVenda({
             <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel="Voltar"
+                accessibilityState={{ disabled: voltarDesabilitado }}
                 hitSlop={2}
-                style={[styles.botao, { backgroundColor: tema.superficie }]}
+                style={[styles.botao, { backgroundColor: tema.superficie }, voltarDesabilitado && styles.desabilitado]}
                 onPress={onVoltar}
+                disabled={voltarDesabilitado}
             >
                 <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
                     <Path
@@ -75,6 +78,7 @@ export default function CabecalhoVenda({
 }
 
 const styles = StyleSheet.create({
+    desabilitado: { opacity: 0.45 },
     container: {
         minHeight: medida.cabecalho,
         flexDirection: 'row',
