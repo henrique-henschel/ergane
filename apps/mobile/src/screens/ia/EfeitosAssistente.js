@@ -23,7 +23,7 @@ function BorderBeam({ largura, altura }) {
 
   useEffect(() => {
     progresso.setValue(0);
-    if (reduzir || perimetro <= 0) return undefined;
+    if (reduzir || Platform.OS === 'web' || perimetro <= 0) return undefined;
     const ciclo = Animated.loop(Animated.timing(progresso, {
       toValue: 1, duration: 5800, easing: Easing.linear, useNativeDriver: false, isInteraction: false,
     }));
@@ -36,9 +36,10 @@ function BorderBeam({ largura, altura }) {
   const deslocamento = progresso.interpolate({ inputRange: [0, 1], outputRange: [0, -perimetro] });
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.borda]}>
-      <Svg width={largura} height={altura} accessible={false}>
+      <Svg width={largura} height={altura}
+        accessible={Platform.OS === 'web' ? undefined : false} aria-hidden="true">
         <Path d={caminho} fill="none" stroke={marca.roxo} strokeOpacity={0.64} />
-        {!reduzir && (
+        {!reduzir && Platform.OS !== 'web' && (
           <>
             <CaminhoAnimado d={caminho} fill="none" stroke={marca.roxo} strokeWidth={4}
               strokeOpacity={0.5} strokeLinecap="round" strokeDasharray={[comprimento, perimetro - comprimento]}

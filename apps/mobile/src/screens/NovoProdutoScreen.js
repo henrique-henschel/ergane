@@ -23,7 +23,7 @@ import { ajustarQuantidadeProduto, cadastrarProduto, editarProduto, novaChaveOpe
 import { formatarEntradaData, paraDataApi } from '../utils/data';
 import { formatarEntradaDinheiro, paraDecimalApi } from '../utils/dinheiro';
 import { estadoEstoque, formatarSaldo, paraFormularioProduto } from '../utils/produtoExibicao';
-import { sugerirIcone } from '../utils/produtoIcone';
+import { representacaoDoProduto, sugerirIcone } from '../utils/produtoIcone';
 import { Botao, Campo, Icone } from './acesso/componentes';
 
 const LIMITE_NOME = 60;
@@ -35,6 +35,7 @@ const FORMULARIO_VAZIO = {
   preco: '',
   custo: '',
   categoriaId: null,
+  corCard: null,
   diferenciador: '',
   descricao: '',
   validade: '',
@@ -46,6 +47,7 @@ const CAMPOS_DA_API = {
   precoVenda: 'preco',
   custoUnitario: 'custo',
   categoriaId: 'categoria',
+  corCard: 'corCard',
   diferenciador: 'diferenciador',
   descricao: 'descricao',
   validade: 'validade',
@@ -53,7 +55,7 @@ const CAMPOS_DA_API = {
 
 const CAMPOS_MAIS_DETALHES = ['diferenciador', 'descricao', 'validade'];
 
-export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onVoltar, onProdutoSalvo }) {
+export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onVoltar, onProdutoSalvo, animarEntrada = false }) {
   const editando = Boolean(produtoEmEdicao);
   const { requisitar } = useSessao();
   const tema = useTema();
@@ -141,6 +143,7 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
       diferenciador: formulario.diferenciador.trim() || null,
       descricao: formulario.descricao.trim() || null,
       validade: paraDataApi(formulario.validade),
+      corCard: formulario.corCard,
     };
   }
 
@@ -224,12 +227,14 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
   const diferenciadorExibido = formulario.diferenciador.trim();
   const { palavra } = sugerirIcone(formulario.nome);
   const categoriaNome = categorias.lista.find((item) => item.id === formulario.categoriaId)?.nome ?? null;
+  const representacaoAutomatica = representacaoDoProduto(formulario.nome, categoriaNome, tema);
   const opcoesCategoria = [
     ...categorias.lista.map((categoria) => ({ id: categoria.id, rotulo: categoria.nome })),
     { id: null, rotulo: 'Sem categoria' },
   ];
 
   return (
+    <Entrada style={styles.container} desativada={!animarEntrada}>
     <View style={styles.container}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
@@ -241,7 +246,7 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
           <CabecalhoV4 titulo={editando ? 'Editar produto' : 'Novo produto'} tema={tema} onVoltar={onVoltar} desabilitado={salvando} />
 
           <Entrada style={[styles.previa, { backgroundColor: tema.superficie }]}>
-            <MidiaProduto variante="previa" nome={formulario.nome} categoria={categoriaNome} tamanho={medida.midiaPrevia} />
+            <MidiaProduto variante="previa" nome={formulario.nome} categoria={categoriaNome} corCard={formulario.corCard} tamanho={medida.midiaPrevia} />
             <View style={styles.flexivel}>
               <Text style={[tipo.corpoForte, { color: tema.tinta }]} numberOfLines={2}>
                 {nomeExibido}
@@ -305,6 +310,32 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
                   onChange={(id) => alterar('categoriaId', id)} />
               )}
               {erros.categoria ? <Text style={[tipo.apoioForte, { color: tema.textoErro }]}>{erros.categoria}</Text> : null}
+            </View>
+
+            <View style={styles.grupo}>
+              <Text style={[tipo.apoioForte, { color: tema.tinta }]}>Cor do card</Text>
+              <Text style={[tipo.apoio, { color: tema.tintaFraca }]}>Escolha uma cor ou deixe no automático.</Text>
+              <View accessibilityRole="radiogroup" accessibilityLabel="Cor do card" style={styles.coresCard}>
+                {[
+                  { id: null, rotulo: 'Auto', par: [representacaoAutomatica.fundo, representacaoAutomatica.tinta] },
+                  { id: 'salgados', rotulo: 'Pêssego', par: tema.categoria.salgados },
+                  { id: 'bebidas', rotulo: 'Azul', par: tema.categoria.bebidas },
+                  { id: 'doces', rotulo: 'Lavanda', par: tema.categoria.doces },
+                  { id: 'outros', rotulo: 'Neutra', par: tema.categoria.outros },
+                ].map(({ id, rotulo, par }) => {
+                  const selecionada = formulario.corCard === id;
+                  return (
+                    <Tocavel key={String(id)} accessibilityRole="radio" accessibilityLabel={rotulo}
+                      accessibilityState={{ selected: selecionada }} onPress={() => alterar('corCard', id)}
+                      style={styles.opcaoCor}>
+                      <View style={[styles.amostraCor, { backgroundColor: par[0], borderColor: selecionada ? tema.tinta : tema.linha }]}>
+                        {selecionada ? <Icone nome="check" cor={par[1]} tamanho={medida.icone.pequeno} /> : null}
+                      </View>
+                      <Text numberOfLines={1} style={[tipo.apoio, { color: tema.tintaFraca }]}>{rotulo}</Text>
+                    </Tocavel>
+                  );
+                })}
+              </View>
             </View>
 
             <View style={[styles.cartao, { backgroundColor: tema.superficie }]}>
@@ -384,6 +415,7 @@ export default function NovoProdutoScreen({ produto: produtoEmEdicao = null, onV
         </RodapeFixo>
       </KeyboardAvoidingView>
     </View>
+    </Entrada>
   );
 }
 
@@ -402,6 +434,9 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   linhaValores: { flexDirection: 'row', gap: grade.gutter },
   ajuda: { marginTop: espaco.x2 },
   grupo: { gap: espaco.x2 },
+  coresCard: { flexDirection: 'row', justifyContent: 'space-between', gap: espaco.x1 },
+  opcaoCor: { minWidth: medida.alvoMinimo, minHeight: medida.alvoMinimo, alignItems: 'center', justifyContent: 'center', gap: espaco.x1, flex: 1 },
+  amostraCor: { width: medida.alvoMinimo, height: medida.alvoMinimo, borderRadius: raio.r20, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   cartao: { borderRadius: raio.r28, padding: espaco.x4, gap: espaco.x4 },
   linhaInterruptor: { flexDirection: 'row', alignItems: 'center', gap: espaco.x4, minHeight: medida.alvoMinimo },
   estoque: { gap: espaco.x4 },

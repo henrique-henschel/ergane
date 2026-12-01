@@ -1,7 +1,7 @@
 import { Stack, usePathname } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { marca, temas } from '../../../theme';
+import { marca, movimento, temas } from '../../../theme';
 import { useTema } from '../../ajustes/ProvedorAparencia';
 import { useSessao } from '../../auth/ProvedorSessao';
 import { useMovimentoReduzido } from '../../hooks/useMovimentoReduzido';
@@ -33,6 +33,10 @@ export default function LayoutNegocio() {
             animation: movimentoReduzido ? 'none' : 'default',
             contentStyle: { backgroundColor: tema.fundo },
           }}>
+            <Stack.Screen name="produtos/novo" options={{
+              animation: movimentoReduzido ? 'none' : 'slide_from_bottom',
+              animationDuration: movimento.duracao.sheet,
+            }} />
             <Stack.Screen name="exportar" options={{ presentation: 'transparentModal', animation: 'none',
               contentStyle: { backgroundColor: 'transparent' } }} />
             <Stack.Screen name="conferir/complementar" options={{ presentation: 'transparentModal', animation: 'none',

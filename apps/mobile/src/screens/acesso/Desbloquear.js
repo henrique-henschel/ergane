@@ -31,7 +31,7 @@ export function Desbloquear({ onDesbloquear, onSenha, nomeConta, nomeUsuario, me
         <View style={styles.identidade}>
           <AvatarNegocio nome={nomeConta} grande />
           <Text accessibilityRole="header" style={[tipo.secao, styles.titulo, { color: tema.tinta }]}>
-            {nomeConta || 'Desbloquear o Ergane'}
+            {nomeConta || 'Desbloquear o aplicativo'}
           </Text>
           {nomeUsuario && <Text style={[tipo.corpo, styles.nota, { color: tema.tintaFraca }]}>{nomeUsuario}</Text>}
         </View>

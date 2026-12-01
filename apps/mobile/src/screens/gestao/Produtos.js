@@ -70,7 +70,7 @@ function CatalogoVazio({ onVoltar, onCadastrar, onVenderPorValor, atualizacao })
     <View style={styles.container}>
       <ScrollView refreshControl={atualizacao} showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.vazioConteudo, { paddingBottom: Math.max(bottom, espaco.x6) }]}>
-        <CabecalhoV4 titulo="Produtos" tema={tema} onVoltar={onVoltar} semVoltar={!onVoltar} />
+          <CabecalhoV4 titulo="Estoque" tema={tema} onVoltar={onVoltar} semVoltar={!onVoltar} />
         <Entrada style={styles.ilustracao}>
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.ilustracao}>
             <CartaoIlustracao icone="suco" paleta="bebidas" lado={-1} />
@@ -111,7 +111,6 @@ export default function Produtos({
 
   const { bottom } = useSafeAreaInsets();
   const [busca, setBusca] = useState(filtros.nome);
-  const [selecionandoEstoque, definirSelecionandoEstoque] = useState(false);
   const [categorias, setCategorias] = useState([]);
   const [tentativa, setTentativa] = useState(0);
   const [atualizando, setAtualizando] = useState(false);
@@ -312,10 +311,11 @@ export default function Produtos({
             <Entrada key={produto.id} indice={index}>
               <LinhaV4 tema={tema} divisoria={index > 0} rotulo={produto.nomeExibicao} selo={selo} detalhe={detalhe}
                 larguraLead={medida.midiaLista}
-                lead={<MidiaProduto nome={produto.nomeExibicao} categoria={produto.categoria} tamanho={medida.midiaLista} />}
+                lead={<MidiaProduto nome={produto.nomeExibicao} categoria={produto.categoria} corCard={produto.corCard} tamanho={medida.midiaLista} />}
                 valor={preco === null ? '—' : formatarCentavos(preco)}
-                rotuloAcessivel={`${produto.nomeExibicao}, ${detalhe}, ${preco === null ? 'sem preço' : formatarCentavos(preco)}${selecionandoEstoque ? ', ajustar estoque' : ''}`}
-                onPress={() => onSelecionarProduto?.(produto, selecionandoEstoque)} />
+                onPress={() => onSelecionarProduto?.(produto)}
+                rotuloAcessivel={`${produto.nomeExibicao}, ${detalhe}, ${preco === null ? 'sem preço' : formatarCentavos(preco)}`}
+                />
             </Entrada>
           );
         })}
@@ -335,16 +335,12 @@ export default function Produtos({
         <View style={styles.cabecalho}>
           <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}
             style={[tipo.titulo, styles.flexivel, { color: tema.tinta }]}>
-            Produtos
+            Estoque
           </Text>
-          <Botao icone="plus" tamanho="medio" ajustado onPress={onNovoProduto}>Novo produto</Botao>
         </View>
 
         <View style={styles.acoes}>
           <Pilula icone="tag" onPress={onAbrirCategorias}>Categorias</Pilula>
-          <Pilula icone="box" ativa={selecionandoEstoque} onPress={() => definirSelecionandoEstoque((atual) => !atual)}>
-            Ajustar estoque
-          </Pilula>
         </View>
 
         <View style={[styles.busca, { backgroundColor: tema.superficie }]}>
@@ -372,13 +368,8 @@ export default function Produtos({
             opcoes={chips.map(({ id, rotulo }) => ({ id, rotulo }))} />
         </View>
 
-        {selecionandoEstoque && (
-          <View style={styles.instrucao}>
-            <NotaV4 tema={tema} icone="box" cor={tema.sucesso}>Toque no produto que deseja ajustar.</NotaV4>
-          </View>
-        )}
-
         <TituloSecao
+          style={styles.tituloLista}
           titulo={`${lista.totalRegistros} ${lista.totalRegistros === 1 ? 'produto' : 'produtos'}`}
           acao={rotuloOrdenacao}
           onAcao={alternarOrdenacao}
@@ -401,7 +392,7 @@ export default function Produtos({
         )}
       </ScrollView>
 
-      <BarraNavegacao abaAtiva="produtos" aplicarAreaSegura={false} />
+      <BarraNavegacao abaAtiva="produtos" aplicarAreaSegura={false} aoAdicionarProduto={onNovoProduto} />
     </View>
   );
 }
@@ -413,7 +404,7 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   centro: { textAlign: 'center' },
   conteudo: { paddingHorizontal: grade.margem },
   cabecalho: { flexDirection: 'row', alignItems: 'center', gap: espaco.x2, minHeight: medida.cabecalho },
-  acoes: { flexDirection: 'row', gap: grade.gutter, marginTop: espaco.x4 },
+  acoes: { flexDirection: 'row', marginTop: espaco.x4 },
   pilula: {
     flex: 1, minHeight: medida.pilulaPequena, borderRadius: medida.pilulaPequena / 2, paddingHorizontal: medida.pilulaPadding,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espaco.x2,
@@ -425,10 +416,10 @@ const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
   buscaInput: { flex: 1, minWidth: 0, paddingVertical: espaco.x3 },
   limpar: { width: medida.alvoMinimo, height: medida.alvoMinimo, alignItems: 'center', justifyContent: 'center', marginRight: -espaco.x3 },
   chips: { marginTop: espaco.x4 },
-  instrucao: { marginTop: espaco.x4 },
+  tituloLista: { marginBottom: 0 },
   filtroEstoque: {
     flexDirection: 'row', alignItems: 'center', gap: espaco.x1, alignSelf: 'flex-start',
-    minHeight: medida.alvoMinimo, marginTop: -grade.secaoConteudo, marginBottom: espaco.x2,
+    minHeight: medida.alvoMinimo, marginBottom: grade.secaoConteudo,
   },
   estado: { gap: espaco.x3 },
   carregarMais: { alignItems: 'center', marginTop: espaco.x4, gap: espaco.x2 },

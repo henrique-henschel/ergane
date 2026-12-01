@@ -24,19 +24,16 @@ export function CardProduto({ produto, largura, quantidade = 0, selo, onAdiciona
   const noCarrinho = quantidade > 0;
 
   return (
-    <Tocavel
-      accessibilityRole="button"
-      accessibilityLabel={`${produto.nome}, ${semPreco ? 'preço indisponível' : formatarCentavos(produto.precoCentavos)}${noCarrinho ? `, ${quantidade} no carrinho` : ''}`}
-      accessibilityState={{ disabled: esgotado || semPreco }}
-      disabled={esgotado || semPreco}
-      haptico
-      onPress={onPress ?? onAdicionar}
-      style={[styles.card, {
+    <View style={[styles.card, {
         width: largura, backgroundColor: tema.superficie,
         boxShadow: noCarrinho ? `inset 0 0 0 ${medida.bordaSelecao}px ${tema.tinta}` : undefined,
       }]}
     >
-      <MidiaProduto variante="card" nome={produto.nome} categoria={produto.categoria} tamanho={ladoMidia} esgotado={esgotado}>
+      <Tocavel accessibilityRole="button"
+        accessibilityLabel={`${produto.nome}, ${semPreco ? 'preço indisponível' : formatarCentavos(produto.precoCentavos)}${noCarrinho ? `, ${quantidade} no carrinho` : ''}`}
+        accessibilityState={{ disabled: esgotado || semPreco }} disabled={esgotado || semPreco} haptico
+        onPress={onPress ?? onAdicionar} style={styles.conteudo}>
+      <MidiaProduto variante="card" nome={produto.nome} categoria={produto.categoria} corCard={produto.corCard} tamanho={ladoMidia} esgotado={esgotado}>
         {selo && (
           <View style={styles.selo}>
             <Selo grande texto={selo.texto}
@@ -48,6 +45,7 @@ export function CardProduto({ produto, largura, quantidade = 0, selo, onAdiciona
       <Text numberOfLines={1} style={[tipo.corpo, numero, styles.preco, { color: tema.tintaSuave }]}>
         {semPreco ? 'Preço indisponível' : formatarCentavos(produto.precoCentavos)}
       </Text>
+      </Tocavel>
 
       {noCarrinho ? (
         <Animated.View {...transicoes} style={[styles.stepper, { top: topoAcao }]}>
@@ -61,14 +59,15 @@ export function CardProduto({ produto, largura, quantidade = 0, selo, onAdiciona
           </Tocavel>
         </Animated.View>
       )}
-    </Tocavel>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: { borderRadius: medida.cardProduto.raio, padding: medida.cardProduto.padding },
+  conteudo: { borderRadius: medida.cardProduto.raio },
   selo: { position: 'absolute', left: espaco.x2, top: espaco.x2 },
-  nome: { marginTop: espaco.x3, marginHorizontal: espaco.x2, height: medida.cardProduto.nomeAltura, lineHeight: medida.cardProduto.nomeLinha },
+  nome: { marginTop: espaco.x3, marginHorizontal: espaco.x2, minHeight: medida.cardProduto.nomeAltura },
   preco: { marginTop: espaco.x1, marginHorizontal: espaco.x2, marginBottom: espaco.x1 },
   adicionar: { position: 'absolute', right: espaco.x4 },
   botaoAdicionar: {

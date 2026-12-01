@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Pattern;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -40,5 +41,8 @@ public record EditarProdutoRequest(
     LocalDate validade,
 
     @NotNull(message = "Erro! Informe a versão do produto.")
-    Long versao
+    Long versao,
+
+    @Pattern(regexp = "salgados|bebidas|doces|outros", message = "Erro! Escolha uma cor válida para o card.")
+    String corCard
 ) {}

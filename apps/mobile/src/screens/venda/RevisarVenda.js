@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
 import * as SecureStore from 'expo-secure-store';
-import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { espaco, grade, medida, numero, raio, tipo } from '../../../theme';
@@ -98,6 +98,7 @@ export default function RevisarVenda({
   const transicoes = useTransicoes();
   const [posicao, setPosicao] = useState({ estado: 'inicial' });
   const [cartaoAberto, setCartaoAberto] = useState(() => String(formaPagamento ?? '').startsWith('CARTAO'));
+  const [parcelasCredito, setParcelasCredito] = useState(1);
   const [outroValor, setOutroValor] = useState(false);
   const capturaAtual = useRef(null);
   useEffect(() => () => { capturaAtual.current = null; }, []);
@@ -145,6 +146,12 @@ export default function RevisarVenda({
     onConfirmarVenda(posicao.localizacao);
   }
 
+  function registrarPagamentoImediato() {
+    if (bloqueiaConfirmacao) return;
+    if (capturaAtual.current) removerLocalizacao();
+    onConfirmarVenda(posicao.localizacao);
+  }
+
   function escolherRecebimento(id) {
     setCartaoAberto(id === 'CARTAO');
     setOutroValor(false);
@@ -152,6 +159,7 @@ export default function RevisarVenda({
       if (!String(formaPagamento ?? '').startsWith('CARTAO')) onFormaPagamento(null);
     } else {
       onFormaPagamento(id === 'DEPOIS' ? null : id);
+      if (id === 'PIX') registrarPagamentoImediato();
     }
     if (id !== 'DINHEIRO') onValorEntregue('');
   }
@@ -175,10 +183,10 @@ export default function RevisarVenda({
       onVoltar={onVoltar}
       cabecalhoDesabilitado={bloqueiaEdicao}
       gap={0}
-      rodape={(
+      rodape={opcaoSelecionada === 'DEPOIS' ? (
         <Botao carregando={processando} desabilitado={bloqueiaConfirmacao} haptico="sucesso" onPress={confirmar}
           rotulo={rotuloConfirmar}>{rotuloConfirmar}</Botao>
-      )}
+      ) : null}
     >
       {mensagem && (
         <View style={styles.mensagem}>
@@ -233,8 +241,45 @@ export default function RevisarVenda({
       {opcaoSelecionada === 'CARTAO' && (
         <Animated.View {...transicoes} style={[styles.cartaoRecebimento, { backgroundColor: tema.superficie }]}>
           <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>Tipo de cartão</Text>
-          <FileiraChips segmentado rotulo="Tipo de cartão" valor={formaPagamento} onChange={onFormaPagamento}
+          <FileiraChips segmentado rotulo="Tipo de cartão" valor={formaPagamento} onChange={(id) => {
+            onFormaPagamento(id);
+            if (id === 'CARTAO_DEBITO') registrarPagamentoImediato();
+          }}
             opcoes={opcoesCartao.map((opcao) => ({ ...opcao, desabilitado: bloqueiaEdicao }))} tema={tema} />
+          {formaPagamento === 'CARTAO_CREDITO' && (
+            <View style={styles.parcelas}>
+              <View style={styles.resumoParcelas}>
+                <View style={[styles.caixaParcela, { backgroundColor: tema.fundo }]}>
+                  <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>Parcelas</Text>
+                  <Text style={[tipo.secao, { color: tema.tinta }]}>{parcelasCredito}×</Text>
+                </View>
+                <View style={styles.valorParcela}>
+                  <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>Valor por parcela</Text>
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={[tipo.corpoForte, numero, { color: tema.tinta }]}>
+                    {formatarCentavos(Math.ceil(totalCentavos / parcelasCredito))}
+                  </Text>
+                </View>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="radiogroup"
+                accessibilityLabel="Quantidade de parcelas no crédito" contentContainerStyle={styles.carrosselParcelas}>
+                {Array.from({ length: 12 }, (_, indice) => indice + 1).map((quantidade) => {
+                  const selecionada = parcelasCredito === quantidade;
+                  return (
+                    <Tocavel key={quantidade} accessibilityRole="radio"
+                      accessibilityState={{ checked: selecionada, disabled: bloqueiaEdicao }}
+                      disabled={bloqueiaEdicao} haptico onPress={() => {
+                        setParcelasCredito(quantidade);
+                        registrarPagamentoImediato();
+                      }}
+                      style={[styles.opcaoCarrossel, { backgroundColor: selecionada ? tema.selecao : tema.fundo }]}>
+                      <Text style={[tipo.corpoForte, { color: selecionada ? tema.selecaoTexto : tema.tinta }]}>{quantidade}</Text>
+                    </Tocavel>
+                  );
+                })}
+              </ScrollView>
+              <Text style={[tipo.apoio, { color: tema.tintaFraca }]}>A escolha ainda não é salva no registro da venda.</Text>
+            </View>
+          )}
         </Animated.View>
       )}
 
@@ -258,11 +303,16 @@ export default function RevisarVenda({
               if (id === 'EXATO') onValorEntregue(centavosParaEntrada(totalCentavos));
               else if (id === 'OUTRO') onValorEntregue('');
               else onValorEntregue(centavosParaEntrada(id));
+              if (id !== 'OUTRO') registrarPagamentoImediato();
             }} />
           {entregueSelecionado === 'OUTRO' && (
             <Campo rotulo="Valor entregue" prefixo="R$" keyboardType="number-pad" placeholder="0,00" fundo={tema.fundo}
               value={valorEntregue} editable={!bloqueiaEdicao} maxLength={17} autoFocus
-              onChangeText={(texto) => onValorEntregue(formatarEntradaDinheiro(texto))} />
+              onChangeText={(texto) => {
+                const valor = formatarEntradaDinheiro(texto);
+                onValorEntregue(valor);
+                if (Number(valor.replace(/\D/g, '')) >= totalCentavos) registrarPagamentoImediato();
+              }} />
           )}
           {valorEntregue ? (
             <View accessible accessibilityLiveRegion="polite"
@@ -312,6 +362,15 @@ const useEstilos = criarUseEstilos(() => StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', gap: espaco.x2, paddingHorizontal: espaco.x1,
   },
   cartaoRecebimento: { marginTop: espaco.x4, borderRadius: raio.r28, padding: espaco.x4 + espaco.x1, gap: espaco.x3 },
+  parcelas: { gap: espaco.x2 },
+  resumoParcelas: { flexDirection: 'row', alignItems: 'stretch', gap: espaco.x3 },
+  caixaParcela: { minWidth: espaco.x10 * 3, borderRadius: raio.r20, padding: espaco.x4, justifyContent: 'center', gap: espaco.x1 },
+  valorParcela: { flex: 1, minWidth: 0, justifyContent: 'center', gap: espaco.x1 },
+  carrosselParcelas: { gap: espaco.x2, paddingVertical: espaco.x1 },
+  opcaoCarrossel: {
+    minWidth: medida.alvoMinimo, minHeight: medida.alvoMinimo, borderRadius: raio.pilula,
+    alignItems: 'center', justifyContent: 'center',
+  },
   troco: {
     borderRadius: raio.r20, paddingHorizontal: espaco.x4, paddingVertical: espaco.x3,
     flexDirection: 'row', alignItems: 'center', gap: espaco.x2,

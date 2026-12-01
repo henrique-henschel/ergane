@@ -14,6 +14,7 @@ export function paraProdutoDasTelas(produto, nomeCategoria = null) {
   const quantidade = produto.quantidade || { situacao: 'SEM_ACOMPANHAMENTO' };
   return {
     id: produto.id,
+    corCard: produto.corCard || null,
     nome: produto.nome,
     diferenciador: produto.diferenciador || null,
     nomeExibicao: produto.diferenciador ? `${produto.nome} · ${produto.diferenciador}` : produto.nome,
@@ -46,6 +47,7 @@ function dinheiroParaFormulario(valor) {
 export function paraFormularioProduto(produto) {
   return {
     nome: produto.nome ?? '',
+    corCard: produto.corCard ?? null,
     preco: dinheiroParaFormulario(produto.preco),
     custo: dinheiroParaFormulario(produto.custo),
     categoriaId: produto.categoriaId ?? null,

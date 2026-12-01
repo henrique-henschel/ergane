@@ -137,7 +137,7 @@ export default function Assistente() {
                   <Icone nome="spark" cor={tema.tinta} tamanho={medida.icone.pequeno} traco={medida.traco.produto} />
                 </LinearGradient>
                 <Text style={[tipo.secao, { color: tema.tinta }]}>Thiago</Text>
-                <Text style={[tipo.apoio, { color: tema.tintaFraca }]}>· assistente da Ergane</Text>
+                <Text style={[tipo.apoio, { color: tema.tintaFraca }]}>· assistente</Text>
               </View>
               <View style={styles.linhaSugestoes}>
                 {SUGESTOES.map((sugestao, indice) => (

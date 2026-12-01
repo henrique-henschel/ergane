@@ -18,11 +18,11 @@ const PROPORCAO = {
  * `variante`: lista (40–48) · previa (96) · card (lado do card) · hero (largura total).
  */
 export function MidiaProduto({
-  nome, categoria, variante = 'lista', tamanho = medida.midiaLista, altura, esgotado = false, tema: temaProp, children, style,
+  nome, categoria, corCard, variante = 'lista', tamanho = medida.midiaLista, altura, esgotado = false, tema: temaProp, children, style,
 }) {
   const temaAtivo = useTema();
   const tema = temaProp ?? temaAtivo;
-  const rep = representacaoDoProduto(nome, categoria, tema);
+  const rep = representacaoDoProduto(nome, categoria, tema, corCard);
   const largura = tamanho;
   const alto = altura ?? tamanho;
   const lado = Math.min(largura, alto);

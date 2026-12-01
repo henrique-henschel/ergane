@@ -58,7 +58,8 @@ export function Icone({ nome, cor, tamanho = medida.icone.padrao, traco = medida
   const caminho = ICONES_UI[nome] ?? ICONES_PRODUTO[nome];
   if (!caminho) return null;
   return (
-    <Svg width={tamanho} height={tamanho} viewBox="0 0 24 24" accessible={false} pointerEvents="none">
+    <Svg width={tamanho} height={tamanho} viewBox="0 0 24 24"
+      accessible={Platform.OS === 'web' ? undefined : false} aria-hidden="true" pointerEvents="none">
       <Path
         d={caminho}
         fill="none"

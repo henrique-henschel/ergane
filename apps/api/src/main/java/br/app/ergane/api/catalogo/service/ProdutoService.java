@@ -239,7 +239,7 @@ public class ProdutoService {
         }
         validarNomeDisponivel(contaId, nome, diferenciador);
 
-        Produto produto = produtoRepository.save(new Produto(contaId, dados.categoriaId(), nome, diferenciador,
+        Produto produto = produtoRepository.save(new Produto(contaId, dados.categoriaId(), dados.corCard(), nome, diferenciador,
                 textoOpcional(dados.descricao()), dados.precoVenda(), dados.custoUnitario(), dados.validade(),
                 autorId));
         operacoes.registrarConclusao(TipoOperacao.CADASTRAR_PRODUTO, chaveOperacao, hash, produto.getId());
@@ -271,7 +271,7 @@ public class ProdutoService {
             throw nomeIndisponivel(diferenciador);
         }
 
-        produto.editar(dados.categoriaId(), nome, diferenciador, textoOpcional(dados.descricao()),
+        produto.editar(dados.categoriaId(), dados.corCard(), nome, diferenciador, textoOpcional(dados.descricao()),
                 dados.precoVenda(), dados.custoUnitario(), dados.validade());
         // Grava já para a resposta trazer a nova versão; corrida simultânea cai no lock otimista (409)
         produtoRepository.flush();

@@ -55,8 +55,8 @@ export default function Vender({
   const styles = useEstilos();
   const reduzir = useMovimentoReduzido();
   const { width } = useWindowDimensions();
-  const { bottom } = useSafeAreaInsets();
-  const larguraCard = grade.duasColunas(width);
+  const { bottom, left, right } = useSafeAreaInsets();
+  const larguraCard = grade.duasColunas(width - left - right);
   const [categorias, setCategorias] = useState([]);
   const [lista, setLista] = useState({ registros: [], carregando: true });
   const [recarga, setRecarga] = useState(0);
@@ -236,7 +236,9 @@ export default function Vender({
         renderItem={renderizarProduto}
         numColumns={2}
         columnWrapperStyle={styles.linhaProdutos}
-        contentContainerStyle={[styles.conteudo, { paddingBottom: Math.max(bottom, espaco.x6) + medida.botao + espaco.x10 }]}
+        contentContainerStyle={[styles.conteudo, {
+          paddingBottom: Math.max(bottom, espaco.x6) + (carrinhoVazio ? 0 : medida.botao + espaco.x10),
+        }]}
         ListHeaderComponent={renderizarCabecalho()}
         ListEmptyComponent={renderizarListaVazia}
         ListFooterComponent={renderizarRodapeLista()}

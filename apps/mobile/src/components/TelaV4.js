@@ -248,7 +248,7 @@ export function LinhaV4({
     <View style={styles.leadSolto}><Icone nome={icone} cor={tema.tinta} /></View>
   ) : <LeadIcone icone={icone} cor={risco ? tema.erro : cor} tema={tema} />)
     : avatar ? <Avatar nome={avatar.nome} destaque={avatar.destaque} tema={tema} />
-      : produto ? <MidiaProduto nome={produto.nome} categoria={produto.categoria} tamanho={medida.lead} tema={tema} /> : null);
+      : produto ? <MidiaProduto nome={produto.nome} categoria={produto.categoria} corCard={produto.corCard} tamanho={medida.lead} tema={tema} /> : null);
   const conteudo = (
     <>
       {lead}

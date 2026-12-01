@@ -56,9 +56,10 @@ function Metrica({ rotulo, valor, unidade, rodape, alerta, onPress, rotuloAcessi
     <>
       <Text numberOfLines={1} style={[tipo.apoio, { color: tema.tintaSuave }]}>{rotulo}</Text>
       {carregando ? <Esqueleto altura={tipo.titulo.lineHeight} largura="60%" arredondado={raio.r12} style={styles.metricaValor} /> : (
-        <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={styles.metricaValor}>
-          <Text style={[tipo.titulo, numero, { color: corValor }]}>{valor}</Text>
-          {unidade ? <Text style={[tipo.corpoForte, { color: corValor }]}> {unidade}</Text> : null}
+        <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}
+          style={[tipo.titulo, numero, styles.metricaValor, { color: corValor }]}>
+          {valor}
+          {unidade ? <Text style={tipo.corpoForte}> {unidade}</Text> : null}
         </Text>
       )}
       {rodape ? <Text numberOfLines={2} style={[tipo.apoioForte, { color: onPress ? tema.link : tema.tintaFraca }]}>{rodape}</Text> : null}
@@ -76,7 +77,7 @@ export default function DetalhesProdutos({ produto: produtoInicial, iniciarAjust
   const tema = useTema();
   const styles = useEstilos();
   const { width } = useWindowDimensions();
-  const { bottom } = useSafeAreaInsets();
+  const { bottom, left, right } = useSafeAreaInsets();
 
   const [produto, setProduto] = useState(produtoInicial);
   const [carregando, setCarregando] = useState(true);
@@ -203,8 +204,8 @@ export default function DetalhesProdutos({ produto: produtoInicial, iniciarAjust
         ) : null}
 
         <Entrada style={styles.bloco}>
-          <MidiaProduto variante="hero" nome={produto.nomeExibicao} categoria={produto.categoria}
-            tamanho={width - grade.margem * 2} altura={medida.midiaHero} esgotado={estoque.tipo === 'semEstoque'}>
+          <MidiaProduto variante="hero" nome={produto.nomeExibicao} categoria={produto.categoria} corCard={produto.corCard}
+            tamanho={width - left - right - grade.margem * 2} altura={medida.midiaHero} esgotado={estoque.tipo === 'semEstoque'}>
             <View style={styles.seloHero}>
               <Selo grande texto={carregando ? 'Atualizando…' : seloHero}
                 cor={[tema.superficie, estoqueEmAlerta ? tema.textoErro : tema.tinta]} />

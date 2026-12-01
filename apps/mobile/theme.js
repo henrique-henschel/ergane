@@ -49,7 +49,7 @@ export const medida = {
   nav: { altura: 64, item: 52, lateral: 24, icone: 20, padding: 6 },
   cardProduto: {
     padding: 8, raio: 28, midiaRaio: 20, iconeMidia: 56, marcaDagua: 104, botaoAdd: 44, botaoAddTopo: 103,
-    nomeAltura: 40, nomeLinha: 20, seloAltura: 28, seloRaio: 14, marcaDaguaGiro: '-12deg', marcaDaguaRecuo: { direita: -16, base: -20 },
+    nomeAltura: tipo.corpoForte.lineHeight * 2, seloAltura: 28, seloRaio: 14, marcaDaguaGiro: '-12deg', marcaDaguaRecuo: { direita: -16, base: -20 },
   },
   midiaLista: 48, midiaHero: 200, midiaPrevia: 96,
   stepper: { altura: 44, botao: 44, grande: 56 },
