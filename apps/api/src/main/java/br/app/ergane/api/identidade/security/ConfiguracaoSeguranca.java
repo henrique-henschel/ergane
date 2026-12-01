@@ -56,7 +56,8 @@ public class ConfiguracaoSeguranca {
     }
 
     private void configurarStateless(HttpSecurity http) throws Exception {
-        // Origens liberadas vêm do bean corsConfigurationSource (CorsLocal): só no ambiente local
+        // Origens liberadas vêm do bean corsConfigurationSource (ConfiguracaoCors). O CorsFilter roda antes
+        // da autenticação e responde o preflight OPTIONS de origens permitidas sem exigir JWT.
         http.cors(Customizer.withDefaults())
                 .sessionManagement(sessao -> sessao.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .securityContext(contexto -> contexto.securityContextRepository(new NullSecurityContextRepository()))
