@@ -57,20 +57,28 @@ public class ConfiguracaoCors {
     }
 
     static List<String> origensConfiguradas(String configuradas) {
+        return origensConfiguradas(configuradas, "ergane.cors.origens");
+    }
+
+    /**
+     * Valida uma lista de origens exatas separadas por vírgula (HTTPS, ou HTTP somente em loopback, sem curingas).
+     * Compartilhado com o WebSocket da IA para que ambos sigam a mesma política de origens.
+     */
+    public static List<String> origensConfiguradas(String configuradas, String propriedade) {
         return Arrays.stream(configuradas.split(","))
                 .map(String::strip)
                 .filter(origem -> !origem.isEmpty())
-                .map(ConfiguracaoCors::validar)
+                .map(origem -> validar(origem, propriedade))
                 .distinct()
                 .toList();
     }
 
-    private static String validar(String origem) {
+    private static String validar(String origem, String propriedade) {
         URI uri;
         try {
             uri = URI.create(origem);
         } catch (IllegalArgumentException ex) {
-            throw invalida(origem);
+            throw invalida(origem, propriedade);
         }
         boolean semExtras = uri.getHost() != null && uri.getRawUserInfo() == null
                 && (uri.getRawPath() == null || uri.getRawPath().isEmpty())
@@ -78,13 +86,13 @@ public class ConfiguracaoCors {
         boolean esquemaAceito = "https".equals(uri.getScheme())
                 || ("http".equals(uri.getScheme()) && uri.getHost() != null && HOSTS_LOOPBACK.contains(uri.getHost()));
         if (origem.contains("*") || !semExtras || !esquemaAceito) {
-            throw invalida(origem);
+            throw invalida(origem, propriedade);
         }
         return origem;
     }
 
-    private static IllegalArgumentException invalida(String origem) {
-        return new IllegalArgumentException("Origem CORS inválida em ergane.cors.origens: \"" + origem
+    private static IllegalArgumentException invalida(String origem, String propriedade) {
+        return new IllegalArgumentException("Origem inválida em " + propriedade + ": \"" + origem
                 + "\". Use origens exatas (esquema://host[:porta]), HTTPS fora de localhost e sem curingas.");
     }
 
