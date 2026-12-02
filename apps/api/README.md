@@ -78,25 +78,15 @@ Ao subir, o Flyway cria ou atualiza as tabelas sozinho. Não é preciso rodar ne
 
 Abrindo http://localhost:8080 no navegador aparece uma página de erro 404 ("Whitelabel Error Page"). Isso é normal: significa que a API está respondendo, só não existe nada na raiz.
 
-## Login e dados de demonstração (desenvolvimento)
+## Login em desenvolvimento
 
-No perfil `local` com o banco em `localhost`, não é preciso configurar nada:
-
-- **Chaves JWT:** um par temporário é gerado na memória a cada subida (log: `chaves JWT temporárias geradas`). Tokens de acesso emitidos antes de reiniciar a API deixam de valer: basta fazer login de novo (ou renovar com o `refreshToken`).
-- **Usuário de demonstração:** criado na primeira subida, com a conta "Lanchonete Demo" e as categorias Salgados, Bebidas e Doces.
-
-| | |
-|---|---|
-| Email | `demo@ergane.local` |
-| Senha | `ergane-demo-123` |
-
-Os valores ficam em `application-local.properties` (`ergane.demo.*`). Essas facilidades **não** são ativadas fora do perfil `local` nem com banco remoto.
+No perfil `local` com banco em `localhost`, a API gera um par temporário de chaves JWT a cada inicialização caso as chaves estejam ausentes. Após reiniciar a API, faça login novamente ou renove o acesso com o `refreshToken`.
 
 ## Swagger
 
 Inicie a API com `SPRING_PROFILES_ACTIVE=local` e acesse o [Swagger UI](http://localhost:8080/swagger-ui.html) pelo loopback. A especificação OpenAPI também está disponível em [JSON](http://localhost:8080/v3/api-docs) e [YAML](http://localhost:8080/v3/api-docs.yaml). Para staging, consulte o [guia do Swagger privado](../../docs/swagger-privado.md).
 
-Para testar rotas protegidas, execute `POST /api/sessoes` com o usuário de demonstração, copie o `accessToken` e cole o valor em **Authorize**. As rotas de categorias e produtos exigem que uma conta tenha sido selecionada na sessão (`PUT /api/sessoes/atual/conta`).
+Para testar rotas protegidas, crie uma conta pelo app ou pelo endpoint de cadastro. Execute `POST /api/sessoes` com o usuário cadastrado, copie o `accessToken` e cole o valor em **Authorize**. As rotas de categorias e produtos exigem que uma conta tenha sido selecionada na sessão (`PUT /api/sessoes/atual/conta`).
 
 ## Chaves JWT em staging e produção
 

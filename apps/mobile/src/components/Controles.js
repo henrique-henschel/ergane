@@ -94,7 +94,8 @@ export function Stepper({ valor, onMenos, onMais, rotulo, variante = 'suave', mi
   }
 
   return (
-    <View accessibilityRole="adjustable" accessibilityLabel={rotulo} accessibilityValue={{ now: valor }}
+    <View accessibilityRole="adjustable" accessibilityLabel={rotulo}
+      accessibilityValue={valor == null ? undefined : { now: valor }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={({ nativeEvent }) => {
         if (nativeEvent.actionName === 'increment' && podeMais) onMais();
