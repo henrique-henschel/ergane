@@ -61,6 +61,7 @@ test('preenche o formulário de edição sem transformar ausente em zero (UC05)'
   const formulario = paraFormularioProduto(paraProdutoDasTelas({ ...produtoApi, precoVenda: 4.5 }));
   assert.deepEqual(formulario, {
     nome: 'Camiseta',
+    corCard: null,
     preco: '4,50',
     custo: '',
     categoriaId: 'c-1',

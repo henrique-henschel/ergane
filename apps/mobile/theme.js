@@ -26,7 +26,7 @@ export const numero = { fontVariant: ['tabular-nums'] };
 
 // ---------------------------------------------------------------- Espaço e grade
 // Grade de 4 colunas, margem 24, gutter 16, base 8. Largura de referência 390 (iPhone 13/14).
-export const espaco = { x1: 4, x2: 8, x3: 12, x4: 16, x5: 20, x6: 24, x8: 32, x10: 40 };
+export const espaco = { x0_5: 2, x1: 4, x2: 8, x3: 12, x4: 16, x5: 20, x6: 24, x8: 32, x10: 40 };
 export const grade = {
   margem: 24, gutter: 16, colunas: 4,
   coluna: (largura) => (largura - 24 * 2 - 16 * 3) / 4, // 390 → 73.5
@@ -42,19 +42,38 @@ export const raio = { r12: 12, r14: 14, r20: 20, r24: 24, r26: 26, r28: 28, r32:
 // Medidas fixas dos componentes (px). Alvos de toque nunca abaixo de 44.
 export const medida = {
   botao: 56, botaoMedio: 48, botaoIcone: 48, pilulaPequena: 48,
-  chip: 44, campo: 52, linha: 64, cabecalho: 48,
-  lead: 40, avatar: 40, selo: 24,
-  interruptor: { largura: 52, altura: 32, botao: 28 },
-  nav: { altura: 64, item: 52, lateral: 24, icone: 20 },
-  cardProduto: { padding: 8, raio: 28, midiaRaio: 20, iconeMidia: 56, marcaDagua: 104, botaoAdd: 44, botaoAddTopo: 103 },
-  sheet: { raio: 32, alca: { largura: 40, altura: 4 }, padding: 24 },
+  chip: 44, campo: 52, campoMultilinha: 112, bordaFoco: 2, bordaSelecao: 2, linha: 64, cabecalho: 48,
+  lead: 40, avatar: 40, avatarGrande: 48, selo: 24, seloPadding: 10,
+  chipPadding: 18, botaoPadding: 20, pilulaPadding: 16,
+  interruptor: { largura: 52, altura: 32, botao: 28, padding: 2, curso: 20 },
+  nav: { altura: 64, item: 52, lateral: 24, icone: 20, padding: 6 },
+  cardProduto: {
+    padding: 8, raio: 28, midiaRaio: 20, iconeMidia: 56, marcaDagua: 104, botaoAdd: 44, botaoAddTopo: 103,
+    nomeAltura: tipo.corpoForte.lineHeight * 2, seloAltura: 28, seloRaio: 14, marcaDaguaGiro: '-12deg', marcaDaguaRecuo: { direita: -16, base: -20 },
+  },
+  midiaLista: 48, midiaHero: 200, midiaPrevia: 96,
+  stepper: { altura: 44, botao: 44, grande: 56 },
+  sheet: { raio: 32, alca: { largura: 40, altura: 4 }, padding: 24, arrastarFechar: 96, velocidadeFechar: 800 },
+  icone: { pequeno: 16, botao: 18, padrao: 20, grande: 24 },
+  traco: { produto: 1.6, lista: 1.8, padrao: 2, cabecalho: 2.2, botao: 2.4, add: 2.6, stepper: 2.8 },
+  ilustracao: { altura: 200, cartao: 96, central: 112, deslocamento: 62, giro: '10deg', raio: 24 },
+  restrito: 96,
   alvoMinimo: 44,
 };
+
+// Opacidades de estado (toque, desabilitado, esgotado) e de ilustração.
+export const opacidade = { pressionado: 0.76, desabilitado: 0.4, marcaDagua: 0.14, esgotado: 0.6, centavos: 0.32, esqueleto: 0.6 };
 
 // ---------------------------------------------------------------- Cores
 export const marca = {
   forest: '#073D30', lime: '#56D622', limeSuave: '#B9EE8C', roxo: '#9055C5', lavanda: '#C9B5F0', pessego: '#FFD9A8',
   lavandaTexto: '#311C4D', // texto sobre lavanda (card "Preço − custo"); igual nos dois temas
+};
+// Telas imersivas (Análises, Thiago): escuras nos dois temas.
+export const imersiva = {
+  botaoFundo: 'rgba(255,255,255,0.10)',
+  borda: 'rgba(255,255,255,0.12)',
+  realce: 'rgba(255,255,255,0.06)',
 };
 export const acesso = {
   marcaTexto: '#FFFFFF',
@@ -74,7 +93,7 @@ const claro = {
   selecao: '#101115', selecaoTexto: '#FFFFFF',               // chip ativo, stepper
   cta: '#101115', ctaTexto: '#FFFFFF', ctaIcone: '#B9EE8C',    // botão principal
   destaque: '#B9EE8C', destaqueTexto: '#073D30',               // botão "destaque", aba ativa
-  interruptorOn: '#56D622', interruptorOff: '#D9DEDA',
+  interruptorOn: '#56D622', interruptorOff: '#D9DEDA', interruptorBotao: '#FFFFFF',
   sobreposicao: 'rgba(16,17,21,0.42)', alcaSheet: '#C9CDC8',
   navFundo: 'rgba(255,255,255,0.92)', navInativo: 'rgba(16,17,21,0.60)',
   sucesso: ['#E7F6DC', '#1E5A12'], atencao: ['#FFF1DF', '#7A4200'], erro: ['#FDECEF', '#C42B3F'],
@@ -95,7 +114,7 @@ const escuro = {
   selecao: '#F4F6F4', selecaoTexto: '#101115',
   cta: '#B9EE8C', ctaTexto: '#073D30', ctaIcone: '#073D30',   // no escuro o CTA vira verde suave
   destaque: '#B9EE8C', destaqueTexto: '#073D30',
-  interruptorOn: '#56D622', interruptorOff: '#39413C',
+  interruptorOn: '#56D622', interruptorOff: '#39413C', interruptorBotao: '#FFFFFF',
   sobreposicao: 'rgba(0,0,0,0.6)', alcaSheet: '#4A524D',
   navFundo: 'rgba(23,29,26,0.92)', navInativo: 'rgba(244,246,244,0.60)',
   sucesso: ['#1A2E17', '#9BDB7A'], atencao: ['#33240F', '#F2B866'], erro: ['#3A1519', '#F49AA6'],
@@ -322,7 +341,7 @@ export const movimento = {
   saida: [0.2, 0.8, 0.2, 1],      // padrão de entrada (sobe 12 px + aparece)
   sheet: [0.2, 0.9, 0.2, 1],
   rebote: [0.2, 1.5, 0.4, 1],     // selo de sucesso, contador do carrinho
-  duracao: { toque: 200, entrada: 500, sheet: 450, rebote: 550, interruptor: 300, aba: 180 },
+  duracao: { toque: 200, entrada: 500, sheet: 450, rebote: 550, interruptor: 300, aba: 180, pulso: 700 },
   escalonamento: 60,              // atraso entre itens de uma lista que entra
   toqueEscala: 0.97,
   entradaDeslocamento: 12,

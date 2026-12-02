@@ -3,7 +3,7 @@ import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native
 import { BlurView } from 'expo-blur';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
-import { espaco, marca, raio, temas, tipo } from '../../../theme';
+import { espaco, marca, medida, raio, temas, tipo } from '../../../theme';
 import { useMovimentoReduzido } from '../../hooks/useMovimentoReduzido';
 
 const CaminhoAnimado = Animated.createAnimatedComponent(Path);
@@ -23,7 +23,7 @@ function BorderBeam({ largura, altura }) {
 
   useEffect(() => {
     progresso.setValue(0);
-    if (reduzir || perimetro <= 0) return undefined;
+    if (reduzir || Platform.OS === 'web' || perimetro <= 0) return undefined;
     const ciclo = Animated.loop(Animated.timing(progresso, {
       toValue: 1, duration: 5800, easing: Easing.linear, useNativeDriver: false, isInteraction: false,
     }));
@@ -36,9 +36,10 @@ function BorderBeam({ largura, altura }) {
   const deslocamento = progresso.interpolate({ inputRange: [0, 1], outputRange: [0, -perimetro] });
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.borda]}>
-      <Svg width={largura} height={altura} accessible={false}>
+      <Svg width={largura} height={altura}
+        accessible={Platform.OS === 'web' ? undefined : false} aria-hidden="true">
         <Path d={caminho} fill="none" stroke={marca.roxo} strokeOpacity={0.64} />
-        {!reduzir && (
+        {!reduzir && Platform.OS !== 'web' && (
           <>
             <CaminhoAnimado d={caminho} fill="none" stroke={marca.roxo} strokeWidth={4}
               strokeOpacity={0.5} strokeLinecap="round" strokeDasharray={[comprimento, perimetro - comprimento]}
@@ -118,7 +119,7 @@ export function ThinkingOrb({ preparando }) {
 }
 
 const styles = StyleSheet.create({
-  vidro: { minHeight: 56, borderRadius: raio.r26, overflow: 'hidden', backgroundColor: temas.escuro.preenchimento },
+  vidro: { minHeight: medida.botao, borderRadius: raio.r26, overflow: 'hidden', backgroundColor: temas.escuro.preenchimento },
   conteudo: { flexDirection: 'row', alignItems: 'center', gap: espaco.x1, padding: espaco.x1, zIndex: 1 },
   borda: { zIndex: 2 },
   pensamento: { flexDirection: 'row', alignItems: 'center', gap: espaco.x2 },

@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { router } from 'expo-router';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { BarChart, LineChart, PieChart } from 'react-native-gifted-charts';
-import { espaco, marca, medida, movimento, numero, raio, temas, tipo } from '../../../theme';
+import { espaco, grade, marca, medida, movimento, numero, raio, temas, tipo } from '../../../theme';
 import { useTema } from '../../ajustes/ProvedorAparencia';
 import { useSessao } from '../../auth/ProvedorSessao';
-import { BotaoIcone, CartaoV4, ConsultaV4, LinhaV4, NotaV4, OpcoesV4, TelaV4 } from '../../components/TelaV4';
+import { TituloSecao, ValorDinheiro } from '../../components/Blocos';
+import { Selo } from '../../components/Controles';
+import { Entrada } from '../../components/Movimento';
+import { BotaoIcone, CartaoV4, ConsultaV4, FolhaV4, LinhaV4, NotaV4, OpcoesV4, TelaV4 } from '../../components/TelaV4';
+import { Tocavel } from '../../components/Tocavel';
 import { useConsultaDeTela } from '../../hooks/useConsultaDeTela';
 import { useMovimentoReduzido } from '../../hooks/useMovimentoReduzido';
 import { useNegocio } from '../../negocio/ProvedorNegocio';
@@ -15,6 +19,9 @@ import { paraCentavos } from '../../utils/dinheiro';
 import { Icone } from '../acesso/componentes';
 
 const metricas = [{ id: 'vendido', rotulo: 'Vendido' }, { id: 'recebido', rotulo: 'Recebido' }];
+// Medidas de ilustração dos gráficos (proporções do design de Análises/Semanas).
+const GRAFICO = { altura: medida.linha * 2 + espaco.x4, compacto: medida.linha + espaco.x0_5, rosca: 54, miolo: 35, legenda: medida.linha * 2 };
+const diaSemana = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'UTC' });
 
 function useMesDeVendas(deslocamento) {
   const { conta } = useSessao();
@@ -22,7 +29,7 @@ function useMesDeVendas(deslocamento) {
   const hoje = dataDoNegocio(conta?.fusoHorario);
   const { de, ate, rotulo } = mesDoRelatorio(hoje, deslocamento);
   const consulta = useConsultaDeTela(useCallback((signal) => (
-    consultarVendasNoPeriodo(requisitar, { de, ate, situacao: 'VALIDA', signal })
+    consultarVendasNoPeriodo(requisitar, { de, ate, situacao: 'VALIDA', incluirItens: true, signal })
   ), [ate, de, requisitar]));
   return { consulta, periodo: { de, ate, rotulo } };
 }
@@ -39,7 +46,7 @@ function Grafico({ dados, tema, barras = false, barrasCompactas = false, cor = m
   const base = {
     data: dados,
     width: area,
-    height: barrasCompactas ? 66 : 112,
+    height: barrasCompactas ? GRAFICO.compacto : GRAFICO.altura,
     noOfSections: 3,
     maxValue: Math.ceil(maior / 3) * 3 || 3,
     hideYAxisText: true,
@@ -59,13 +66,15 @@ function Grafico({ dados, tema, barras = false, barrasCompactas = false, cor = m
       {area > 0 && (barras
         ? <BarChart {...base} initialSpacing={Math.max(espaco.x1, (unidade - larguraBarra) / 2)} endSpacing={espaco.x1}
             spacing={unidade - larguraBarra} barWidth={larguraBarra} roundedTop frontColor={cor}
+            disablePress={Platform.OS === 'web'}
             onPress={({ label }) => selecionar(label)} />
         : <LineChart {...base} curved={dados.length > 2} areaChart color={cor}
             initialSpacing={espaco.x2} endSpacing={espaco.x2}
             spacing={(area - 2 * espaco.x2) / Math.max(dados.length - 1, 1)}
             thickness={2} startFillColor={cor} endFillColor={cor} startOpacity={0.28} endOpacity={0.02}
             dataPointsColor={cor} dataPointsRadius={4}
-            focusEnabled showStripOnFocus stripColor={tema.tintaMuitoFraca} onFocus={({ label }) => selecionar(label)} />)}
+            focusEnabled={Platform.OS !== 'web'} showStripOnFocus stripColor={tema.tintaMuitoFraca}
+            onFocus={Platform.OS === 'web' ? undefined : ({ label }) => selecionar(label)} />)}
       <Text accessibilityLiveRegion="polite" style={[tipo.apoio, numero, { color: tema.tintaSuave }]}>
         {escolhido ? `${escolhido.rotuloCompleto ?? escolhido.label} · ${escolhido.descricao ?? textoMoeda(escolhido.value * 100)}`
           : dados.map((item) => `${item.label}: ${item.descricao ?? textoMoeda(item.value * 100)}`).join(' · ')}
@@ -74,13 +83,28 @@ function Grafico({ dados, tema, barras = false, barrasCompactas = false, cor = m
   );
 }
 
-function Secao({ tema, titulo, children }) {
+function Secao({ tema, titulo, subtitulo, children }) {
   return (
-    <View style={styles.secao}>
-      <Text accessibilityRole="header" style={[tipo.secao, { color: tema.tinta }]}>{titulo}</Text>
-      {children}
+    <View>
+      <TituloSecao tema={tema} titulo={titulo} subtitulo={subtitulo} />
+      <View style={styles.secao}>{children}</View>
     </View>
   );
+}
+
+/** Card de métrica (Análises): ícone em quadrado colorido, valor e rótulo. */
+function CardMetrica({ tema, icone, cor, valor, rotulo, onPress }) {
+  const conteudo = (
+    <>
+      <View style={[styles.iconeMetrica, { backgroundColor: cor }]}><Icone nome={icone} cor={marca.forest} /></View>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[tipo.secao, numero, { color: tema.tinta }]}>{valor}</Text>
+      <Text numberOfLines={1} style={[tipo.apoio, { color: tema.tintaFraca }]}>{rotulo}</Text>
+    </>
+  );
+  return onPress ? (
+    <Tocavel accessibilityRole="button" accessibilityLabel={`${valor} ${rotulo}`} onPress={onPress}
+      style={[styles.metrica, { backgroundColor: tema.superficie }]}>{conteudo}</Tocavel>
+  ) : <View accessible accessibilityLabel={`${valor} ${rotulo}`} style={[styles.metrica, { backgroundColor: tema.superficie }]}>{conteudo}</View>;
 }
 
 const formas = {
@@ -96,8 +120,8 @@ function IndicadoresDetalhados({ registros, tema, metrica }) {
   const { requisitar } = useNegocio();
   const [formaSelecionada, selecionar] = useState(null);
   const consulta = useConsultaDeTela(useCallback((signal) => (
-    detalharVendas(requisitar, registros, signal)
-  ), [registros, requisitar]));
+    metrica === 'recebido' ? detalharVendas(requisitar, registros, signal) : registros
+  ), [metrica, registros, requisitar]));
 
   return (
     <ConsultaV4 consulta={consulta} tema={tema}>{(vendas) => {
@@ -106,7 +130,7 @@ function IndicadoresDetalhados({ registros, tema, metrica }) {
         const total = valores.length ? valores.reduce((soma, valor) => soma + valor, 0) : null;
         return (
           <View>
-            <Text maxFontSizeMultiplier={1.2} style={[total != null ? tipo.dinheiro : tipo.secao, { color: tema.tinta }]}>{textoMoeda(total)}</Text>
+            <ValorDinheiro centavos={total} cor={tema.tinta} corCentavos={tema.tintaMuitoFraca} />
             <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>
               {valores.length} de {vendas.length} vendas no mês com valor recebido informado, em qualquer data.
             </Text>
@@ -122,34 +146,34 @@ function IndicadoresDetalhados({ registros, tema, metrica }) {
       return (
         <>
           <CartaoV4 tema={tema} style={[styles.interno, styles.cartaoCusto]}>
-            <Text accessibilityRole="header" style={[tipo.secao, { color: marca.lavandaTexto }]}>Preço − custo · estimado</Text>
-            <Text style={[tipo.secao, numero, { color: marca.lavandaTexto }]}>
+            <Text accessibilityRole="header" style={[tipo.apoioForte, { color: marca.lavandaTexto }]}>Preço − custo · estimado</Text>
+            <Text style={[tipo.titulo, numero, { color: marca.lavandaTexto }]}>
               {resumo.itensComCusto ? textoMoeda(resumo.diferenca) : 'Não informado'}
             </Text>
             <Text style={[tipo.apoio, { color: marca.lavandaTexto }]}>
-              {resumo.itensComCusto} de {resumo.itens} linhas de itens detalhados com preço e custo disponíveis.
+              Em {resumo.itensComCusto} de {resumo.itens} linhas de itens com custo informado. Não inclui despesas, então não é lucro.
             </Text>
           </CartaoV4>
           <Secao titulo="Mais vendidos" tema={tema}>
             {resumo.produtos.length ? (
-              <CartaoV4 tema={tema} style={[styles.interno, styles.secao]}>
+              <View style={styles.ranking}>
                 {resumo.produtos.map(({ nome, quantidade }, indice) => (
                   <View key={indice} style={styles.itemRanking}>
                     <View style={styles.linha}>
-                      <Text numberOfLines={2} style={[tipo.apoioForte, styles.flexivel, { color: tema.tinta }]}>{nome}</Text>
-                      <Text style={[tipo.apoio, numero, { color: tema.tinta }]}>{(quantidade / 1000).toLocaleString('pt-BR')} un.</Text>
+                      <Text numberOfLines={2} style={[tipo.corpo, styles.flexivel, { color: tema.tinta }]}>{nome}</Text>
+                      <Text style={[tipo.corpoForte, numero, { color: tema.tinta }]}>{(quantidade / 1000).toLocaleString('pt-BR')} un.</Text>
                     </View>
-                    <View style={[styles.trilho, { backgroundColor: tema.elevada }]}>
+                    <View style={[styles.trilho, { backgroundColor: tema.superficie }]}>
                       <View style={[styles.trilho, { width: `${quantidade / maior * 100}%`, backgroundColor: fundosSemana[indice] }]} />
                     </View>
                   </View>
                 ))}
-              </CartaoV4>
+              </View>
             ) : <NotaV4 tema={tema}>O histórico deste mês ainda não tem itens detalhados.</NotaV4>}
           </Secao>
           {!!pagamentos.length && <Secao titulo="Como as vendas foram pagas" tema={tema}>
             <CartaoV4 tema={tema} style={[styles.interno, styles.linha, styles.formas]}>
-              <PieChart data={pagamentos} donut radius={54} innerRadius={35} innerCircleColor={tema.superficie}
+              <PieChart data={pagamentos} donut radius={GRAFICO.rosca} innerRadius={GRAFICO.miolo} innerCircleColor={tema.superficie}
                 onPress={(item) => selecionar(item.forma)} centerLabelComponent={() => (
                   <Text style={[tipo.apoioForte, { color: tema.tinta }]}>
                     {pagamentos.find((item) => item.forma === formaSelecionada)?.value ?? vendas.length}
@@ -157,12 +181,12 @@ function IndicadoresDetalhados({ registros, tema, metrica }) {
                 )} />
               <View style={[styles.flexivel, styles.legenda]}>
                 {pagamentos.map(({ forma, rotulo, value, color }) => (
-                  <Pressable key={forma} accessibilityRole="button" accessibilityState={{ selected: formaSelecionada === forma }}
+                  <Tocavel key={forma} accessibilityRole="button" accessibilityState={{ selected: formaSelecionada === forma }} haptico
                     onPress={() => selecionar(formaSelecionada === forma ? null : forma)} style={[styles.linha, styles.forma]}>
                     <View style={[styles.ponto, { backgroundColor: color }]} />
                     <Text style={[tipo.apoio, styles.flexivel, { color: tema.tinta }]}>{rotulo}</Text>
-                    <Text style={[tipo.apoioForte, { color: tema.tinta }]}>{value}</Text>
-                  </Pressable>
+                    <Text style={[tipo.apoioForte, numero, { color: tema.tinta }]}>{value}</Text>
+                  </Tocavel>
                 ))}
               </View>
             </CartaoV4>
@@ -183,7 +207,7 @@ export default function Analises() {
     <TelaV4 titulo="Análises" escura direita={
       <BotaoIcone nome="download" rotulo="Exportar relatório" tema={tema} onPress={() => router.push('/exportar')} />
     }>
-      <OpcoesV4 tema={tema} valor={metrica} onChange={definirMetrica} opcoes={metricas} grupo="Indicador" />
+      <OpcoesV4 tema={tema} valor={metrica} onChange={definirMetrica} opcoes={metricas} grupo="Indicador" quebrar />
       <ConsultaV4 consulta={consulta} tema={tema}>{({ registros }) => {
         const semanas = faturamentoPorSemana(registros, periodo);
         const vendido = totalVendas(registros);
@@ -200,28 +224,41 @@ export default function Analises() {
         });
         return (
           <>
-            <View>
-              <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>{metrica === 'vendido' ? 'Vendido' : 'Recebido informado'} · {periodo.rotulo}</Text>
+            <Entrada>
+              <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>{metrica === 'vendido' ? 'Vendido' : 'Recebido informado'} em {periodo.rotulo}</Text>
               {metrica === 'vendido'
-                ? <Text maxFontSizeMultiplier={1.2} style={[tipo.dinheiro, { color: tema.tinta }]}>{textoMoeda(vendido)}</Text>
+                ? <ValorDinheiro centavos={vendido} cor={tema.tinta} corCentavos={tema.tintaMuitoFraca} />
                 : <IndicadoresDetalhados registros={registros} tema={tema} metrica={metrica} />}
-            </View>
+            </Entrada>
             {metrica === 'vendido' && registros.length > 0 && (
               <Grafico tema={tema} dados={[...semanas].reverse().map((semana) => ({
                 label: semana.de.slice(-2), rotuloCompleto: rotuloDia(semana.de), value: semana.valor / 100,
               }))} />
             )}
-            <CartaoV4 tema={tema}>
-              <LinhaV4 tema={tema} rotulo="Vendas registradas" valor={String(registros.length)} icone="list"
+            <Entrada indice={1} style={styles.metricas}>
+              <CardMetrica tema={tema} icone="phone" cor={marca.limeSuave} valor={String(registros.length)}
+                rotulo={registros.length === 1 ? 'venda' : 'vendas'}
                 onPress={() => router.push({ pathname: '/historico', params: { de: periodo.de, ate: periodo.ate } })} />
-              <LinhaV4 tema={tema} divisoria rotulo="Ticket médio" icone="sell"
+              <CardMetrica tema={tema} icone="card" cor={marca.lavanda} rotulo="ticket médio"
                 valor={registros.length ? textoMoeda(Math.round(vendido / registros.length)) : '—'} />
+            </Entrada>
+            <CartaoV4 tema={tema} indice={2}>
+              <LinhaV4 tema={tema} rotulo="Faturamento por semana" icone="cal" iconeSolto rotuloForte onPress={() => router.push('/analises/semanas')} />
             </CartaoV4>
-            <CartaoV4 tema={tema}>
-              <LinhaV4 tema={tema} rotulo="Faturamento por semana" icone="cal" onPress={() => router.push('/analises/semanas')} />
-              <LinhaV4 tema={tema} divisoria rotulo="Pergunte ao Thiago" icone="spark" onPress={() => router.push('/assistente')} />
-            </CartaoV4>
-            <Secao tema={tema} titulo="Horários de pico">
+            <Entrada indice={3}>
+              <Tocavel accessibilityRole="button" accessibilityLabel="Pergunte ao Thiago" onPress={() => router.push('/assistente')}
+                style={[styles.thiago, { backgroundColor: marca.roxo, borderColor: marca.roxo }]}>
+                <View style={[styles.iconeThiago, { backgroundColor: marca.lavandaTexto }]}>
+                  <Icone nome="spark" cor={temas.escuro.tinta} traco={medida.traco.produto} />
+                </View>
+                <View style={styles.flexivel}>
+                  <Text style={[tipo.corpoForte, { color: temas.escuro.tinta }]}>Pergunte ao Thiago</Text>
+                  <Text numberOfLines={1} style={[tipo.apoio, { color: temas.escuro.tintaSuave }]}>“Por que vendi menos este mês?”</Text>
+                </View>
+                <Icone nome="chev" cor={temas.escuro.tintaSuave} tamanho={medida.icone.pequeno} />
+              </Tocavel>
+            </Entrada>
+            <Secao tema={tema} titulo="Horários de pico" subtitulo="Vendas por faixa de horário · vendas sem horário não entram">
               {dias.some(Boolean) ? <CartaoV4 tema={tema} style={styles.interno}><Grafico tema={tema} dados={porTurno} barras /></CartaoV4>
                 : <NotaV4 tema={tema}>Nenhuma venda com horário informado neste período.</NotaV4>}
             </Secao>
@@ -240,57 +277,50 @@ export default function Analises() {
 
 const fundosSemana = [marca.limeSuave, marca.lavanda, marca.roxo, temas.claro.azul[0], marca.pessego];
 
-function Semana({ semana, indice, aberta, onPress }) {
-  const reduzir = useMovimentoReduzido();
-  const [entrada] = useState(() => new Animated.Value(0));
+function variacao(semana, anterior, emAndamento, primeiraDoMes) {
+  if (emAndamento) return 'Em andamento';
+  if (anterior && anterior.valor > 0) {
+    const percentual = Math.round(((semana.valor - anterior.valor) / anterior.valor) * 100);
+    return `${percentual > 0 ? '+' : percentual < 0 ? '−' : ''}${Math.abs(percentual)}% vs. anterior`;
+  }
+  return primeiraDoMes ? 'Início do mês' : null;
+}
+
+function Semana({ semana, anterior, indice, aberta, onPress, emAndamento, primeiraDoMes }) {
   const fundo = fundosSemana[indice % fundosSemana.length];
   const cores = fundo === marca.roxo ? temas.escuro : temas.claro;
   const periodo = semana.de === semana.ate ? rotuloDia(semana.de) : `${rotuloDia(semana.de)} – ${rotuloDia(semana.ate)}`;
   const melhorDia = semana.dias.reduce((melhor, dia) => dia.valor > melhor.valor ? dia : melhor);
-
-  useEffect(() => {
-    if (reduzir) {
-      entrada.setValue(1);
-      return undefined;
-    }
-    entrada.setValue(0);
-    const animacao = Animated.timing(entrada, {
-      toValue: 1, duration: movimento.duracao.entrada, delay: indice * movimento.escalonamento,
-      easing: Easing.bezier(...movimento.saida), useNativeDriver: true,
-    });
-    animacao.start();
-    return () => animacao.stop();
-  }, [entrada, indice, reduzir]);
+  const selo = variacao(semana, anterior, emAndamento, primeiraDoMes);
 
   return (
-    <Animated.View style={[styles.semana, indice > 0 && styles.sobreposta, { backgroundColor: fundo, opacity: reduzir ? 1 : entrada,
-      transform: [{ translateY: reduzir ? 0 : entrada.interpolate({
-        inputRange: [0, 1], outputRange: [movimento.entradaDeslocamento * 2, 0],
-      }) }],
-    }]}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={onPress} style={styles.resumoSemana}>
+    <Entrada indice={indice} style={[styles.semana, indice > 0 && styles.sobreposta, { backgroundColor: fundo, zIndex: indice }]}>
+      <Tocavel accessibilityRole="button" accessibilityState={{ expanded: aberta }} escala={false} haptico onPress={onPress}
+        accessibilityLabel={`Semana ${periodo}, ${textoMoeda(semana.valor)}, ${semana.quantidade} vendas${selo ? `, ${selo}` : ''}`}
+        style={styles.resumoSemana}>
         <View style={styles.linha}>
-          <Text style={[tipo.apoioForte, styles.flexivel, { color: cores.tinta }]}>{periodo}</Text>
-          <Icone nome={aberta ? 'minus' : 'plus'} cor={cores.tinta} />
+          <Text style={[tipo.apoioForte, styles.flexivel, styles.maiusculas, { color: cores.tinta }]}>{periodo}</Text>
+          {selo ? <Selo texto={selo} cor={[cores.preenchimento, cores.tinta]} /> : null}
         </View>
-        <View style={styles.linha}>
-          <Text maxFontSizeMultiplier={1.3} style={[tipo.titulo, numero, styles.flexivel, { color: cores.tinta }]}>{textoMoeda(semana.valor)}</Text>
-          <Text style={[tipo.apoio, { color: cores.tinta }]}>{semana.quantidade} {semana.quantidade === 1 ? 'venda' : 'vendas'}</Text>
+        <View style={[styles.linha, styles.base]}>
+          <ValorDinheiro centavos={semana.valor} cor={cores.tinta} corCentavos={cores.tintaFraca} tamanho="secao"
+            style={[tipo.titulo, styles.flexivel]} />
+          <Text style={[tipo.apoio, { color: cores.tintaSuave }]}>{semana.quantidade} {semana.quantidade === 1 ? 'venda' : 'vendas'}</Text>
         </View>
-      </Pressable>
+      </Tocavel>
       {aberta && <View style={styles.detalheSemana}>
         <Grafico tema={cores} barras barrasCompactas cor={fundo === marca.roxo ? marca.lavanda : marca.lavandaTexto}
-          dados={semana.dias.map(({ dia, valor }) => ({ label: dia.slice(-2), rotuloCompleto: rotuloDia(dia), value: valor / 100 }))} />
-        {melhorDia.valor > 0 && <Text style={[tipo.apoioForte, { color: cores.tinta }]}>
-          Melhor dia · {rotuloDia(melhorDia.dia)} · {textoMoeda(melhorDia.valor)}
+          dados={semana.dias.map(({ dia, valor }) => ({ label: diaSemana.format(new Date(`${dia}T12:00:00Z`))[0].toUpperCase(), rotuloCompleto: rotuloDia(dia), value: valor / 100 }))} />
+        {melhorDia.valor > 0 && <Text style={[tipo.corpo, { color: cores.tinta }]}>
+          Melhor dia: {diaSemana.format(new Date(`${melhorDia.dia}T12:00:00Z`)).replace('-feira', '')}, {textoMoeda(melhorDia.valor)}
         </Text>}
-        <Pressable accessibilityRole="button" style={styles.link}
+        <Tocavel accessibilityRole="button" style={styles.link} escala={false}
           onPress={() => router.push({ pathname: '/historico', params: { de: semana.de, ate: semana.ate } })}>
           <Text style={[tipo.apoioForte, { color: cores.tinta }]}>Ver vendas da semana</Text>
-          <Icone nome="chev" cor={cores.tinta} />
-        </Pressable>
+          <Icone nome="chev" cor={cores.tinta} tamanho={medida.icone.pequeno} />
+        </Tocavel>
       </View>}
-    </Animated.View>
+    </Entrada>
   );
 }
 
@@ -298,61 +328,84 @@ export function Semanas() {
   const tema = useTema();
   const [mes, definirMes] = useState(0);
   const [aberta, definirAberta] = useState(null);
+  const [escolhendo, definirEscolhendo] = useState(false);
+  const { conta } = useSessao();
+  const hoje = dataDoNegocio(conta?.fusoHorario);
+  const meses = Array.from({ length: 12 }, (_, indice) => ({ id: -indice, rotulo: mesDoRelatorio(hoje, -indice).rotulo }));
   const { consulta, periodo } = useMesDeVendas(mes);
-  function mudarMes(passo) {
+  function escolherMes(deslocamento) {
     definirAberta(null);
-    definirMes((atual) => atual + passo);
+    definirMes(deslocamento);
+    definirEscolhendo(false);
   }
+  const rotuloMes = periodo.rotulo[0].toLocaleUpperCase('pt-BR') + periodo.rotulo.slice(1).replace(' de ', ' ');
 
   return (
-    <TelaV4>
-      <View>
-        <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>Faturamento</Text>
-        <Text accessibilityRole="header" style={[tipo.titulo, { color: tema.tinta }]}>Por semana</Text>
-      </View>
-      <View style={styles.linha}>
-        <BotaoIcone nome="back" rotulo="Mês anterior" tema={tema} onPress={() => mudarMes(-1)} />
-        <Text style={[tipo.corpoForte, styles.flexivel, styles.mes, { color: tema.tinta }]}>
-          {periodo.rotulo[0].toLocaleUpperCase('pt-BR') + periodo.rotulo.slice(1)}
-        </Text>
-        {mes < 0 ? <BotaoIcone nome="chev" rotulo="Próximo mês" tema={tema} onPress={() => mudarMes(1)} />
-          : <View style={{ width: medida.botaoIcone }} />}
-      </View>
-      <ConsultaV4 consulta={consulta} tema={tema}>{({ registros }) => (
-        <>
-          <Text style={[tipo.corpo, { color: tema.tinta }]}>
-            <Text style={tipo.corpoForte}>{textoMoeda(totalVendas(registros))}</Text> vendidos no período
-          </Text>
-          <View>
-            {faturamentoPorSemana(registros, periodo).map((semana, indice) => {
-              const expandida = aberta === null ? indice === 0 : aberta === semana.de;
-              return <Semana key={semana.de} semana={semana} indice={indice} aberta={expandida}
-                onPress={() => definirAberta(expandida ? '' : semana.de)} />;
-            })}
-          </View>
-        </>
-      )}</ConsultaV4>
+    <TelaV4 tituloGrande="Por semana" antesDoTitulo="Faturamento" direita={(
+      <Tocavel accessibilityRole="button" accessibilityLabel={`Mês: ${rotuloMes}. Trocar`} haptico onPress={() => definirEscolhendo(true)}
+        style={[styles.pilulaMes, { backgroundColor: tema.superficie }]}>
+        <Text numberOfLines={1} style={[tipo.apoioForte, { color: tema.tinta }]}>{rotuloMes}</Text>
+        <Icone nome="down" cor={tema.tinta} tamanho={medida.icone.pequeno} traco={medida.traco.botao} />
+      </Tocavel>
+    )} alinhamento="esquerda">
+      <ConsultaV4 consulta={consulta} tema={tema}>{({ registros }) => {
+        const semanas = faturamentoPorSemana(registros, periodo);
+        return (
+          <>
+            <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>
+              <Text style={[tipo.apoioForte, numero, { color: tema.tinta }]}>{textoMoeda(totalVendas(registros))}</Text>
+              {mes === 0 ? ` vendidos em ${periodo.rotulo.split(' ')[0]} até agora` : ` vendidos em ${periodo.rotulo.split(' ')[0]}`}
+            </Text>
+            <View>
+              {semanas.map((semana, indice) => {
+                const expandida = aberta === null ? indice === 1 || semanas.length === 1 : aberta === semana.de;
+                return <Semana key={semana.de} semana={semana} anterior={semanas[indice + 1]} indice={indice} aberta={expandida}
+                  emAndamento={mes === 0 && semana.ate >= hoje} primeiraDoMes={indice === semanas.length - 1}
+                  onPress={() => definirAberta(expandida ? '' : semana.de)} />;
+              })}
+            </View>
+          </>
+        );
+      }}</ConsultaV4>
+      <FolhaV4 visivel={escolhendo} onFechar={() => definirEscolhendo(false)} titulo="Escolher mês">
+        <OpcoesV4 tema={tema} grupo="Mês" quebrar valor={mes} onChange={escolherMes}
+          opcoes={meses.map(({ id, rotulo }) => ({ id, rotulo: rotulo[0].toLocaleUpperCase('pt-BR') + rotulo.slice(1) }))} />
+      </FolhaV4>
     </TelaV4>
   );
 }
 
 const styles = StyleSheet.create({
   secao: { gap: espaco.x3 },
+  metricas: { flexDirection: 'row', gap: grade.gutter },
+  metrica: { flex: 1, minWidth: 0, minHeight: medida.linha * 2 + espaco.x1, borderRadius: raio.r28, padding: espaco.x4, gap: espaco.x1 },
+  iconeMetrica: { width: medida.avatarGrande, height: medida.avatarGrande, borderRadius: raio.r20, alignItems: 'center', justifyContent: 'center', marginBottom: espaco.x2 },
+  thiago: {
+    borderRadius: raio.r28, borderWidth: StyleSheet.hairlineWidth, padding: espaco.x4,
+    flexDirection: 'row', alignItems: 'center', gap: espaco.x3,
+  },
+  iconeThiago: { width: medida.lead, height: medida.lead, borderRadius: raio.r12, alignItems: 'center', justifyContent: 'center' },
+  ranking: { gap: espaco.x4 },
+  pilulaMes: {
+    minHeight: medida.pilulaPequena, borderRadius: medida.pilulaPequena / 2, paddingHorizontal: medida.pilulaPadding,
+    flexDirection: 'row', alignItems: 'center', gap: espaco.x2,
+  },
+  maiusculas: { textTransform: 'uppercase' },
+  base: { alignItems: 'flex-end' },
   grafico: { gap: espaco.x2 },
-  interno: { padding: espaco.x4 },
+  interno: { padding: espaco.x4, borderRadius: raio.r28 },
   cartaoCusto: { backgroundColor: marca.lavanda, gap: espaco.x1 },
   itemRanking: { gap: espaco.x2 },
-  trilho: { height: espaco.x1, borderRadius: raio.pilula },
+  trilho: { height: espaco.x2, borderRadius: espaco.x1 },
   formas: { flexWrap: 'wrap', gap: espaco.x4 },
-  legenda: { minWidth: 126 },
+  legenda: { minWidth: GRAFICO.legenda },
   forma: { minHeight: medida.alvoMinimo },
   ponto: { width: espaco.x2, height: espaco.x2, borderRadius: raio.pilula },
-  semana: { borderRadius: raio.r28, overflow: 'hidden', paddingBottom: espaco.x3 },
-  sobreposta: { marginTop: -espaco.x3 },
+  semana: { borderRadius: raio.r28, overflow: 'hidden', paddingBottom: espaco.x6 },
+  sobreposta: { marginTop: -espaco.x6 },
   resumoSemana: { padding: espaco.x4, gap: espaco.x2 },
-  detalheSemana: { paddingHorizontal: espaco.x4, gap: espaco.x2 },
+  detalheSemana: { paddingHorizontal: espaco.x4, gap: espaco.x3 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco.x2 },
   flexivel: { flex: 1, minWidth: 0 },
-  mes: { textAlign: 'center' },
   link: { flexDirection: 'row', alignItems: 'center', gap: espaco.x2, minHeight: medida.alvoMinimo },
 });

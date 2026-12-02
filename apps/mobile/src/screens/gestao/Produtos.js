@@ -1,26 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  ActivityIndicator,
-  ScrollView,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
 
-import { SELOS, espaco, grade, medida, numero, raio, tipo } from '../../../theme';
-import BarraNavegacao from '../../components/BarraNavegacao';
+import { espaco, grade, medida, raio, sombra, tipo } from '../../../theme';
 import { useSessao } from '../../auth/ProvedorSessao';
+import BarraNavegacao from '../../components/BarraNavegacao';
+import { Esqueleto, TituloSecao } from '../../components/Blocos';
+import { FileiraChips } from '../../components/Controles';
+import { MidiaProduto } from '../../components/Midia';
+import { Entrada } from '../../components/Movimento';
+import { CabecalhoV4, CartaoV4, LinhaV4, NotaV4 } from '../../components/TelaV4';
+import { Tocavel } from '../../components/Tocavel';
 import { criarUseEstilos, useTema } from '../../hooks/useTema';
 import { listarCategorias } from '../../services/categorias';
 import { listarProdutos } from '../../services/produtos';
+import { formatarCentavos, paraCentavos } from '../../utils/dinheiro';
 import { FILTROS_PRODUTOS_INICIAIS, filtrosProdutosAtivos } from '../../utils/filtrosProdutos';
 import { estadoEstoque, paraProdutoDasTelas } from '../../utils/produtoExibicao';
-import { formatarCentavos, paraCentavos } from '../../utils/dinheiro';
-import { Icone } from '../acesso/componentes';
+import { Botao, Icone } from '../acesso/componentes';
 
 // UC04: filtro pela situação da quantidade (D03 pendente: só descreve o estado registrado)
 const OPCOES_ESTOQUE = [
@@ -33,334 +30,67 @@ const OPCOES_ESTOQUE = [
 
 const ESPERA_BUSCA_MS = 300;
 
-// Tipo do desenho → paleta da categoria em tema.categoria (tokens.md · "Categorias de produto")
-const ESTILO_ICONE_POR_TIPO = {
-  pastel: 'salgados',
-  coxinha: 'salgados',
-  talheres: 'salgados',
-  bebida: 'bebidas',
-  doce: 'doces',
-};
-
-function obterTipoIcone(produto) {
-  const nome = (produto?.nome || '').toLowerCase();
-  const categoria = (produto?.categoria || '').toLowerCase();
-
-  if (nome.includes('pastel') || nome.includes('esfirra')) {
-    return 'pastel';
-  }
-  if (nome.includes('coxinha') || nome.includes('kibe')) {
-    return 'coxinha';
-  }
-  if (
-    categoria.includes('bebida') ||
-    categoria.includes('suco') ||
-    nome.includes('água') ||
-    nome.includes('suco') ||
-    nome.includes('refrigerante') ||
-    nome.includes('caldo')
-  ) {
-    return 'bebida';
-  }
-  if (categoria.includes('doce')) {
-    return 'doce';
-  }
-  return 'talheres';
-}
-
-function IconeMais({ cor, tamanho = 12 }) {
-  return (
-    <View style={{ width: tamanho, height: tamanho, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ position: 'absolute', width: tamanho, height: 1.8, borderRadius: 1, backgroundColor: cor }} />
-      <View style={{ position: 'absolute', width: 1.8, height: tamanho, borderRadius: 1, backgroundColor: cor }} />
-    </View>
-  );
-}
-
-function IconeEtiqueta({ cor }) {
-  return (
-    <View style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
-      <View
-        style={{
-          width: 11,
-          height: 8,
-          borderWidth: 1.5,
-          borderColor: cor,
-          borderRadius: 2.5,
-          borderTopLeftRadius: 5,
-          borderBottomLeftRadius: 5,
-          transform: [{ rotate: '45deg' }],
-          alignItems: 'flex-start',
-          justifyContent: 'center',
-          paddingLeft: 1.5,
-        }}
-      >
-        <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: cor }} />
-      </View>
-    </View>
-  );
-}
-
-function IconeLupa({ cor }) {
-  return (
-    <View style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}>
-      <View
-        style={{
-          width: 11,
-          height: 11,
-          borderRadius: 5.5,
-          borderWidth: 1.6,
-          borderColor: cor,
-          position: 'absolute',
-          top: 1,
-          left: 1,
-        }}
-      />
-      <View
-        style={{
-          width: 5.5,
-          height: 1.7,
-          borderRadius: 1,
-          backgroundColor: cor,
-          position: 'absolute',
-          bottom: 2,
-          right: 1,
-          transform: [{ rotate: '45deg' }],
-        }}
-      />
-    </View>
-  );
-}
-
-function IconePastel({ cor }) {
-  return (
-    <View style={{ width: 20, height: 16, alignItems: 'center', justifyContent: 'center' }}>
-      <View
-        style={{
-          width: 18,
-          height: 10,
-          borderTopLeftRadius: 10,
-          borderTopRightRadius: 10,
-          borderBottomLeftRadius: 2,
-          borderBottomRightRadius: 2,
-          borderWidth: 1.7,
-          borderColor: cor,
-        }}
-      />
-      <View style={{ flexDirection: 'row', gap: 2.5, marginTop: -1 }}>
-        <View style={{ width: 1.8, height: 2.5, backgroundColor: cor, borderRadius: 1 }} />
-        <View style={{ width: 1.8, height: 2.5, backgroundColor: cor, borderRadius: 1 }} />
-        <View style={{ width: 1.8, height: 2.5, backgroundColor: cor, borderRadius: 1 }} />
-        <View style={{ width: 1.8, height: 2.5, backgroundColor: cor, borderRadius: 1 }} />
-      </View>
-    </View>
-  );
-}
-
-function IconeCoxinha({ cor }) {
-  return (
-    <View style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
-      <View
-        style={{
-          width: 12,
-          height: 12,
-          borderTopLeftRadius: 1,
-          borderTopRightRadius: 7,
-          borderBottomLeftRadius: 7,
-          borderBottomRightRadius: 7,
-          borderWidth: 1.7,
-          borderColor: cor,
-          transform: [{ rotate: '45deg' }],
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: cor }} />
-      </View>
-    </View>
-  );
-}
-
-function IconeTalheres({ cor }) {
-  return (
-    <View style={{ width: 18, height: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-      <View style={{ alignItems: 'center' }}>
-        <View style={{ flexDirection: 'row', gap: 1.4 }}>
-          <View style={{ width: 1.4, height: 5, backgroundColor: cor, borderRadius: 1 }} />
-          <View style={{ width: 1.4, height: 5, backgroundColor: cor, borderRadius: 1 }} />
-          <View style={{ width: 1.4, height: 5, backgroundColor: cor, borderRadius: 1 }} />
-        </View>
-        <View style={{ width: 4.5, height: 1.6, backgroundColor: cor, borderRadius: 1 }} />
-        <View style={{ width: 1.7, height: 7.5, backgroundColor: cor, borderRadius: 1 }} />
-      </View>
-      <View style={{ alignItems: 'center' }}>
-        <View
-          style={{
-            width: 3.5,
-            height: 7,
-            backgroundColor: cor,
-            borderTopLeftRadius: 3,
-            borderTopRightRadius: 1,
-          }}
-        />
-        <View style={{ width: 1.7, height: 7, backgroundColor: cor, borderRadius: 1 }} />
-      </View>
-    </View>
-  );
-}
-
-function IconeBebida({ cor }) {
-  return (
-    <View style={{ width: 18, height: 20, alignItems: 'center', justifyContent: 'flex-end' }}>
-      <View
-        style={{
-          width: 1.6,
-          height: 6,
-          backgroundColor: cor,
-          position: 'absolute',
-          top: 1,
-          right: 5,
-          transform: [{ rotate: '18deg' }],
-        }}
-      />
-      <View style={{ width: 13, height: 1.8, backgroundColor: cor, borderRadius: 1, marginBottom: 1 }} />
-      <View
-        style={{
-          width: 10,
-          height: 11,
-          borderWidth: 1.6,
-          borderColor: cor,
-          borderBottomLeftRadius: 2.5,
-          borderBottomRightRadius: 2.5,
-        }}
-      />
-    </View>
-  );
-}
-
-function IconeDoce({ cor }) {
-  return (
-    <View style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
-      <View
-        style={{
-          width: 11,
-          height: 11,
-          borderRadius: 5.5,
-          borderWidth: 1.7,
-          borderColor: cor,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <View style={{ width: 3.5, height: 3.5, borderRadius: 1.75, backgroundColor: cor }} />
-      </View>
-    </View>
-  );
-}
-
-function IconeProduto({ tipo }) {
+/** Pílula pequena (48): ícone 16 + texto `apoioForte`. */
+function Pilula({ icone, children, onPress, ativa = false, rotulo }) {
   const tema = useTema();
   const styles = useEstilos();
-  const [fundo, cor] = tema.categoria[ESTILO_ICONE_POR_TIPO[tipo] || ESTILO_ICONE_POR_TIPO.pastel];
-  const paleta = { fundo, cor };
-
+  const tinta = ativa ? tema.destaqueTexto : tema.tinta;
   return (
-    <View style={[styles.iconeProdutoBox, { backgroundColor: paleta.fundo }]}>
-      {tipo === 'pastel' && <IconePastel cor={paleta.cor} />}
-      {tipo === 'coxinha' && <IconeCoxinha cor={paleta.cor} />}
-      {tipo === 'talheres' && <IconeTalheres cor={paleta.cor} />}
-      {tipo === 'bebida' && <IconeBebida cor={paleta.cor} />}
-      {tipo === 'doce' && <IconeDoce cor={paleta.cor} />}
+    <Tocavel accessibilityRole="button" accessibilityLabel={rotulo} accessibilityState={{ selected: ativa }} haptico
+      onPress={onPress} style={[styles.pilula, { backgroundColor: ativa ? tema.destaque : tema.superficie }]}>
+      <Icone nome={icone} cor={tinta} tamanho={medida.icone.pequeno} traco={medida.traco.botao} />
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[tipo.apoioForte, { color: tinta }]}>{children}</Text>
+    </Tocavel>
+  );
+}
+
+/** Cartão da ilustração do catálogo vazio (ícone de produto sobre a cor da categoria). */
+function CartaoIlustracao({ icone, paleta, central = false, lado }) {
+  const tema = useTema();
+  const styles = useEstilos();
+  const [fundo, tinta] = tema.categoria[paleta];
+  const tamanho = central ? medida.ilustracao.central : medida.ilustracao.cartao;
+  return (
+    <View style={[styles.cartaoIlustracao, {
+      width: tamanho, height: tamanho, backgroundColor: fundo,
+      transform: central ? [] : [{ translateX: lado * medida.ilustracao.deslocamento },
+        { translateY: -espaco.x6 }, { rotate: lado < 0 ? `-${medida.ilustracao.giro}` : medida.ilustracao.giro }],
+    }, central && { boxShadow: sombra[tema.nome].nav, zIndex: 1 }]}>
+      <Icone nome={icone} cor={tinta} tamanho={tamanho / 2} traco={medida.traco.produto} />
     </View>
   );
 }
 
-function IconeVoltar({ cor }) {
-  return (
-    <View
-      style={{
-        width: 9,
-        height: 9,
-        borderLeftWidth: 2,
-        borderBottomWidth: 2,
-        borderColor: cor,
-        transform: [{ rotate: '45deg' }],
-        marginLeft: 3,
-      }}
-    />
-  );
-}
-
-// UC04: estado vazio do catálogo (negócio ainda sem produtos), conforme o protótipo
-function CatalogoVazio({ onVoltar, onCadastrar, atualizacao }) {
+// UC04: estado vazio do catálogo (negócio ainda sem produtos) — Vazio.png
+function CatalogoVazio({ onVoltar, onCadastrar, onVenderPorValor, atualizacao }) {
   const { bottom } = useSafeAreaInsets();
   const tema = useTema();
   const styles = useEstilos();
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={[styles.vazioConteudo, { paddingBottom: Math.max(bottom, espaco.x6) }]}
-        showsVerticalScrollIndicator={false} refreshControl={atualizacao}>
-        <View style={styles.vazioTopo}>
-          {onVoltar ? (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              style={styles.vazioBotaoVoltar}
-              onPress={onVoltar}
-              accessibilityRole="button"
-              accessibilityLabel="Voltar"
-            >
-              <IconeVoltar cor={tema.tinta} />
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.vazioBotaoEspaco} />
-          )}
-          <Text
-            accessibilityRole="header"
-            style={styles.vazioTituloTopo}
-          >
-            Produtos
+      <ScrollView refreshControl={atualizacao} showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.vazioConteudo, { paddingBottom: Math.max(bottom, espaco.x6) }]}>
+          <CabecalhoV4 titulo="Estoque" tema={tema} onVoltar={onVoltar} semVoltar={!onVoltar} />
+        <Entrada style={styles.ilustracao}>
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.ilustracao}>
+            <CartaoIlustracao icone="suco" paleta="bebidas" lado={-1} />
+            <CartaoIlustracao icone="brigadeiro" paleta="doces" lado={1} />
+            <CartaoIlustracao icone="pastel" paleta="salgados" central />
+          </View>
+        </Entrada>
+        <Entrada indice={1}>
+          <Text accessibilityRole="header" style={[tipo.titulo, styles.centro, { color: tema.tinta }]}>
+            Seu catálogo começa aqui
           </Text>
-          <View style={styles.vazioBotaoEspaco} />
-        </View>
-
-        <View style={styles.vazioIlustracao} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <View style={[styles.vazioCartao, styles.vazioCartaoEsquerda]}>
-            <View style={{ transform: [{ scale: 1.8 }] }}>
-              <IconeBebida cor={tema.categoria.bebidas[1]} />
-            </View>
-          </View>
-          <View style={[styles.vazioCartao, styles.vazioCartaoDireita]}>
-            <View style={{ transform: [{ scale: 1.8 }] }}>
-              <IconeDoce cor={tema.categoria.doces[1]} />
-            </View>
-          </View>
-          <View style={[styles.vazioCartao, styles.vazioCartaoCentro]}>
-            <View style={{ transform: [{ scale: 2.3 }] }}>
-              <IconePastel cor={tema.categoria.salgados[1]} />
-            </View>
-          </View>
-        </View>
-
-        <Text style={styles.vazioTitulo}>
-          Seu catálogo começa aqui
-        </Text>
-        <Text style={styles.vazioTexto}>
-          Cadastre o que você vende para registrar vendas com um toque e acompanhar o estoque.
-        </Text>
-
-        <View style={styles.vazioEspacador} />
-
-        <TouchableOpacity
-          activeOpacity={0.85}
-          style={styles.vazioBotaoCadastrar}
-          onPress={onCadastrar}
-          accessibilityRole="button"
-        >
-          <IconeMais cor={tema.ctaIcone} tamanho={12} />
-          <Text style={styles.vazioTextoCadastrar}>
-            Cadastrar primeiro produto
+          <Text style={[tipo.corpo, styles.centro, styles.vazioTexto, { color: tema.tintaSuave }]}>
+            Cadastre o que você vende para registrar vendas com um toque e acompanhar o estoque.
           </Text>
-        </TouchableOpacity>
+        </Entrada>
+        <View style={styles.espacador} />
+        <Entrada indice={2} style={styles.vazioAcoes}>
+          <Botao icone="plus" onPress={onCadastrar}>Cadastrar primeiro produto</Botao>
+          {onVenderPorValor && <Botao variante="texto" onPress={onVenderPorValor}>Vender sem catálogo, por valor</Botao>}
+        </Entrada>
       </ScrollView>
     </View>
   );
@@ -373,6 +103,7 @@ export default function Produtos({
   onNovoProduto,
   onAbrirCategorias,
   onVoltarVazio,
+  onVenderPorValor,
 }) {
   const { requisitar } = useSessao();
   const tema = useTema();
@@ -380,7 +111,6 @@ export default function Produtos({
 
   const { bottom } = useSafeAreaInsets();
   const [busca, setBusca] = useState(filtros.nome);
-  const [selecionandoEstoque, definirSelecionandoEstoque] = useState(false);
   const [categorias, setCategorias] = useState([]);
   const [tentativa, setTentativa] = useState(0);
   const [atualizando, setAtualizando] = useState(false);
@@ -525,6 +255,7 @@ export default function Produtos({
         atualizacao={atualizacao}
         onVoltar={onVoltarVazio}
         onCadastrar={onNovoProduto}
+        onVenderPorValor={onVenderPorValor}
       />
     );
   }
@@ -544,120 +275,52 @@ export default function Produtos({
 
   function renderConteudoLista() {
     if (lista.estado === 'carregando' && !atualizando) {
-      return (
-        <View style={styles.estadoVazio}>
-          <ActivityIndicator color={tema.tinta} accessibilityLabel="Carregando produtos" />
-        </View>
-      );
+      return <Esqueleto altura={medida.linha * 5} />;
     }
 
     if (lista.estado === 'erro') {
       return (
-        <View style={styles.estadoVazio}>
-          <Text
-            accessibilityLiveRegion="polite"
-            style={styles.estadoVazioTexto}
-          >
-            {lista.erro || 'Não foi possível carregar os produtos.'}
-          </Text>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.botaoEstado}
-            onPress={() => setTentativa((atual) => atual + 1)}
-            accessibilityRole="button"
-          >
-            <Text style={styles.textoBotaoEstado}>
-              Tentar de novo
-            </Text>
-          </TouchableOpacity>
+        <View style={styles.estado}>
+          <NotaV4 tema={tema} cor={tema.erro} icone="alert">{lista.erro || 'Não foi possível carregar os produtos.'}</NotaV4>
+          <Botao variante="secundario" tamanho="medio" icone="sync" onPress={() => setTentativa((atual) => atual + 1)}>
+            Tentar de novo
+          </Botao>
         </View>
       );
     }
 
     if (produtos.length === 0) {
       return (
-        <View style={styles.estadoVazio}>
-          <Text style={styles.estadoVazioTexto}>
-            Nenhum produto encontrado.
-          </Text>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.botaoEstado}
-            onPress={limparFiltros}
-            accessibilityRole="button"
-          >
-            <Text style={styles.textoBotaoEstado}>
-              Limpar filtros
-            </Text>
-          </TouchableOpacity>
+        <View style={styles.estado}>
+          <NotaV4 tema={tema} icone="search">Nenhum produto encontrado com esses filtros.</NotaV4>
+          <Botao variante="secundario" tamanho="medio" onPress={limparFiltros}>Limpar filtros</Botao>
         </View>
       );
     }
 
-    return produtos.map((produto, index) => {
-      const preco = paraCentavos(produto.preco);
-      const estoque = estadoEstoque(produto.quantidade);
-      const ehUltimo = index === produtos.length - 1;
-      // Sem a lista de categorias (falha ao carregar), não afirmar "Sem categoria" para quem tem uma
-      const nomeCategoria = produto.categoria || (produto.categoriaId ? 'Categoria' : 'Sem categoria');
-
-      return (
-        <View key={produto.id}>
-          <TouchableOpacity
-            activeOpacity={0.75}
-            style={styles.linhaProduto}
-            onPress={() => onSelecionarProduto?.(produto, selecionandoEstoque)}
-            accessibilityRole="button"
-          >
-            <IconeProduto tipo={obterTipoIcone(produto)} />
-
-            <View style={styles.infoProduto}>
-              <Text
-                numberOfLines={1}
-                style={styles.nomeProduto}
-              >
-                {produto.nomeExibicao}
-              </Text>
-
-              <View style={styles.subinfoLinha}>
-                {estoque.tipo === 'baixo' && (
-                  <View style={styles.badgeEstoqueBaixo}>
-                    <Text
-                      numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.textoBadgeEstoqueBaixo}
-                    >
-                      Estoque baixo
-                    </Text>
-                  </View>
-                )}
-
-                {estoque.tipo === 'semEstoque' && (
-                  <View style={styles.badgeSemEstoque}>
-                    <Text
-                      numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.textoBadgeSemEstoque}
-                    >
-                      Sem estoque
-                    </Text>
-                  </View>
-                )}
-
-                <Text
-                  numberOfLines={1}
-                  style={styles.subinfoTexto}
-                >
-                  {estoque.tipo === 'semEstoque' ? nomeCategoria : `${nomeCategoria} · ${estoque.texto}`}
-                </Text>
-              </View>
-            </View>
-
-            <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.precoProduto}>
-              {preco === null ? "—" : formatarCentavos(preco)}
-            </Text>
-          </TouchableOpacity>
-
-          {!ehUltimo && <View style={styles.divisor} />}
-        </View>
-      );
-    });
+    return (
+      <CartaoV4 tema={tema}>
+        {produtos.map((produto, index) => {
+          const preco = paraCentavos(produto.preco);
+          const estoque = estadoEstoque(produto.quantidade);
+          // Sem a lista de categorias (falha ao carregar), não afirmar "Sem categoria" para quem tem uma
+          const nomeCategoria = produto.categoria || (produto.categoriaId ? 'Categoria' : 'Sem categoria');
+          const selo = estoque.tipo === 'baixo' ? 'Estoque baixo' : estoque.tipo === 'semEstoque' ? 'Sem estoque' : null;
+          const detalhe = estoque.tipo === 'semEstoque' ? nomeCategoria : `${nomeCategoria} · ${estoque.texto}`;
+          return (
+            <Entrada key={produto.id} indice={index}>
+              <LinhaV4 tema={tema} divisoria={index > 0} rotulo={produto.nomeExibicao} selo={selo} detalhe={detalhe}
+                larguraLead={medida.midiaLista}
+                lead={<MidiaProduto nome={produto.nomeExibicao} categoria={produto.categoria} corCard={produto.corCard} tamanho={medida.midiaLista} />}
+                valor={preco === null ? '—' : formatarCentavos(preco)}
+                onPress={() => onSelecionarProduto?.(produto)}
+                rotuloAcessivel={`${produto.nomeExibicao}, ${detalhe}, ${preco === null ? 'sem preço' : formatarCentavos(preco)}`}
+                />
+            </Entrada>
+          );
+        })}
+      </CartaoV4>
+    );
   }
 
   return (
@@ -669,64 +332,21 @@ export default function Produtos({
         keyboardDismissMode="on-drag"
         refreshControl={atualizacao}
       >
-        {/* Cabeçalho da tela */}
         <View style={styles.cabecalho}>
-          <Text
-            accessibilityRole="header"
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.75}
-            style={styles.titulo}
-          >
-            Produtos
+          <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}
+            style={[tipo.titulo, styles.flexivel, { color: tema.tinta }]}>
+            Estoque
           </Text>
-
-          <TouchableOpacity
-            activeOpacity={0.85}
-            style={styles.botaoNovoProduto}
-            onPress={onNovoProduto}
-            accessibilityRole="button"
-          >
-            <IconeMais cor={tema.ctaTexto} tamanho={11} />
-            <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.textoBotaoNovoProduto}>
-              Novo produto
-            </Text>
-          </TouchableOpacity>
         </View>
 
-        {/* Ações secundárias; "Ajustar estoque" volta com o UC08 */}
-        <View style={styles.acoesLinha}>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.botaoAcaoSecundaria}
-            onPress={onAbrirCategorias}
-            accessibilityRole="button"
-          >
-            <IconeEtiqueta cor={tema.tinta} />
-            <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.textoBotaoAcao}>
-              Categorias
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={[styles.botaoAcaoSecundaria, selecionandoEstoque && { backgroundColor: tema.destaque }]}
-            onPress={() => definirSelecionandoEstoque((selecionando) => !selecionando)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: selecionandoEstoque }}
-          >
-            <Icone nome="box" tamanho={tipo.selo.lineHeight} cor={selecionandoEstoque ? tema.destaqueTexto : tema.tinta} />
-            <Text numberOfLines={1} maxFontSizeMultiplier={1.3}
-              style={[styles.textoBotaoAcao, selecionandoEstoque && { color: tema.destaqueTexto }]}>
-              Ajustar estoque
-            </Text>
-          </TouchableOpacity>
+        <View style={styles.acoes}>
+          <Pilula icone="tag" onPress={onAbrirCategorias}>Categorias</Pilula>
         </View>
 
-        {/* Campo de busca */}
-        <View style={styles.buscaContainer}>
-          <IconeLupa cor={tema.tintaFraca} />
+        <View style={[styles.busca, { backgroundColor: tema.superficie }]}>
+          <Icone nome="search" cor={tema.tintaFraca} tamanho={medida.icone.botao} />
           <TextInput
-            style={styles.buscaInput}
+            style={[tipo.corpo, styles.buscaInput, { color: tema.tinta }]}
             placeholder="Buscar por nome"
             placeholderTextColor={tema.placeholder}
             value={busca}
@@ -736,398 +356,77 @@ export default function Produtos({
             maxLength={100}
             accessibilityLabel="Buscar por nome"
           />
+          {busca ? (
+            <Tocavel accessibilityRole="button" accessibilityLabel="Limpar busca" onPress={() => setBusca('')} style={styles.limpar}>
+              <Icone nome="close" cor={tema.tintaFraca} tamanho={medida.icone.pequeno} />
+            </Tocavel>
+          ) : null}
         </View>
 
-        {/* Filtros de categoria */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipsContainer}
-          style={styles.chipsScroll}
-          keyboardShouldPersistTaps="handled"
-        >
-          {chips.map((chip) => {
-            const ativo = filtros.categoria === chip.id;
-            return (
-              <TouchableOpacity
-                key={chip.id}
-                activeOpacity={0.8}
-                style={[styles.chip, ativo && styles.chipAtivo]}
-                onPress={() => alterarFiltros({ categoria: chip.id })}
-                accessibilityRole="button"
-                accessibilityState={{ selected: ativo }}
-              >
-                <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.chipTexto, ativo && styles.chipTextoAtivo]}>
-                  {chip.rotulo}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        {selecionandoEstoque && (
-          <Text accessibilityLiveRegion="polite" style={styles.instrucaoEstoque}>
-            Selecione o produto que deseja ajustar.
-          </Text>
-        )}
-        {/* Contador, estoque e ordenação */}
-        <View style={styles.listaCabecalho}>
-          <Text style={styles.contadorProdutos}>
-            {lista.totalRegistros}{' '}
-            {lista.totalRegistros === 1 ? 'produto' : 'produtos'}
-          </Text>
-
-          <View style={styles.listaAcoes}>
-            <TouchableOpacity activeOpacity={0.7} onPress={alternarEstoque} style={styles.acaoLista} accessibilityRole="button">
-              <Text style={styles.ordenarTexto}>
-                Estoque: {rotuloEstoque}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity activeOpacity={0.7} onPress={alternarOrdenacao} style={styles.acaoLista} accessibilityRole="button">
-              <Text style={styles.ordenarTexto}>
-                {rotuloOrdenacao}
-              </Text>
-            </TouchableOpacity>
-          </View>
+        <View style={styles.chips}>
+          <FileiraChips rotulo="Categoria" valor={filtros.categoria} onChange={(id) => alterarFiltros({ categoria: id })}
+            opcoes={chips.map(({ id, rotulo }) => ({ id, rotulo }))} />
         </View>
 
-        {/* Card único com a lista de produtos */}
-        <View style={styles.cardLista}>{renderConteudoLista()}</View>
+        <TituloSecao
+          style={styles.tituloLista}
+          titulo={`${lista.totalRegistros} ${lista.totalRegistros === 1 ? 'produto' : 'produtos'}`}
+          acao={rotuloOrdenacao}
+          onAcao={alternarOrdenacao}
+        />
+        <Tocavel accessibilityRole="button" accessibilityLabel={`Filtro de estoque: ${rotuloEstoque}. Tocar para trocar`}
+          onPress={alternarEstoque} style={styles.filtroEstoque} escala={false}>
+          <Icone nome="filter" cor={tema.tintaFraca} tamanho={medida.icone.pequeno} />
+          <Text style={[tipo.apoioForte, { color: tema.tintaFraca }]}>Estoque: {rotuloEstoque}</Text>
+        </Tocavel>
+
+        {renderConteudoLista()}
 
         {podeCarregarMais && (
-          <View style={styles.carregarMaisArea}>
-            {erroMais ? (
-              <Text style={styles.estadoVazioTexto}>
-                {erroMais}
-              </Text>
-            ) : null}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              style={styles.botaoEstado}
-              onPress={carregarMais}
-              disabled={carregandoMais}
-              accessibilityRole="button"
-              accessibilityState={{ busy: carregandoMais }}
-            >
-              {carregandoMais ? (
-                <ActivityIndicator color={tema.tinta} />
-              ) : (
-                <Text style={styles.textoBotaoEstado}>
-                  {erroMais ? 'Tentar de novo' : 'Carregar mais'}
-                </Text>
-              )}
-            </TouchableOpacity>
+          <View style={styles.carregarMais}>
+            {erroMais ? <Text style={[tipo.apoio, { color: tema.textoErro }]}>{erroMais}</Text> : null}
+            <Botao variante="texto" tamanho="medio" carregando={carregandoMais} onPress={carregarMais}>
+              {erroMais ? 'Tentar de novo' : 'Carregar mais'}
+            </Botao>
           </View>
         )}
       </ScrollView>
 
-      <BarraNavegacao abaAtiva="produtos" aplicarAreaSegura={false} />
+      <BarraNavegacao abaAtiva="produtos" aplicarAreaSegura={false} aoAdicionarProduto={onNovoProduto} />
     </View>
   );
 }
 
-// Cores do V4 (Produtos.png / Vazio.png): superfícies sobre o fundo sem sombra, chip ativo em
-// "seleção", selos de estoque de SELOS, barra flutuante com navFundo + sombra.nav (única sombra).
+// Produtos.png / Vazio.png: superfícies sobre o fundo, chips em "seleção", selos de SELOS.
 const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: tema.fundo,
+  container: { flex: 1, backgroundColor: tema.fundo },
+  flexivel: { flex: 1, minWidth: 0 },
+  centro: { textAlign: 'center' },
+  conteudo: { paddingHorizontal: grade.margem },
+  cabecalho: { flexDirection: 'row', alignItems: 'center', gap: espaco.x2, minHeight: medida.cabecalho },
+  acoes: { flexDirection: 'row', marginTop: espaco.x4 },
+  pilula: {
+    flex: 1, minHeight: medida.pilulaPequena, borderRadius: medida.pilulaPequena / 2, paddingHorizontal: medida.pilulaPadding,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espaco.x2,
   },
-  conteudo: {
-    paddingHorizontal: grade.margem,
+  busca: {
+    minHeight: medida.campo, borderRadius: raio.r26, paddingHorizontal: espaco.x5, marginTop: espaco.x6,
+    flexDirection: 'row', alignItems: 'center', gap: espaco.x3,
   },
-  cabecalho: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: espaco.x4,
-    gap: espaco.x2,
+  buscaInput: { flex: 1, minWidth: 0, paddingVertical: espaco.x3 },
+  limpar: { width: medida.alvoMinimo, height: medida.alvoMinimo, alignItems: 'center', justifyContent: 'center', marginRight: -espaco.x3 },
+  chips: { marginTop: espaco.x4 },
+  tituloLista: { marginBottom: 0 },
+  filtroEstoque: {
+    flexDirection: 'row', alignItems: 'center', gap: espaco.x1, alignSelf: 'flex-start',
+    minHeight: medida.alvoMinimo, marginBottom: grade.secaoConteudo,
   },
-  titulo: {
-    ...tipo.titulo,
-    color: tema.tinta,
-    flex: 1,
-    minWidth: 0,
-  },
-  botaoNovoProduto: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: espaco.x2,
-    backgroundColor: tema.cta,
-    minHeight: medida.botaoMedio,
-    paddingHorizontal: espaco.x4,
-    borderRadius: raio.pilula,
-  },
-  textoBotaoNovoProduto: {
-    ...tipo.apoioForte,
-    color: tema.ctaTexto,
-  },
-  acoesLinha: {
-    flexDirection: 'row',
-    gap: grade.gutter,
-    marginBottom: espaco.x6,
-  },
-  botaoAcaoSecundaria: {
-    flex: 1,
-    minHeight: medida.botaoMedio,
-    backgroundColor: tema.superficie,
-    borderRadius: raio.pilula,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-  },
-  textoBotaoAcao: {
-    ...tipo.apoioForte,
-    color: tema.tinta,
-  },
-  buscaContainer: {
-    height: medida.campo,
-    backgroundColor: tema.superficie,
-    borderRadius: raio.r26,
-    paddingHorizontal: espaco.x5,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: espaco.x2,
-    marginBottom: espaco.x4,
-  },
-  buscaInput: {
-    ...tipo.corpo,
-    flex: 1,
-    color: tema.tinta,
-    paddingVertical: 0,
-  },
-  chipsScroll: {
-    marginBottom: espaco.x6,
-    marginHorizontal: -grade.margem,
-  },
-  chipsContainer: {
-    gap: espaco.x2,
-    paddingHorizontal: grade.margem,
-  },
-  chip: {
-    backgroundColor: tema.superficie,
-    paddingHorizontal: espaco.x4,
-    minHeight: medida.chip,
-    justifyContent: 'center',
-    borderRadius: raio.pilula,
-  },
-  chipAtivo: {
-    backgroundColor: tema.selecao,
-  },
-  chipTexto: {
-    ...tipo.apoioForte,
-    color: tema.tinta,
-  },
-  chipTextoAtivo: {
-    ...tipo.apoioForte,
-    color: tema.selecaoTexto,
-  },
-  listaCabecalho: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: espaco.x3,
-    flexWrap: 'wrap',
-    gap: espaco.x2,
-  },
-  contadorProdutos: {
-    ...tipo.secao,
-    color: tema.tinta,
-  },
-  instrucaoEstoque: { ...tipo.apoio, color: tema.tintaSuave, marginBottom: espaco.x2 },
-  listaAcoes: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: espaco.x3,
-    flexWrap: 'wrap',
-  },
-  acaoLista: { minHeight: medida.alvoMinimo, justifyContent: 'center' },
-  ordenarTexto: {
-    ...tipo.apoioForte,
-    color: tema.tintaSuave,
-  },
-  cardLista: {
-    backgroundColor: tema.superficie,
-    borderRadius: raio.r28,
-    paddingHorizontal: espaco.x4,
-    overflow: 'hidden',
-  },
-  linhaProduto: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: espaco.x3,
-    gap: espaco.x4,
-    minHeight: medida.linha,
-  },
-  iconeProdutoBox: {
-    width: medida.botaoIcone,
-    height: medida.botaoIcone,
-    borderRadius: raio.r14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  infoProduto: {
-    flex: 1,
-    minWidth: 0,
-  },
-  nomeProduto: {
-    ...tipo.corpo,
-    color: tema.tinta,
-  },
-  subinfoLinha: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: StyleSheet.hairlineWidth,
-  },
-  badgeEstoqueBaixo: {
-    backgroundColor: SELOS['Estoque baixo'][tema.nome].fundo,
-    paddingHorizontal: espaco.x2,
-    minHeight: medida.selo,
-    justifyContent: 'center',
-    borderRadius: raio.r12,
-  },
-  textoBadgeEstoqueBaixo: {
-    ...tipo.selo,
-    color: SELOS['Estoque baixo'][tema.nome].tinta,
-  },
-  badgeSemEstoque: {
-    backgroundColor: SELOS['Sem estoque'][tema.nome].fundo,
-    paddingHorizontal: espaco.x2,
-    minHeight: medida.selo,
-    justifyContent: 'center',
-    borderRadius: raio.r12,
-  },
-  textoBadgeSemEstoque: {
-    ...tipo.selo,
-    color: SELOS['Sem estoque'][tema.nome].tinta,
-  },
-  subinfoTexto: {
-    ...tipo.apoio,
-    flexShrink: 1,
-    color: tema.tintaFraca,
-  },
-  precoProduto: {
-    ...tipo.corpoForte,
-    color: tema.tinta,
-    ...numero,
-    flexShrink: 0,
-  },
-  divisor: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: tema.linha,
-    marginLeft: medida.botaoIcone + espaco.x4,
-  },
-  estadoVazio: {
-    paddingVertical: 28,
-    alignItems: 'center',
-  },
-  estadoVazioTexto: {
-    ...tipo.corpo,
-    color: tema.tintaFraca,
-    textAlign: 'center',
-  },
-  botaoEstado: {
-    marginTop: espaco.x3,
-    minHeight: medida.alvoMinimo,
-    paddingHorizontal: espaco.x4,
-    borderRadius: raio.pilula,
-    backgroundColor: tema.elevada,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  textoBotaoEstado: {
-    ...tipo.apoioForte,
-    color: tema.tinta,
-  },
-  carregarMaisArea: {
-    alignItems: 'center',
-    marginTop: 14,
-  },
-  vazioConteudo: {
-    flexGrow: 1,
-    paddingHorizontal: grade.margem,
-  },
-  vazioTopo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  vazioBotaoVoltar: {
-    width: medida.botaoIcone,
-    height: medida.botaoIcone,
-    borderRadius: raio.r24,
-    backgroundColor: tema.superficie,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  vazioBotaoEspaco: {
-    width: medida.botaoIcone,
-    height: medida.botaoIcone,
-  },
-  vazioTituloTopo: {
-    ...tipo.secao,
-    color: tema.tinta,
-  },
-  vazioIlustracao: {
-    height: 200,
-    marginTop: 36,
-    marginBottom: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  vazioCartao: {
-    position: 'absolute',
-    width: 96,
-    height: 96,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  vazioCartaoEsquerda: {
-    backgroundColor: tema.categoria.bebidas[0],
-    transform: [{ translateX: -62 }, { translateY: -6 }, { rotate: '-10deg' }],
-  },
-  vazioCartaoDireita: {
-    backgroundColor: tema.categoria.doces[0],
-    transform: [{ translateX: 62 }, { translateY: -12 }, { rotate: '10deg' }],
-  },
-  vazioCartaoCentro: {
-    width: 112,
-    height: 112,
-    borderRadius: 26,
-    backgroundColor: tema.categoria.salgados[0],
-    transform: [{ translateY: 18 }],
-  },
-  vazioTitulo: {
-    ...tipo.titulo,
-    color: tema.tinta,
-    textAlign: 'center',
-    marginBottom: 10,
-  },
-  vazioTexto: {
-    ...tipo.corpo,
-    color: tema.tintaSuave,
-    textAlign: 'center',
-    paddingHorizontal: 12,
-  },
-  vazioEspacador: {
-    flex: 1,
-    minHeight: 32,
-  },
-  vazioBotaoCadastrar: {
-    minHeight: medida.botao,
-    borderRadius: raio.pilula,
-    backgroundColor: tema.cta,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
-  vazioTextoCadastrar: {
-    ...tipo.corpoForte,
-    color: tema.ctaTexto,
-  },
+  estado: { gap: espaco.x3 },
+  carregarMais: { alignItems: 'center', marginTop: espaco.x4, gap: espaco.x2 },
+  vazioConteudo: { flexGrow: 1, paddingHorizontal: grade.margem },
+  ilustracao: { height: medida.ilustracao.altura, marginTop: espaco.x8, marginBottom: espaco.x6, alignItems: 'center', justifyContent: 'center' },
+  cartaoIlustracao: { position: 'absolute', borderRadius: medida.ilustracao.raio, alignItems: 'center', justifyContent: 'center' },
+  vazioTexto: { marginTop: espaco.x3, paddingHorizontal: espaco.x3 },
+  espacador: { flex: 1, minHeight: espaco.x8 },
+  vazioAcoes: { gap: espaco.x3 },
 }));

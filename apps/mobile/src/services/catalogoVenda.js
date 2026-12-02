@@ -3,11 +3,12 @@ import { paraProdutoDasTelas } from '../utils/produtoExibicao';
 import { buscarProduto } from './produtos';
 
 export function paraProdutoDaVenda(produto) {
-  const { id, nomeExibicao, categoriaId, arquivado } = paraProdutoDasTelas(produto);
+  const { id, nomeExibicao, categoriaId, arquivado, corCard } = paraProdutoDasTelas(produto);
   return {
     id,
     nome: nomeExibicao,
     categoriaId,
+    corCard,
     precoCentavos: paraCentavos(produto.precoVenda),
     versao: produto.versao,
     indisponivel: arquivado,

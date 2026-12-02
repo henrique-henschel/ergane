@@ -1,12 +1,16 @@
 import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { espaco, grade, marca, medida, raio, tipo } from '../../../theme';
+import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { espaco, grade, marca, medida, raio, temas, tipo } from '../../../theme';
 import { useTema } from '../../ajustes/ProvedorAparencia';
 import { useSessao } from '../../auth/ProvedorSessao';
 import BarraNavegacao from '../../components/BarraNavegacao';
+import { Esqueleto, ValorDinheiro } from '../../components/Blocos';
+import { Entrada } from '../../components/Movimento';
+import { BotaoIcone } from '../../components/TelaV4';
+import { Tocavel } from '../../components/Tocavel';
 import { useConsultaDeTela } from '../../hooks/useConsultaDeTela';
 import { useNegocio } from '../../negocio/ProvedorNegocio';
 import { criarApiAjustes } from '../../services/ajustes';
@@ -35,31 +39,29 @@ const perimetroMeta = 2 * Math.PI * raioMeta;
 function Cabecalho({ tema }) {
   return (
     <View style={styles.cabecalho}>
-      <Text accessibilityRole="header" accessibilityLabel="Ergane, Início" numberOfLines={1}
-        style={[tipo.titulo, styles.flexivel, { color: tema.link }]}>
-        ergane
+      <Text accessibilityRole="header" numberOfLines={1}
+        style={[tipo.titulo, styles.flexivel, { color: tema.tinta }]}>
+        Início
       </Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Abrir Thiago, assistente de IA"
-        onPress={() => router.push('/assistente')} style={styles.pilulaIa}>
-        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} accessible={false}>
+      <Tocavel accessibilityRole="button" accessibilityLabel="Abrir Thiago, assistente de IA" haptico
+        onPress={() => router.push('/assistente')} style={[styles.pilulaIa, { backgroundColor: marca.roxo }]}>
+        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}
+          accessible={Platform.OS === 'web' ? undefined : false} aria-hidden="true">
           <Defs>
             <LinearGradient id="inicio-ia" x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0" stopColor={marca.lavanda} stopOpacity={0.5} />
-              <Stop offset="1" stopColor={marca.limeSuave} stopOpacity={0.6} />
+            <Stop offset="0" stopColor={marca.lavandaTexto} stopOpacity={0.55} />
+            <Stop offset="1" stopColor={marca.roxo} stopOpacity={0.82} />
             </LinearGradient>
           </Defs>
           <Rect width="100%" height="100%" fill="url(#inicio-ia)" />
         </Svg>
-        <Icone nome="spark" cor={tema.info[1]} tamanho={tipo.selo.lineHeight} />
+        <Icone nome="spark" cor={temas.escuro.tinta} tamanho={medida.icone.botao} traco={medida.traco.produto} />
         <Text numberOfLines={1} maxFontSizeMultiplier={1.3}
-          style={[tipo.apoioForte, { color: tema.nome === 'escuro' ? tema.tinta : marca.lavandaTexto }]}>
+          style={[tipo.apoioForte, { color: temas.escuro.tinta }]}>
           Thiago
         </Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Avisos"
-        onPress={() => router.push('/alertas')} style={[styles.botaoIcone, { backgroundColor: tema.superficie }]}>
-        <Icone nome="bell" cor={tema.tinta} />
-      </Pressable>
+      </Tocavel>
+      <BotaoIcone nome="bell" rotulo="Avisos" tema={tema} onPress={() => router.push('/alertas')} />
     </View>
   );
 }
@@ -69,7 +71,8 @@ function AnelMeta({ percentual, tema }) {
   const dimensao = centro * 2;
   const preenchimento = Math.min(percentual, 100) / 100;
   return (
-    <Svg width={dimensao} height={dimensao} accessible={false}>
+    <Svg width={dimensao} height={dimensao}
+      accessible={Platform.OS === 'web' ? undefined : false} aria-hidden="true">
       <Circle cx={centro} cy={centro} r={raioMeta} stroke={tema.linha} strokeWidth={espaco.x1 - 1} fill="none" />
       {preenchimento > 0 && <Circle cx={centro} cy={centro} r={raioMeta}
         stroke={tema.link} strokeWidth={espaco.x1 - 1} fill="none" strokeLinecap="round"
@@ -79,50 +82,56 @@ function AnelMeta({ percentual, tema }) {
   );
 }
 
-function Resumo({ tema, meta, carregando }) {
+function Resumo({ tema, meta, carregando, negocio }) {
   const [mostrar, definirMostrar] = useState(true);
   const realizado = paraCentavos(meta?.valorRealizado);
   const alvo = paraCentavos(meta?.valorAlvo);
   const percentual = realizado !== null && alvo > 0 ? Math.floor(realizado * 100 / alvo) : null;
-  const dinheiro = realizado === null ? '—' : formatarCentavos(realizado);
-  const [reais, moedas] = dinheiro.split(',');
 
   return (
     <View style={[styles.resumo, { backgroundColor: tema.superficie }]}>
-      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} accessible={false}>
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}
+        accessible={Platform.OS === 'web' ? undefined : false} aria-hidden="true" pointerEvents="none">
         <Defs>
-          <LinearGradient id="inicio-resumo" x1="1" y1="0" x2="0.35" y2="0.84">
-            <Stop offset="0" stopColor={tema.info[1]} stopOpacity={0.23} />
-            <Stop offset="0.6" stopColor={tema.destaque} stopOpacity={0.17} />
-            <Stop offset="1" stopColor={tema.superficie} stopOpacity={0} />
-          </LinearGradient>
+          <RadialGradient id="inicio-resumo-lavanda" cx="92%" cy="14%" rx="64%" ry="92%">
+            <Stop offset="0" stopColor={tema.info[0]} />
+            <Stop offset="1" stopColor={tema.info[0]} stopOpacity={0} />
+          </RadialGradient>
+          <RadialGradient id="inicio-resumo-verde" cx="61%" cy="102%" rx="49%" ry="67%">
+            <Stop offset="0" stopColor={tema.sucesso[0]} />
+            <Stop offset="1" stopColor={tema.sucesso[0]} stopOpacity={0} />
+          </RadialGradient>
         </Defs>
-        <Rect width="100%" height="100%" fill="url(#inicio-resumo)" />
+        <Rect width="100%" height="100%" fill="url(#inicio-resumo-lavanda)" />
+        <Rect width="100%" height="100%" fill="url(#inicio-resumo-verde)" />
       </Svg>
       <View style={styles.linha}>
-        <Text style={[tipo.apoio, styles.flexivel, { color: tema.tintaSuave }]}>Hoje · Vendido</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={mostrar ? 'Ocultar valores' : 'Mostrar valores'}
-          accessibilityState={{ checked: !mostrar }} onPress={() => definirMostrar(!mostrar)}
+        <Tocavel accessibilityRole="button" accessibilityLabel={`Vendido hoje em ${negocio ?? 'seu negócio'}. Trocar de negócio`}
+          onPress={() => router.push('/trocar-negocio')} escala={false} style={[styles.linha, styles.flexivel]}>
+          <Text numberOfLines={1} style={[tipo.apoio, styles.encolher, { color: tema.tintaSuave }]}>
+            Hoje · {negocio ?? 'Vendido'}
+          </Text>
+          <Icone nome="down" cor={tema.tintaSuave} tamanho={medida.icone.pequeno} />
+        </Tocavel>
+        <Tocavel accessibilityRole="button" accessibilityLabel={mostrar ? 'Ocultar valores' : 'Mostrar valores'}
+          accessibilityState={{ checked: !mostrar }} haptico onPress={() => definirMostrar(!mostrar)}
           style={styles.ocultar}>
-          <Icone nome={mostrar ? 'eye' : 'lock'} cor={tema.tintaSuave} />
-        </Pressable>
+          <Icone nome={mostrar ? 'eye' : 'eyeOff'} cor={tema.tintaSuave} />
+        </Tocavel>
       </View>
       {carregando && realizado === null ? (
-        <ActivityIndicator style={styles.carregandoTotal} color={tema.tinta} accessibilityLabel="Carregando total de hoje" />
+        <Esqueleto altura={tipo.dinheiro.lineHeight} largura="60%" arredondado={raio.r12} style={styles.carregandoTotal} />
       ) : (
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} maxFontSizeMultiplier={1.2}
-          style={[tipo.dinheiro, { color: tema.tinta }]}>
-          {mostrar ? reais : '••••'}{mostrar && moedas && <Text style={{ color: tema.tintaMuitoFraca }}>,{moedas}</Text>}
-        </Text>
+        <ValorDinheiro centavos={realizado} oculto={!mostrar} corCentavos={tema.tintaFraca} style={styles.valorResumo} />
       )}
       <View style={[styles.linha, styles.rodapeResumo]}>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/analises/semanas')}
+        <Tocavel accessibilityRole="button" onPress={() => router.push('/analises/semanas')}
           style={[styles.pilulaSemana, { borderColor: tema.tintaMuitoFraca }]}>
-          <Icone nome="cal" cor={tema.tinta} tamanho={tipo.selo.lineHeight} />
+          <Icone nome="cal" cor={tema.tinta} tamanho={medida.icone.pequeno} traco={medida.traco.botao} />
           <Text style={[tipo.apoioForte, { color: tema.tinta }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
             Por semana
           </Text>
-        </Pressable>
+        </Tocavel>
         {mostrar && percentual !== null && (
           <View style={styles.meta} accessible accessibilityLabel={`Meta do dia: ${percentual}%`}>
             <AnelMeta percentual={percentual} tema={tema} />
@@ -139,15 +148,17 @@ function Resumo({ tema, meta, carregando }) {
 function Atalhos({ tema }) {
   return (
     <View style={styles.atalhos}>
-      {atalhos.map(({ rotulo, icone, rota, principal }) => (
-        <Pressable key={rota} accessibilityRole="button" accessibilityLabel={rotulo}
-          onPress={() => router.push(rota)} style={styles.atalho}>
+      {atalhos.map(({ rotulo, icone, rota, principal }, indice) => (
+        <Entrada key={rota} indice={indice + 1} style={styles.atalho}>
+        <Tocavel accessibilityRole="button" accessibilityLabel={rotulo} haptico
+          onPress={() => router.push(rota)} style={styles.atalhoToque}>
           <View style={[styles.iconeAtalho, { backgroundColor: principal ? tema.destaque : tema.superficie }]}>
             <Icone nome={icone} cor={principal ? tema.destaqueTexto : tema.tinta} />
           </View>
           <Text style={[tipo.apoioForte, { color: tema.tinta, textAlign: 'center' }]}
             numberOfLines={1} maxFontSizeMultiplier={1.3}>{rotulo}</Text>
-        </Pressable>
+        </Tocavel>
+        </Entrada>
       ))}
     </View>
   );
@@ -162,9 +173,10 @@ function VendaRecente({ venda, tema }) {
   const horario = venda.horaOcorrencia?.slice(0, 5);
   const valor = paraCentavos(venda.valor);
   const titulo = produtos.join(', ') || (venda.detalhada ? 'Venda registrada' : 'Venda sem itens detalhados');
+  const aReceber = paraCentavos(venda.saldoEmAberto) > 0;
 
   return (
-    <Pressable accessibilityRole="button" style={[styles.linha, styles.venda]}
+    <Tocavel accessibilityRole="button" escala={false} style={[styles.linha, styles.venda]}
       onPress={() => router.push({ pathname: '/historico/[id]', params: { id: venda.id } })}>
       <View style={[styles.leadVenda, { backgroundColor: fundo }]}>
         <Icone nome={icone} cor={tinta} />
@@ -172,13 +184,13 @@ function VendaRecente({ venda, tema }) {
       <View style={styles.flexivel}>
         <Text numberOfLines={1} style={[tipo.corpo, { color: tema.tinta }]}>{titulo}</Text>
         <Text numberOfLines={1} style={[tipo.apoio, { color: tema.tintaSuave }]}>
-          {[pagamento, horario].filter(Boolean).join(' · ')}
+          {[aReceber ? 'A receber' : pagamento, horario].filter(Boolean).join(' · ')}
         </Text>
       </View>
-      <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[tipo.corpoForte, styles.valorVenda, { color: tema.sucesso[1] }]}>
-        {valor === null ? '—' : formatarCentavos(valor)}
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[tipo.corpoForte, styles.valorVenda, { color: aReceber ? tema.tintaFraca : tema.sucesso[1] }]}>
+        {valor === null ? '—' : `${aReceber ? '' : '+'}${formatarCentavos(valor)}`}
       </Text>
-    </Pressable>
+    </Tocavel>
   );
 }
 
@@ -211,27 +223,27 @@ export default function Inicio() {
     <View style={[styles.tela, { backgroundColor: tema.fundo }]}>
       <ScrollView contentContainerStyle={[styles.conteudo, { paddingBottom: Math.max(grade.rodapeComNav, bottom + medida.nav.altura + espaco.x8) }]}>
         <Cabecalho tema={tema} />
-        <Resumo tema={tema} meta={meta} carregando={consulta.carregando} />
+        <Entrada><Resumo tema={tema} meta={meta} carregando={consulta.carregando} negocio={conta?.nome} /></Entrada>
         <Atalhos tema={tema} />
         {erro ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`${erro} Tentar novamente`}
+          <Tocavel accessibilityRole="button" accessibilityLabel={`${erro} Tentar novamente`}
             onPress={consulta.recarregar}
             style={[styles.tentar, { backgroundColor: tema.atencao[0] }]}>
             <Text accessibilityLiveRegion="polite" style={[tipo.apoio, styles.flexivel, { color: tema.atencao[1] }]}>{erro}</Text>
             <Icone nome="sync" cor={tema.atencao[1]} />
-          </Pressable>
+          </Tocavel>
         ) : null}
-        <View style={[styles.recentes, { backgroundColor: tema.superficie }]}>
+        <Entrada indice={5} style={[styles.recentes, { backgroundColor: tema.superficie }]}>
           <View style={styles.linha}>
             <Text accessibilityRole="header" style={[tipo.secao, styles.flexivel, { color: tema.tinta }]}>Vendas recentes</Text>
-            <Pressable accessibilityRole="button" onPress={() => router.push('/historico')} style={styles.verTodas}>
-              <Text style={[tipo.apoioForte, { color: tema.tintaSuave }]} numberOfLines={1}>Ver todas</Text>
-            </Pressable>
+            <Tocavel accessibilityRole="button" onPress={() => router.push('/historico')} style={styles.verTodas}>
+              <Text style={[tipo.apoioForte, { color: tema.tintaFraca }]} numberOfLines={1}>Ver todas</Text>
+            </Tocavel>
           </View>
           {vendas?.map((venda) => <VendaRecente key={venda.id} venda={venda} tema={tema} />)}
           {vendas?.length === 0 && <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>Nenhuma venda registrada.</Text>}
-          {vendas === null && consulta.carregando && <ActivityIndicator color={tema.tinta} accessibilityLabel="Carregando vendas recentes" />}
-        </View>
+          {vendas === null && consulta.carregando && <Esqueleto altura={medida.linha * 3} arredondado={raio.r20} />}
+        </Entrada>
       </ScrollView>
       <BarraNavegacao abaAtiva="inicio" aplicarAreaSegura={false} />
     </View>
@@ -243,7 +255,6 @@ const styles = StyleSheet.create({
   conteudo: { paddingHorizontal: grade.margem, gap: espaco.x6 },
   flexivel: { flex: 1, minWidth: 0 },
   cabecalho: { minHeight: medida.cabecalho, flexDirection: 'row', alignItems: 'center', gap: espaco.x2 },
-  botaoIcone: { width: medida.botaoIcone, height: medida.botaoIcone, borderRadius: raio.r24, justifyContent: 'center', alignItems: 'center' },
   pilulaIa: {
     minHeight: medida.pilulaPequena, borderRadius: raio.r24, overflow: 'hidden', paddingHorizontal: espaco.x4,
     flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: espaco.x2,
@@ -251,19 +262,22 @@ const styles = StyleSheet.create({
   resumo: { paddingHorizontal: espaco.x5, paddingVertical: espaco.x4, borderRadius: raio.r32, overflow: 'hidden' },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco.x2 },
   ocultar: { minHeight: medida.alvoMinimo, minWidth: medida.alvoMinimo, alignItems: 'center', justifyContent: 'center', marginVertical: -espaco.x2 },
-  carregandoTotal: { height: tipo.dinheiro.lineHeight, alignSelf: 'flex-start' },
+  carregandoTotal: { marginTop: espaco.x2 },
+  valorResumo: { marginTop: espaco.x2 },
+  encolher: { flexShrink: 1 },
   rodapeResumo: { marginTop: espaco.x4, justifyContent: 'space-between', flexWrap: 'wrap' },
   pilulaSemana: {
     minHeight: medida.chip, paddingHorizontal: espaco.x4, borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row', alignItems: 'center', gap: espaco.x2, borderRadius: raio.pilula,
   },
   meta: { flexDirection: 'row', alignItems: 'center', gap: espaco.x2 },
-  atalhos: { flexDirection: 'row', justifyContent: 'space-between', gap: espaco.x1 },
-  atalho: { flex: 1, minWidth: 0, alignItems: 'center', gap: espaco.x2 },
-  iconeAtalho: { width: medida.botao, height: medida.botao, borderRadius: raio.r28, alignItems: 'center', justifyContent: 'center' },
+  atalhos: { flexDirection: 'row', gap: grade.gutter },
+  atalho: { flex: 1, minWidth: 0 },
+  atalhoToque: { alignItems: 'center', gap: espaco.x2 },
+  iconeAtalho: { width: medida.botao, maxWidth: '100%', aspectRatio: 1, borderRadius: raio.r28, alignItems: 'center', justifyContent: 'center' },
   recentes: { padding: espaco.x5, borderRadius: raio.r32 },
   verTodas: { minHeight: medida.alvoMinimo, justifyContent: 'center', flexShrink: 0 },
-  venda: { minHeight: medida.botao, gap: espaco.x3 },
+  venda: { minHeight: medida.botao, gap: espaco.x4 },
   leadVenda: { width: medida.lead, height: medida.lead, borderRadius: raio.r12, justifyContent: 'center', alignItems: 'center' },
   valorVenda: { fontVariant: ['tabular-nums'], flexShrink: 0 },
   tentar: { minHeight: medida.alvoMinimo, borderRadius: raio.r20, padding: espaco.x3, flexDirection: 'row', alignItems: 'center', gap: espaco.x2 },

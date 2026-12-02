@@ -1,8 +1,9 @@
 const prazoSenha = 30 * 24 * 60 * 60 * 1000;
 const margemAccessToken = 15000;
+const prazoOfflineMs = 7 * 24 * 60 * 60 * 1000;
 const senhaDeConfirmacaoInvalida = (erro) => erro.codigo === 'SENHA_CONFIRMACAO_INVALIDA';
 
-export function criarSessao({ api, armazenamento, verificarBiometria, agora = Date.now }) {
+export function criarSessao({ api, armazenamento, verificarBiometria, guardarSessaoOffline, lerSessaoOffline, agora = Date.now }) {
   let estado = {
     estado: 'inicial',
     contas: [],
@@ -12,6 +13,7 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
     biometriaAtiva: false,
     revalidando: false,
     erro: null,
+    offline: false,
   };
   let credenciais = null;
   let registro = null;
@@ -29,7 +31,7 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
   const ouvintes = new Set();
   const operacoes = new Map();
 
-  function publicar(situacao, { contas = [], conta = null, erro = null, revalidando = false } = {}) {
+  function publicar(situacao, { contas = [], conta = null, erro = null, revalidando = false, offline = false } = {}) {
     if (encerrando && situacao !== 'visitante') return;
     if (revalidandoAoVoltar && !revalidando && ['autorizado', 'escolher'].includes(situacao)) return;
     if (conta || situacao === 'escolher') nomeUltimoNegocio = conta?.nome ?? null;
@@ -42,6 +44,7 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
       biometriaAtiva: modo === 'biometria' && situacao !== 'visitante',
       revalidando,
       erro,
+      offline,
     };
     for (const ouvinte of ouvintes) ouvinte();
   }
@@ -183,11 +186,18 @@ export function criarSessao({ api, armazenamento, verificarBiometria, agora = Da
       }
 
       publicar(conta ? 'autorizado' : 'escolher', { contas, conta });
+      if (conta) await guardarSessaoOffline?.(conta).catch(() => {});
     } catch (erro) {
       if (erro.status === 401) {
         await limparSessao(erro);
       } else {
-        publicar('indisponivel', { erro });
+        let cache = null;
+        try { cache = await lerSessaoOffline?.(); } catch { /* sem cache local seguro: exigir conexão */ }
+        const cacheValido = cache?.conta?.contaId && Number.isFinite(cache.validadaEm)
+          && agora() >= cache.validadaEm && agora() - cache.validadaEm <= prazoOfflineMs;
+        if (cacheValido && registroValido(registro)) {
+          publicar('autorizado', { conta: cache.conta, contas: [cache.conta], offline: true });
+        } else publicar('indisponivel', { erro });
       }
     }
   }

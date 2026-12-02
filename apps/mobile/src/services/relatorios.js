@@ -32,7 +32,7 @@ export const rotuloDia = (iso) => diaRotulo.format(new Date(`${iso}T00:00:00Z`))
 export const totalVendas = (vendas) => vendas.reduce((total, venda) => total + (paraCentavos(venda.valor) ?? 0), 0);
 
 export async function consultarVendasNoPeriodo(requisitar, {
-  de, ate, situacao, origem, produtoId, formaPagamentoInformada, signal,
+  de, ate, situacao, origem, produtoId, formaPagamentoInformada, incluirItens = false, signal,
 } = {}) {
   const parametros = new URLSearchParams({ tamanho: '100' });
   if (de) parametros.set('de', de);
@@ -41,6 +41,7 @@ export async function consultarVendasNoPeriodo(requisitar, {
   if (origem) parametros.set('origem', origem);
   if (produtoId) parametros.set('produtoId', produtoId);
   if (formaPagamentoInformada) parametros.set('formaPagamentoInformada', formaPagamentoInformada);
+  if (incluirItens) parametros.set('incluirItens', 'true');
   const registros = new Map();
   let cobertura = null;
   for (let pagina = 0; !signal?.aborted; pagina += 1) {

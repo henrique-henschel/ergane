@@ -1,5 +1,6 @@
 package br.app.ergane.api.inteligencia.websocket;
 
+import br.app.ergane.api.compartilhado.security.ConfiguracaoCors;
 import br.app.ergane.api.compartilhado.security.UsuarioAutenticado;
 import br.app.ergane.api.identidade.service.ContaService;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,7 +17,6 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
 import org.springframework.web.socket.server.HandshakeInterceptor;
 
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -36,12 +36,8 @@ class ConfiguracaoWebSocketIa implements WebSocketConfigurer {
         if (ambiente.matchesProfiles("local & !prod & !staging")) {
             permitidas.addAll(List.of("http://localhost:8081", "http://127.0.0.1:8081"));
         }
-        Arrays.stream(configuradas.split(",")).map(String::strip).filter(origem -> !origem.isEmpty()).forEach(origem -> {
-            if (origem.contains("*") || !origem.startsWith("https://")) {
-                throw new IllegalArgumentException("Configure origens HTTPS explícitas para o WebSocket.");
-            }
-            permitidas.add(origem);
-        });
+        // Mesma política do CORS: origens exatas, HTTPS ou HTTP em loopback (Expo Web apontando para o staging).
+        permitidas.addAll(ConfiguracaoCors.origensConfiguradas(configuradas, "ergane.ia.websocket.origens"));
         this.origens = permitidas.toArray(String[]::new);
     }
 

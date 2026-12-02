@@ -1,31 +1,47 @@
-import { useEffect, useRef, useState } from 'react';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import {
-  ActivityIndicator,
-  FlatList,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { guardarCatalogo, listarCatalogoLocal, listarCategoriasLocal } from '../../offline/banco';
 
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { espaco, grade, medida, numero, raio, temas, tipo } from '../../../theme';
-import { BotaoIcone } from '../../components/TelaV4';
-import { Icone } from '../acesso/componentes';
 import { useTema } from '../../ajustes/ProvedorAparencia';
+import { Esqueleto } from '../../components/Blocos';
+import { CardProduto } from '../../components/CardProduto';
+import { FileiraChips } from '../../components/Controles';
+import { Rebote } from '../../components/Movimento';
+import { BotaoIcone, FolhaV4, NotaV4 } from '../../components/TelaV4';
+import { Tocavel } from '../../components/Tocavel';
+import { useMovimentoReduzido } from '../../hooks/useMovimentoReduzido';
 import { criarUseEstilos } from '../../hooks/useTema';
+import { paraProdutoDaVenda } from '../../services/catalogoVenda';
 import { listarCategorias } from '../../services/categorias';
 import { listarProdutos } from '../../services/produtos';
-import { paraProdutoDaVenda } from '../../services/catalogoVenda';
-import { formatarCentavos } from '../../utils/dinheiro';
-import { sugerirIcone } from '../../utils/iconeProduto';
+import { formatarCentavos, formatarEntradaDinheiro } from '../../utils/dinheiro';
+import { estadoEstoque, formatarSaldo, paraProdutoDasTelas } from '../../utils/produtoExibicao';
+import { Botao, Campo, Icone } from '../acesso/componentes';
 
 const todasCategorias = { id: 'todas', nome: 'Todos' };
 
+/** Produto da venda + o que o card mostra (categoria e situação do estoque). Não altera o carrinho. */
+function paraCard(registro, categorias) {
+  const daTela = paraProdutoDasTelas(registro);
+  return {
+    ...paraProdutoDaVenda(registro),
+    categoria: categorias.find(({ id }) => id === daTela.categoriaId)?.nome ?? null,
+    estoque: estadoEstoque(daTela.quantidade),
+  };
+}
+
+function seloDoCard(estoque) {
+  if (estoque.tipo === 'semEstoque') return { texto: 'Esgotado', tipo: 'esgotado' };
+  if (estoque.tipo === 'baixo') return { texto: `Restam ${formatarSaldo(estoque.saldo)}`, tipo: 'restam' };
+  return null;
+}
+
 export default function Vender({
   requisitar,
+  contaId,
   filtros,
   onAlterarFiltros,
   carrinho,
@@ -35,40 +51,65 @@ export default function Vender({
   onAlterarQuantidade,
   onRevisarVenda,
   onVoltar,
+  abrirValorAvulso = false,
 }) {
   const tema = useTema();
   const styles = useEstilos();
+  const reduzir = useMovimentoReduzido();
+  const { width } = useWindowDimensions();
+  const { bottom, left, right } = useSafeAreaInsets();
+  const larguraCard = grade.duasColunas(width - left - right);
   const [categorias, setCategorias] = useState([]);
-  const [lista, setLista] = useState({ produtos: [], carregando: true });
+  const [lista, setLista] = useState({ registros: [], carregando: true });
   const [recarga, setRecarga] = useState(0);
+  const [avulso, setAvulso] = useState(abrirValorAvulso);
+  const [valorAvulso, setValorAvulso] = useState('');
   const consultaAtual = useRef(null);
   const { nome, categoria } = filtros;
 
   useEffect(() => {
     let ativa = true;
-    listarCategorias(requisitar).then((registros) => {
+    listarCategorias(requisitar).then(async (registros) => {
       if (ativa) setCategorias(registros);
-    }).catch(() => {});
+      await guardarCatalogo(contaId, [], registros).catch(() => {});
+    }).catch(async () => {
+      const registros = await listarCategoriasLocal(contaId).catch(() => []);
+      if (ativa) setCategorias(registros);
+    });
     return () => { ativa = false; };
-  }, [requisitar, recarga]);
+  }, [requisitar, recarga, contaId]);
 
   useEffect(() => {
     const consulta = { filtros: { nome, categoria }, carregando: true };
     consultaAtual.current = consulta;
-    setLista({ produtos: [], carregando: true });
+    setLista((atual) => ({ registros: [], carregando: true, totalRegistros: atual.totalRegistros }));
     const atraso = setTimeout(async () => {
       try {
         const pagina = await listarProdutos(requisitar, consulta.filtros);
+        guardarCatalogo(contaId, pagina.registros, categorias).catch(() => {});
         if (consultaAtual.current === consulta) {
           setLista({
-            produtos: pagina.registros.map(paraProdutoDaVenda),
+            registros: pagina.registros,
             pagina: pagina.pagina,
             totalPaginas: pagina.totalPaginas,
+            totalRegistros: pagina.totalRegistros,
           });
+        }
+        if (!nome && !categoria) {
+          for (let indice = 1; indice < Math.min(pagina.totalPaginas, 21); indice += 1) {
+            const extra = await listarProdutos(requisitar, {}, indice);
+            await guardarCatalogo(contaId, extra.registros, categorias).catch(() => {});
+          }
         }
       } catch {
         if (consultaAtual.current === consulta) {
-          setLista({ produtos: [], erro: 'Não foi possível carregar o catálogo.' });
+          const locais = await listarCatalogoLocal(contaId).catch(() => []);
+          const filtrados = locais.filter((produto) =>
+            (!nome || produto.nome?.toLocaleLowerCase('pt-BR').includes(nome.toLocaleLowerCase('pt-BR')))
+            && (!categoria || produto.categoriaId === categoria));
+          if (filtrados.length) {
+            setLista({ registros: filtrados, pagina: 0, totalPaginas: 1, totalRegistros: filtrados.length, offline: true });
+          } else setLista({ registros: [], erro: 'Não foi possível carregar o catálogo.' });
         }
       } finally {
         consulta.carregando = false;
@@ -91,12 +132,13 @@ export default function Vender({
       const pagina = await listarProdutos(requisitar, consulta.filtros, lista.pagina + 1);
       if (consultaAtual.current === consulta) {
         setLista((atual) => {
-          const ids = new Set(atual.produtos.map((produto) => produto.id));
-          const novos = pagina.registros.map(paraProdutoDaVenda).filter((produto) => !ids.has(produto.id));
+          const ids = new Set(atual.registros.map((registro) => registro.id));
           return {
-            produtos: [...atual.produtos, ...novos],
+            ...atual,
+            registros: [...atual.registros, ...pagina.registros.filter((registro) => !ids.has(registro.id))],
             pagina: pagina.pagina,
             totalPaginas: pagina.totalPaginas,
+            carregandoMais: false,
           };
         });
       }
@@ -109,6 +151,7 @@ export default function Vender({
     }
   }
 
+  const produtos = useMemo(() => lista.registros.map((registro) => paraCard(registro, categorias)), [lista.registros, categorias]);
   const quantidades = new Map(carrinho.map(({ produto, quantidade }) => [produto.id, quantidade]));
 
   function diminuirQuantidade(produto) {
@@ -119,345 +162,185 @@ export default function Vender({
 
   function renderizarCabecalho() {
     return (
-      <View>
-        <BotaoIcone nome="back" rotulo="Voltar" onPress={onVoltar} tema={tema} />
-        <Text accessibilityRole="header" style={styles.titulo}>Nova venda</Text>
-        <Text style={styles.subtitulo}>Selecione os produtos e suas quantidades.</Text>
-        <TextInput
-          style={styles.busca}
-          placeholder="⌕  Buscar produto..."
-          placeholderTextColor={tema.placeholder}
-          accessibilityLabel="Buscar produto"
-          value={nome}
-          onChangeText={(valor) => onAlterarFiltros({ nome: valor })}
-        />
-        <View style={styles.filtros}>
-          {[todasCategorias, ...categorias].map(({ id, nome: rotulo }) => (
-            <TouchableOpacity
-              key={id}
-              accessibilityRole="button"
-              accessibilityState={{ selected: categoria === id }}
-              style={[styles.filtro, categoria === id && styles.filtroAtivo]}
-              onPress={() => onAlterarFiltros({ categoria: id })}
-            >
-              <Text style={[styles.filtroTexto, categoria === id && styles.filtroTextoAtivo]}>
-                {rotulo}
-              </Text>
-            </TouchableOpacity>
-          ))}
+      <View style={styles.cabecalhoLista}>
+        <View style={styles.topo}>
+          <BotaoIcone nome="back" rotulo="Voltar" onPress={onVoltar} tema={tema} />
+          <Tocavel accessibilityRole="button" haptico onPress={() => setAvulso(true)}
+            style={[styles.pilula, { backgroundColor: tema.superficie }]}>
+            <Icone nome="plus" cor={tema.tinta} tamanho={medida.icone.pequeno} traco={medida.traco.botao} />
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[tipo.apoioForte, { color: tema.tinta }]}>Valor avulso</Text>
+          </Tocavel>
         </View>
+        <Text accessibilityRole="header" style={[tipo.titulo, styles.titulo, { color: tema.tinta }]}>Nova venda</Text>
+        {lista.offline ? <NotaV4 tema={tema} cor={tema.atencao} icone="cloudoff">
+          Catálogo salvo neste aparelho. Preços e estoque podem ter mudado no servidor.
+        </NotaV4> : null}
+        <View style={[styles.busca, { backgroundColor: tema.superficie }]}>
+          <Icone nome="search" cor={tema.tintaFraca} tamanho={medida.icone.botao} />
+          <TextInput
+            style={[tipo.corpo, styles.buscaInput, { color: tema.tinta }]}
+            placeholder={lista.totalRegistros ? `Buscar entre ${lista.totalRegistros} produtos` : 'Buscar produto'}
+            placeholderTextColor={tema.placeholder}
+            accessibilityLabel="Buscar produto"
+            returnKeyType="search"
+            value={nome}
+            onChangeText={(valor) => onAlterarFiltros({ nome: valor })}
+          />
+          {nome ? (
+            <Tocavel accessibilityRole="button" accessibilityLabel="Limpar busca" style={styles.limpar}
+              onPress={() => onAlterarFiltros({ nome: '' })}>
+              <Icone nome="close" cor={tema.tintaFraca} tamanho={medida.icone.pequeno} />
+            </Tocavel>
+          ) : null}
+        </View>
+        <View style={styles.chips}>
+          <FileiraChips rotulo="Categoria" valor={categoria} onChange={(id) => onAlterarFiltros({ categoria: id })}
+            opcoes={[todasCategorias, ...categorias].map(({ id, nome: rotulo }) => ({ id, rotulo }))} />
+        </View>
+        <Text style={[tipo.apoio, styles.legenda, { color: tema.tintaFraca }]}>Em ordem alfabética</Text>
       </View>
     );
   }
 
-  function renderizarProduto({ item: produto, index }) {
+  function renderizarProduto({ item: produto }) {
     const quantidade = quantidades.get(produto.id) ?? 0;
-    const semPreco = produto.precoCentavos === null;
     return (
-      <View
-        style={[
-          styles.cardProduto,
-          index % 2 === 0 ? styles.cardAmarelo : styles.cardBranco,
-          quantidade > 0 && styles.cardAdicionado,
-        ]}
-      >
-        <MaterialCommunityIcons
-          name={sugerirIcone(produto.nome).icone}
-          size={medida.lead}
-          color={tema.link}
-          style={styles.iconeProduto}
-        />
-        <Text style={styles.nomeProduto} numberOfLines={2}>{produto.nome}</Text>
-        <Text style={styles.precoProduto}>
-          {semPreco ? 'Preço indisponível' : formatarCentavos(produto.precoCentavos)}
-        </Text>
-        <View style={styles.controleQuantidade}>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={`Diminuir quantidade de ${produto.nome}`}
-            accessibilityState={{ disabled: quantidade === 0 }}
-            style={[styles.botaoMenos, quantidade === 0 && styles.botaoDesativado]}
-            disabled={quantidade === 0}
-            onPress={() => diminuirQuantidade(produto)}
-          >
-            <Text style={styles.textoBotaoQuantidade}>−</Text>
-          </TouchableOpacity>
-          <Text style={styles.numeroQuantidade}>{quantidade}</Text>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={`Adicionar ${produto.nome}`}
-            accessibilityState={{ disabled: semPreco }}
-            style={[styles.botaoMais, semPreco && styles.botaoDesativado]}
-            disabled={semPreco}
-            onPress={() => onAdicionarProduto(produto)}
-          >
-            <Text style={styles.textoBotaoQuantidade}>+</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      <CardProduto
+        produto={produto}
+        largura={larguraCard}
+        quantidade={quantidade}
+        selo={seloDoCard(produto.estoque)}
+        onAdicionar={() => onAdicionarProduto(produto)}
+        onMais={() => onAdicionarProduto(produto)}
+        onMenos={() => diminuirQuantidade(produto)}
+      />
     );
   }
 
   function renderizarListaVazia() {
     if (lista.carregando) {
-      return <ActivityIndicator accessibilityLabel="Carregando produtos" color={tema.tinta} />;
+      return (
+        <View style={styles.esqueletos}>
+          {[0, 1].map((linha) => (
+            <View key={linha} style={styles.linhaProdutos}>
+              <Esqueleto largura={larguraCard} altura={larguraCard + medida.cardProduto.nomeAltura + espaco.x10} />
+              <Esqueleto largura={larguraCard} altura={larguraCard + medida.cardProduto.nomeAltura + espaco.x10} />
+            </View>
+          ))}
+        </View>
+      );
     }
     if (lista.erro) return null;
-    return (
-      <View style={styles.mensagemVazia}>
-        <Text style={styles.mensagemVaziaTexto}>Nenhum produto encontrado.</Text>
-      </View>
-    );
+    return <NotaV4 tema={tema} icone="search">Nenhum produto encontrado.</NotaV4>;
   }
 
   function renderizarRodapeLista() {
-    if (lista.carregandoMais) {
-      return <ActivityIndicator accessibilityLabel="Carregando mais produtos" color={tema.tinta} />;
-    }
+    if (lista.carregandoMais) return <Esqueleto altura={medida.linha} />;
     if (!lista.erro) return null;
     return (
-      <View style={styles.estadoCatalogo}>
-        <Text accessibilityRole="alert" style={[tipo.apoio, { color: tema.textoErro }]}>{lista.erro}</Text>
-        <TouchableOpacity
-          accessibilityRole="button"
-          style={styles.tentarCatalogo}
-          onPress={temMais ? carregarMais : () => setRecarga((atual) => atual + 1)}
-        >
-          <Text style={[tipo.apoioForte, { color: tema.link }]}>Tentar novamente</Text>
-        </TouchableOpacity>
+      <View style={styles.erro}>
+        <NotaV4 tema={tema} cor={tema.erro} icone="alert">{lista.erro}</NotaV4>
+        <Botao variante="secundario" tamanho="medio" icone="sync"
+          onPress={temMais ? carregarMais : () => setRecarga((atual) => atual + 1)}>Tentar de novo</Botao>
       </View>
     );
   }
 
   const carrinhoVazio = carrinho.length === 0;
   const quantidadeTotal = carrinho.reduce((total, item) => total + item.quantidade, 0);
+  const fundoBarra = tema.nome === 'escuro' ? tema.elevada : tema.cta;
+
   return (
-    <SafeAreaView edges={['bottom']} style={styles.container}>
+    <View style={styles.container}>
       <FlatList
-        data={lista.produtos}
+        data={produtos}
         keyExtractor={(item) => item.id}
         renderItem={renderizarProduto}
         numColumns={2}
         columnWrapperStyle={styles.linhaProdutos}
-        contentContainerStyle={styles.conteudo}
+        contentContainerStyle={[styles.conteudo, {
+          paddingBottom: Math.max(bottom, espaco.x6) + (carrinhoVazio ? 0 : medida.botao + espaco.x10),
+        }]}
         ListHeaderComponent={renderizarCabecalho()}
         ListEmptyComponent={renderizarListaVazia}
         ListFooterComponent={renderizarRodapeLista()}
         onEndReached={lista.erro ? undefined : carregarMais}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator={false}
       />
 
-      <View style={styles.areaCarrinho}>
-        <View style={styles.barraCarrinho}>
-          <View style={styles.resumoCarrinho}>
-            <Text style={styles.itensCarrinho}>{carrinhoVazio ? 'Carrinho vazio'
-              : `${quantidadeTotal} ${quantidadeTotal === 1 ? 'item' : 'itens'}`}</Text>
-            <Text maxFontSizeMultiplier={1.3} style={styles.valorCarrinho}>{formatarCentavos(totalCentavos)}</Text>
+      {!carrinhoVazio && (
+        <Animated.View
+          entering={reduzir ? undefined : SlideInDown.springify().damping(18)}
+          exiting={reduzir ? undefined : SlideOutDown.duration(200)}
+          style={[styles.barraCarrinho, { backgroundColor: fundoBarra, bottom: Math.max(bottom, espaco.x4) }]}
+        >
+          <View style={styles.resumoCarrinho} accessible accessibilityLabel={`${quantidadeTotal} ${quantidadeTotal === 1 ? 'item' : 'itens'}, total ${formatarCentavos(totalCentavos)}`}>
+            <Text style={[tipo.apoio, { color: temas.escuro.tintaSuave }]}>
+              {`${quantidadeTotal} ${quantidadeTotal === 1 ? 'item' : 'itens'}`}
+            </Text>
+            <Rebote chave={totalCentavos}>
+              <Text maxFontSizeMultiplier={1.3} style={[tipo.secao, numero, { color: temas.escuro.tinta }]}>
+                {formatarCentavos(totalCentavos)}
+              </Text>
+            </Rebote>
           </View>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Revisar venda"
-            accessibilityState={{ disabled: carrinhoVazio }}
-            style={[styles.botaoRevisar, carrinhoVazio && styles.botaoDesativado]}
-            disabled={carrinhoVazio}
-            onPress={onRevisarVenda}
-          >
-            <Text maxFontSizeMultiplier={1.3} style={styles.textoBotaoRevisar}>Revisar</Text>
-            <Icone nome="chev" cor={tema.destaqueTexto} />
-          </TouchableOpacity>
-        </View>
-      </View>
+          <Tocavel accessibilityRole="button" accessibilityLabel="Revisar venda" haptico onPress={onRevisarVenda}
+            style={[styles.botaoRevisar, { backgroundColor: tema.destaque }]}>
+            <Text maxFontSizeMultiplier={1.3} style={[tipo.corpoForte, { color: tema.destaqueTexto }]}>Revisar</Text>
+            <Icone nome="arrow" cor={tema.destaqueTexto} tamanho={medida.icone.botao} traco={medida.traco.botao} />
+          </Tocavel>
+        </Animated.View>
+      )}
 
-    </SafeAreaView>
+      <FolhaV4
+        visivel={avulso}
+        onFechar={() => setAvulso(false)}
+        titulo="Valor avulso"
+        subtitulo="Para vender sem escolher produtos do catálogo."
+        rodape={<Botao desabilitado icone="plus">Adicionar à venda</Botao>}
+      >
+        <Campo rotulo="Valor" prefixo="R$" keyboardType="number-pad" placeholder="0,00" value={valorAvulso}
+          onChangeText={(texto) => setValorAvulso(formatarEntradaDinheiro(texto))} />
+        <NotaV4 tema={tema} cor={tema.atencao} icone="alert">
+          A venda por valor ainda não é aceita pelo serviço: toda venda precisa de pelo menos um produto do catálogo.
+        </NotaV4>
+      </FolhaV4>
+    </View>
   );
 }
 
-// Cores do V4 (Vender.png): cards em superfície, selecionado com borda tinta, stepper em "seleção", CTA do tema.
+// Vender.png / EscuroVender.png: grade de 2 colunas, carrinho flutuante (claro: tinta; escuro: elevada).
 const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: tema.fundo,
+  container: { flex: 1, backgroundColor: tema.fundo },
+  conteudo: { paddingHorizontal: grade.margem, gap: grade.gutter },
+  cabecalhoLista: { marginBottom: espaco.x0_5 },
+  topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: medida.cabecalho },
+  pilula: {
+    minHeight: medida.pilulaPequena, borderRadius: medida.pilulaPequena / 2, paddingHorizontal: medida.pilulaPadding,
+    flexDirection: 'row', alignItems: 'center', gap: espaco.x2,
   },
-
-  conteudo: {
-    paddingHorizontal: grade.margem,
-    paddingTop: espaco.x2,
-    paddingBottom: espaco.x4,
-  },
-
-  titulo: {
-    ...tipo.titulo,
-    color: tema.tinta,
-    marginTop: espaco.x6,
-  },
-
-  subtitulo: {
-    ...tipo.apoio,
-    color: tema.tintaSuave,
-    marginTop: 5,
-    marginBottom: 15,
-  },
-
+  titulo: { marginTop: espaco.x6 },
   busca: {
-    backgroundColor: tema.superficie,
-    borderRadius: raio.r26,
-    minHeight: medida.campo,
-    paddingHorizontal: espaco.x4,
-    ...tipo.corpo,
-    marginBottom: espaco.x4,
-    color: tema.tinta,
+    minHeight: medida.campo, borderRadius: raio.r26, paddingHorizontal: espaco.x5, marginTop: espaco.x4,
+    flexDirection: 'row', alignItems: 'center', gap: espaco.x3,
   },
-
-  filtros: {
-    flexWrap: 'wrap',
-    flexDirection: 'row',
-    gap: espaco.x2,
-    marginBottom: espaco.x4,
-  },
-
-  filtro: { minHeight: medida.chip, justifyContent: 'center', paddingHorizontal: espaco.x4,
-    borderRadius: raio.pilula, backgroundColor: tema.superficie },
-  filtroAtivo: { backgroundColor: tema.selecao },
-  estadoCatalogo: { paddingVertical: espaco.x3 },
-  tentarCatalogo: { minHeight: medida.alvoMinimo, justifyContent: 'center', alignSelf: 'flex-start' },
-  filtroTexto: {
-    ...tipo.apoio,
-    color: tema.tinta,
-  },
-
-  filtroTextoAtivo: {
-    ...tipo.apoioForte,
-    color: tema.selecaoTexto,
-  },
-
-  linhaProdutos: {
-    justifyContent: 'space-between',
-  },
-
-  cardProduto: {
-    width: '48%',
-    minHeight: 155,
-    borderRadius: raio.r28,
-    padding: espaco.x3,
-    marginBottom: espaco.x4,
-    justifyContent: 'space-between',
-  },
-
-  cardAmarelo: {
-    backgroundColor: tema.superficie,
-  },
-
-  cardBranco: {
-    backgroundColor: tema.superficie,
-  },
-
-  cardAdicionado: {
-    borderWidth: 1.5,
-    borderColor: tema.tinta,
-  },
-
-
-  iconeProduto: {
-    alignSelf: 'center',
-    marginBottom: 8,
-  },
-
-  nomeProduto: {
-    ...tipo.corpoForte,
-    color: tema.tinta,
-  },
-
-  precoProduto: {
-    ...tipo.corpo,
-    ...numero,
-    color: tema.tintaSuave,
-    marginTop: 5,
-  },
-
-  controleQuantidade: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 12,
-  },
-
-  botaoMenos: {
-    width: medida.alvoMinimo,
-    height: medida.alvoMinimo,
-    borderRadius: raio.r14,
-    backgroundColor: tema.selecao,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  botaoMais: {
-    width: medida.alvoMinimo,
-    height: medida.alvoMinimo,
-    borderRadius: raio.r14,
-    backgroundColor: tema.selecao,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  botaoDesativado: {
-    opacity: 0.35,
-  },
-
-  textoBotaoQuantidade: {
-    ...tipo.secao,
-    color: tema.selecaoTexto,
-  },
-
-  numeroQuantidade: {
-    ...tipo.corpoForte,
-    ...numero,
-    color: tema.tinta,
-  },
-
-
-  mensagemVazia: {
-    backgroundColor: tema.superficie,
-    borderRadius: 15,
-    padding: 20,
-    alignItems: 'center',
-  },
-
-  mensagemVaziaTexto: {
-    color: tema.tintaSuave,
-    ...tipo.apoio,
-  },
-
-  areaCarrinho: {
-    paddingHorizontal: grade.margem,
-    paddingVertical: espaco.x2,
-    backgroundColor: tema.fundo,
-  },
+  buscaInput: { flex: 1, minWidth: 0, paddingVertical: espaco.x3 },
+  limpar: { width: medida.alvoMinimo, height: medida.alvoMinimo, alignItems: 'center', justifyContent: 'center', marginRight: -espaco.x3 },
+  chips: { marginTop: espaco.x4 },
+  legenda: { marginTop: espaco.x4 },
+  linhaProdutos: { gap: grade.gutter },
+  esqueletos: { gap: grade.gutter },
+  erro: { gap: espaco.x3, marginTop: espaco.x4 },
   barraCarrinho: {
-    backgroundColor: tema.nome === 'escuro' ? tema.elevada : tema.cta,
-    paddingVertical: espaco.x2,
-    paddingRight: espaco.x2,
-    paddingLeft: espaco.x6,
-    borderRadius: raio.pilula,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: espaco.x2,
+    position: 'absolute', left: grade.margem, right: grade.margem, minHeight: medida.nav.altura + espaco.x2,
+    borderRadius: (medida.nav.altura + espaco.x2) / 2, paddingLeft: espaco.x6, paddingRight: espaco.x2,
+    flexDirection: 'row', alignItems: 'center', gap: espaco.x2,
   },
   resumoCarrinho: { flex: 1, minWidth: 0 },
-  itensCarrinho: { ...tipo.apoio, color: temas.escuro.tintaSuave },
-  valorCarrinho: { ...tipo.secao, ...numero, color: temas.escuro.tinta },
   botaoRevisar: {
-    backgroundColor: tema.destaque,
-    borderRadius: raio.pilula,
-    minHeight: medida.botaoMedio,
-    flexDirection: 'row',
-    gap: espaco.x1,
-    justifyContent: 'center',
-    paddingHorizontal: espaco.x4,
-    alignItems: 'center',
-  },
-
-  textoBotaoRevisar: {
-    color: tema.destaqueTexto,
-    ...tipo.corpoForte,
+    minHeight: medida.botaoMedio, borderRadius: medida.botaoMedio / 2, paddingHorizontal: espaco.x5,
+    flexDirection: 'row', alignItems: 'center', gap: espaco.x2,
   },
 }));

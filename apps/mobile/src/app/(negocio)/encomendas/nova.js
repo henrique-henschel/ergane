@@ -1,28 +1,27 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { espaco, medida, numero, raio, tipo } from '../../../../theme';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { espaco, grade, medida, raio, tipo } from '../../../../theme';
 import { useTema } from '../../../ajustes/ProvedorAparencia';
+import { Esqueleto, RodapeFixo } from '../../../components/Blocos';
+import { FileiraChips, Stepper } from '../../../components/Controles';
+import { MidiaProduto } from '../../../components/Midia';
+import { useTransicoes } from '../../../components/Movimento';
+import { LinhaV4 } from '../../../components/TelaV4';
+import { Tocavel } from '../../../components/Tocavel';
 import { useProtegerFormulario } from '../../../hooks/useProtegerFormulario';
 import { useNegocio } from '../../../negocio/ProvedorNegocio';
 import { Botao, Campo, Icone, Nota } from '../../../screens/acesso/componentes';
-import { CabecalhoPedido, Chip, dataLocal, dinheiroPedido, styles as comum } from '../../../screens/encomendas/componentes';
+import { CabecalhoPedido, dataLocal, dinheiroPedido, styles as comum } from '../../../screens/encomendas/componentes';
 import { cadastrarEncomenda } from '../../../services/encomendas';
 import { listarProdutos, novaChaveOperacao } from '../../../services/produtos';
 import { formatarDataApi, formatarEntradaData, paraDataApi } from '../../../utils/data';
 import { formatarCentavos, formatarEntradaDinheiro, paraCentavos, paraDecimalApi } from '../../../utils/dinheiro';
 
-function BotaoQuantidade({ icone, texto, onPress, tema }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={texto} onPress={onPress} style={styles.mudarQuantidade}>
-      <Icone nome={icone} cor={tema.tinta} tamanho={tipo.selo.lineHeight} />
-    </Pressable>
-  );
-}
-
 function SelecaoCatalogo({ itens, setItens, tema }) {
   const { requisitar } = useNegocio();
+  const transicoes = useTransicoes();
   const [selecionando, setSelecionando] = useState(false);
   const [busca, setBusca] = useState('');
   const [pagina, setPagina] = useState(0);
@@ -73,48 +72,41 @@ function SelecaoCatalogo({ itens, setItens, tema }) {
   return (
     <View style={[styles.grupo, { backgroundColor: tema.superficie }]}>
       {itens.map((item) => (
-        <View key={item.produtoId} style={[comum.linha, styles.item, { borderBottomColor: tema.linha }]}>
-          <Icone nome="box" cor={tema.info[1]} />
+        <Animated.View key={item.produtoId} {...transicoes} style={[comum.linha, styles.item, { borderBottomColor: tema.linha }]}>
+          <MidiaProduto nome={item.descricaoSnapshot} tamanho={medida.lead} />
           <Text numberOfLines={2} style={[tipo.corpo, comum.flexivel, { color: tema.tinta }]}>{item.descricaoSnapshot}</Text>
-          <View style={[comum.linha, styles.contagem, { backgroundColor: tema.fundo }]}>
-            <BotaoQuantidade tema={tema} icone="minus" texto={`Remover uma unidade de ${item.descricaoSnapshot}`}
-              onPress={() => mudarQuantidade(item.produtoId, -1)} />
-            <Text style={[tipo.corpoForte, numero, { color: tema.tinta }]}>{item.quantidade}</Text>
-            <BotaoQuantidade tema={tema} icone="plus" texto={`Adicionar uma unidade de ${item.descricaoSnapshot}`}
-              onPress={() => mudarQuantidade(item.produtoId, 1)} />
-          </View>
-        </View>
+          <Stepper valor={item.quantidade} rotulo={item.descricaoSnapshot} minimo={0} maximo={999}
+            onMenos={() => mudarQuantidade(item.produtoId, -1)} onMais={() => mudarQuantidade(item.produtoId, 1)} />
+        </Animated.View>
       ))}
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: selecionando }}
+      <Tocavel accessibilityRole="button" accessibilityState={{ expanded: selecionando }} escala={false} haptico
         onPress={() => setSelecionando(!selecionando)} style={[comum.linha, styles.item, styles.semDivisor]}>
         <View style={[styles.mais, { backgroundColor: tema.destaque }]}>
           <Icone nome={selecionando ? 'close' : 'plus'} cor={tema.destaqueTexto} />
         </View>
         <Text style={[tipo.corpoForte, { color: tema.link }]}>{selecionando ? 'Fechar catálogo' : 'Adicionar item'}</Text>
-      </Pressable>
+      </Tocavel>
       {selecionando && (
-        <View style={styles.catalogo}>
-          <Campo rotulo="Buscar produtos" value={busca} onChangeText={(termo) => {
+        <Animated.View {...transicoes} style={styles.catalogo}>
+          <Campo rotulo="Buscar produtos" fundo={tema.fundo} value={busca} onChangeText={(termo) => {
             setBusca(termo);
             setPagina(0);
             setCatalogo({ registros: [], totalPaginas: 0 });
           }} />
-          {catalogo.registros.map((produto) => (
-            <Pressable key={produto.id} accessibilityRole="button" onPress={() => adicionar(produto)}
-              style={[comum.linha, styles.opcaoProduto, { borderColor: tema.linha }]}>
-              <View style={comum.flexivel}>
-                <Text numberOfLines={2} style={[tipo.corpo, { color: tema.tinta }]}>{produto.nome}</Text>
-                {produto.diferenciador ? <Text numberOfLines={1} style={[tipo.apoio, { color: tema.tintaFraca }]}>{produto.diferenciador}</Text> : null}
-              </View>
-              <Text style={[tipo.apoioForte, comum.valor, { color: tema.tinta }]}>{dinheiroPedido(produto.precoVenda)}</Text>
-            </Pressable>
-          ))}
-          {carregando ? <ActivityIndicator color={tema.tinta} accessibilityLabel="Carregando produtos" />
+          <View style={styles.listaCatalogo}>
+            {catalogo.registros.map((produto, indice) => (
+              <LinhaV4 key={produto.id} tema={tema} divisoria={indice > 0} produto={{ nome: produto.nome }}
+                rotulo={produto.nome} detalhe={produto.diferenciador || undefined}
+                valor={dinheiroPedido(produto.precoVenda)} onPress={() => adicionar(produto)}
+                rotuloAcessivel={`Adicionar ${produto.nome}, ${dinheiroPedido(produto.precoVenda)}`} />
+            ))}
+          </View>
+          {carregando ? <Esqueleto altura={medida.linha * 2} arredondado={raio.r20} />
             : erro ? <Botao variante="secundario" onPress={() => setTentativa((valor) => valor + 1)}>Tentar novamente</Botao>
               : catalogo.registros.length === 0 ? <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>Nenhum produto encontrado.</Text>
                 : pagina + 1 < catalogo.totalPaginas && <Botao variante="secundario" onPress={() => setPagina(pagina + 1)}>Carregar mais produtos</Botao>}
           {erro ? <Nota tipoNota="erro">{erro}</Nota> : null}
-        </View>
+        </Animated.View>
       )}
     </View>
   );
@@ -128,8 +120,8 @@ const datas = [
 
 export default function RotaNovaEncomenda() {
   const tema = useTema();
-  const { bottom } = useSafeAreaInsets();
   const { requisitar } = useNegocio();
+  const [alturaRodape, definirAlturaRodape] = useState(0);
   const [referencia, setReferencia] = useState('');
   const [contato, setContato] = useState('');
   const [modo, setModo] = useState('catalogo');
@@ -187,55 +179,47 @@ export default function RotaNovaEncomenda() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[comum.tela, { backgroundColor: tema.fundo }]}>
       <ScrollView keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[comum.conteudo, styles.formulario, { paddingBottom: Math.max(bottom, espaco.x6) }]}>
+        contentContainerStyle={[comum.conteudo, styles.formulario, { paddingBottom: alturaRodape + espaco.x4 }]}>
         <CabecalhoPedido titulo="Nova encomenda" retorno="/encomendas" tema={tema} bloqueado={salvando} />
-        <Campo rotulo="Cliente" value={referencia} onChangeText={setReferencia} maxLength={100} erro={erro?.referencia} />
-        <Campo rotulo="Contato" value={contato} onChangeText={setContato} maxLength={100} placeholder="Opcional" />
+        <Campo rotulo="Cliente" obrigatorio value={referencia} onChangeText={setReferencia} maxLength={100} erro={erro?.referencia} />
+        <Campo rotulo="Contato" opcional value={contato} onChangeText={setContato} maxLength={100} placeholder="(11) 90000-0000" keyboardType="phone-pad" />
         <View style={styles.campo}>
           <Text style={[tipo.apoioForte, { color: tema.tinta }]}>O que foi pedido</Text>
-          <View style={[comum.linha, styles.chips]}>
-            <Chip tema={tema} selecionado={modo === 'catalogo'} onPress={() => setModo('catalogo')}>Itens do catálogo</Chip>
-            <Chip tema={tema} selecionado={modo === 'descricao'} onPress={() => setModo('descricao')}>Descrever à mão</Chip>
-          </View>
+          <FileiraChips segmentado rotulo="O que foi pedido" valor={modo} onChange={setModo}
+            opcoes={[{ id: 'catalogo', rotulo: 'Itens do catálogo' }, { id: 'descricao', rotulo: 'Descrever à mão' }]} />
           {modo === 'catalogo' ? <SelecaoCatalogo itens={itens} setItens={setItens} tema={tema} />
-            : <Campo rotulo="Descrição" value={descricao} onChangeText={setDescricao} maxLength={500} placeholder="Descreva o pedido" />}
+            : <Campo rotulo="Descrição" multiline value={descricao} onChangeText={setDescricao} maxLength={500} placeholder="Descreva o pedido" />}
           {erro?.detalhes ? <Nota tipoNota="erro">{erro.detalhes}</Nota> : null}
         </View>
-        <Campo rotulo="Total combinado (R$)" value={total} onChangeText={(texto) => setTotalInformado(formatarEntradaDinheiro(texto))}
-          keyboardType="decimal-pad" placeholder="0,00" maxLength={16} erro={erro?.total}
-          ajuda={modo === 'catalogo' && itens.length > 0 ? `Soma dos itens: ${formatarCentavos(soma)}. Você pode ajustar o total combinado.` : undefined} />
+        <Campo rotulo="Total combinado" obrigatorio prefixo="R$" value={total} onChangeText={(texto) => setTotalInformado(formatarEntradaDinheiro(texto))}
+          keyboardType="number-pad" placeholder="0,00" maxLength={16} erro={erro?.total}
+          ajuda={modo === 'catalogo' && itens.length > 0 ? `Somamos os itens: ${formatarCentavos(soma)}. Se combinou outro valor, é só mudar.` : undefined} />
         <View style={styles.campo}>
           <Text style={[tipo.apoioForte, { color: tema.tinta }]}>Entrega prevista</Text>
-          <View style={[comum.linha, styles.chips]}>
-            {datas.map(({ id, rotulo }) => <Chip key={id} tema={tema} selecionado={id === opcaoData} onPress={() => {
-              setOpcaoData(id);
-              if (id === 'outra' && !dataDigitada) setDataDigitada(formatarDataApi(dataLocal()));
-            }}>{rotulo}</Chip>)}
-          </View>
+          <FileiraChips quebrar rotulo="Entrega prevista" valor={opcaoData} opcoes={datas} onChange={(id) => {
+            setOpcaoData(id);
+            if (id === 'outra' && !dataDigitada) setDataDigitada(formatarDataApi(dataLocal()));
+          }} />
           {opcaoData === 'outra' && <Campo rotulo="Data de entrega" keyboardType="number-pad"
             value={dataDigitada} onChangeText={(texto) => setDataDigitada(formatarEntradaData(texto))}
             placeholder="DD/MM/AAAA" maxLength={10} erro={erro?.data} />}
         </View>
         {erro?.envio ? <Nota tipoNota="erro">{erro.envio}</Nota> : null}
-        <View style={styles.rodape}>
-          <Botao onPress={salvar} carregando={salvando}>Salvar encomenda</Botao>
-        </View>
       </ScrollView>
+      <RodapeFixo onAltura={definirAlturaRodape}>
+        <Botao onPress={salvar} carregando={salvando} haptico="sucesso">Salvar encomenda</Botao>
+      </RodapeFixo>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  formulario: { gap: espaco.x6, flexGrow: 1 },
+  formulario: { gap: grade.campoTopo, flexGrow: 1 },
   campo: { gap: espaco.x2 },
-  chips: { flexWrap: 'wrap' },
   grupo: { borderRadius: raio.r28, overflow: 'hidden', marginTop: espaco.x2 },
   item: { minHeight: medida.linha, borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: espaco.x4, gap: espaco.x3 },
   semDivisor: { borderBottomWidth: 0 },
-  contagem: { gap: 0, borderRadius: raio.pilula },
-  mudarQuantidade: { width: medida.alvoMinimo, height: medida.alvoMinimo, justifyContent: 'center', alignItems: 'center' },
-  mais: { width: medida.lead, height: medida.lead, borderRadius: raio.r20, alignItems: 'center', justifyContent: 'center' },
-  catalogo: { padding: espaco.x4, gap: espaco.x2 },
-  opcaoProduto: { minHeight: medida.alvoMinimo, borderBottomWidth: StyleSheet.hairlineWidth },
-  rodape: { marginTop: 'auto', paddingTop: espaco.x4 },
+  mais: { width: medida.lead, height: medida.lead, borderRadius: medida.lead / 2, alignItems: 'center', justifyContent: 'center' },
+  catalogo: { padding: espaco.x4, gap: espaco.x3 },
+  listaCatalogo: { marginHorizontal: -espaco.x4 },
 });

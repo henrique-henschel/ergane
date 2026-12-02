@@ -1,20 +1,14 @@
-import { useState } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { useState as useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 import BarraNavegacao from '../../components/BarraNavegacao';
+import { Interruptor } from '../../components/Controles';
+import { Avatar } from '../../components/Midia';
+import { Entrada } from '../../components/Movimento';
+import { FolhaV4 } from '../../components/TelaV4';
+import { Tocavel } from '../../components/Tocavel';
 
-import { espaco, grade, marca, medida, numero, raio, sombra, temas, tipo } from '../../../theme';
+import { espaco, grade, marca, medida, numero, raio, temas, tipo } from '../../../theme';
 import { PAGAMENTOS_PADRAO } from '../../services/preferenciasAjustes';
 import { formatarCentavos } from '../../utils/dinheiro';
 import { Botao, Campo, Icone, TelaAcesso, useOperacao } from '../acesso/componentes';
@@ -31,28 +25,12 @@ const PAPEIS = {
   FUNCIONARIO: 'Funcionário',
 };
 
-const ICONES_AJUSTES = {
-  som: 'M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12',
-  biometria: 'M4.1 11a8 8 0 0 1 15.8 0M8 19c-.9-1.9-1-4.4-1-7a5 5 0 0 1 10 0v3M11 20c-.7-2.2-1-4.4-1-8a2 2 0 0 1 4 0c0 2.9.2 5 .7 7',
-};
-
-function IconeAjuste({ nome, cor }) {
-  const caminho = ICONES_AJUSTES[nome];
-  if (!caminho) return <Icone nome={nome} cor={cor} />;
-
+function Secao({ titulo, tema, children, indice = 0 }) {
   return (
-    <Svg width={medida.nav.icone} height={medida.nav.icone} viewBox="0 0 24 24" accessible={false}>
-      <Path d={caminho} fill="none" stroke={cor} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
-
-function Secao({ titulo, tema, children }) {
-  return (
-    <View style={styles.secao}>
+    <Entrada indice={indice} style={styles.secao}>
       <Text accessibilityRole="header" style={[tipo.secao, { color: tema.tinta }]}>{titulo}</Text>
       <View style={[styles.grupo, { backgroundColor: tema.superficie }]}>{children}</View>
-    </View>
+    </Entrada>
   );
 }
 
@@ -69,9 +47,9 @@ function Retorno({ tema, mensagem, erro, onTentar }) {
         {texto}
       </Text>
       {erro && onTentar && (
-        <Pressable accessibilityRole="button" onPress={onTentar} style={styles.tentar}>
-          <Text style={[tipo.apoioForte, { color: tinta }]}>Tentar novamente</Text>
-        </Pressable>
+        <Tocavel accessibilityRole="button" onPress={onTentar} style={styles.tentar} escala={false}>
+          <Text style={[tipo.apoioForte, { color: tinta }]}>Tentar de novo</Text>
+        </Tocavel>
       )}
     </View>
   );
@@ -90,16 +68,14 @@ function Perfil({ perfil, conta, tema, aoEditar, estado = {} }) {
 
   return (
     <View style={[styles.perfil, { backgroundColor: tema.superficie }]}>
-      <View style={styles.avatar} accessible={false}>
-        {iniciais ? (
-          <Text style={[tipo.secao, { color: marca.lime }]} numberOfLines={1}>{iniciais}</Text>
-        ) : <Icone nome="user" cor={marca.limeSuave} />}
-      </View>
+      {iniciais ? <Avatar nome={nome} destaque tamanho={medida.botao} /> : (
+        <View style={styles.avatar} accessible={false}><Icone nome="user" cor={marca.limeSuave} /></View>
+      )}
       <View style={styles.flexivel}>
         <Text style={[tipo.corpoForte, { color: tema.tinta }]} numberOfLines={2}>{nome || 'Perfil'}</Text>
         {descricao ? <Text style={[tipo.apoio, { color: tema.tintaFraca }]} numberOfLines={2}>{descricao}</Text> : null}
       </View>
-      <Pressable
+      <Tocavel
         accessibilityRole="button"
         accessibilityLabel="Editar perfil"
         accessibilityState={{ disabled: Boolean(desabilitado), busy: Boolean(estado.ocupado) }}
@@ -112,7 +88,7 @@ function Perfil({ perfil, conta, tema, aoEditar, estado = {} }) {
             ? <ActivityIndicator size="small" color={tema.tinta} />
             : <Text style={[tipo.apoioForte, { color: tema.tinta }]}>Editar</Text>}
         </View>
-      </Pressable>
+      </Tocavel>
     </View>
   );
 }
@@ -121,8 +97,9 @@ function PreviewTema({ opcao, selecionada, tema, onPress, bloqueada }) {
   const sistema = opcao.id === 'sistema';
   const amostra = opcao.id === 'escuro' ? temas.escuro : temas.claro;
   return (
-    <Pressable
+    <Tocavel
       accessibilityRole="radio"
+      haptico
       accessibilityState={{ checked: selecionada, disabled: Boolean(bloqueada) }}
       disabled={bloqueada}
       onPress={onPress}
@@ -146,7 +123,7 @@ function PreviewTema({ opcao, selecionada, tema, onPress, bloqueada }) {
           </View>
           {selecionada && (
             <View style={styles.selecaoPreview}>
-              <Icone nome="check" cor={marca.forest} tamanho={tipo.selo.lineHeight} />
+              <Icone nome="check" cor={marca.forest} tamanho={medida.icone.pequeno} traco={medida.traco.stepper} />
             </View>
           )}
         </View>
@@ -157,7 +134,7 @@ function PreviewTema({ opcao, selecionada, tema, onPress, bloqueada }) {
       >
         {opcao.rotulo}
       </Text>
-    </Pressable>
+    </Tocavel>
   );
 }
 
@@ -181,20 +158,6 @@ function SeletorTema({ tema, valor, aoAlterar, estado = {} }) {
   );
 }
 
-function Interruptor({ ligado, tema }) {
-  return (
-    <View
-      accessible={false}
-      style={[
-        styles.interruptor,
-        { backgroundColor: ligado ? tema.interruptorOn : tema.interruptorOff, alignItems: ligado ? 'flex-end' : 'flex-start' },
-      ]}
-    >
-      <View style={[styles.bolinha, { boxShadow: sombra[tema.nome].interruptor }]} />
-    </View>
-  );
-}
-
 function LinhaAjuste({ tema, rotulo, icone, valor, ligado, aoPressionar, estado = {}, primeira }) {
   const interruptor = ligado !== undefined;
   const bloqueado = estado.ocupado || estado.indisponivel || !aoPressionar;
@@ -202,18 +165,20 @@ function LinhaAjuste({ tema, rotulo, icone, valor, ligado, aoPressionar, estado 
   const conteudo = estado.ocupado ? (
     <ActivityIndicator size="small" color={tema.tinta} />
   ) : interruptor ? (
-    <Interruptor ligado={ligado} tema={tema} />
+    <Interruptor decorativo ligado={Boolean(ligado)} tema={tema} />
   ) : (
     <View style={styles.valorLinha}>
       {valor != null && <Text style={[tipo.corpo, numero, styles.valor, { color: tema.tintaFraca }]} numberOfLines={1}>{valor}</Text>}
-      {aoPressionar && <Icone nome="chev" tamanho={tipo.selo.lineHeight} cor={tema.tintaFraca} />}
+      {aoPressionar && <Icone nome="chev" tamanho={medida.icone.pequeno} traco={medida.traco.cabecalho} cor={tema.tintaMuitoFraca} />}
     </View>
   );
 
   return (
     <View>
       {!primeira && <View style={[styles.divisor, { backgroundColor: tema.linha }]} />}
-      <Pressable
+      <Tocavel
+        escala={false}
+        haptico={interruptor}
         accessibilityRole={interruptor ? 'switch' : 'button'}
         accessibilityLabel={valor != null ? `${rotulo}, ${valor}` : rotulo}
         accessibilityHint={explicacao}
@@ -224,12 +189,12 @@ function LinhaAjuste({ tema, rotulo, icone, valor, ligado, aoPressionar, estado 
         }}
         onPress={interruptor ? () => aoPressionar?.(!ligado) : aoPressionar}
         disabled={bloqueado}
-        style={({ pressed }) => [styles.linha, pressed && { backgroundColor: tema.preenchimento }]}
+        style={styles.linha}
       >
-        {icone && <IconeAjuste nome={icone} cor={tema.tinta} />}
+        {icone && <Icone nome={icone} cor={tema.tinta} />}
         <Text style={[tipo.corpo, styles.flexivel, { color: tema.tinta }]}>{rotulo}</Text>
         {conteudo}
-      </Pressable>
+      </Tocavel>
       {explicacao && (interruptor || bloqueado) && (
         <Text style={[tipo.apoio, styles.explicacaoLinha, icone && styles.explicacaoComIcone, { color: tema.tintaSuave }]}>
           {explicacao}
@@ -285,24 +250,24 @@ export default function Ajustes({
           </View>
         )}
 
-        <Secao tema={tema} titulo="Aparência">
+        <Secao tema={tema} titulo="Aparência" indice={1}>
           <SeletorTema tema={tema} valor={preferencias.aparencia} aoAlterar={acoes.aparencia} estado={estados.aparencia} />
         </Secao>
 
         {acoes.thiago && (
-          <Secao tema={tema} titulo="Thiago">
+          <Secao tema={tema} titulo="Thiago" indice={2}>
             {linha('thiago', 'Como o Thiago responde', 'sliders', { primeira: true, valor: preferencias.estiloThiago })}
           </Secao>
         )}
 
-        <Secao tema={tema} titulo="Vendas">
+        <Secao tema={tema} titulo="Vendas" indice={3}>
           {linha('somVenda', 'Som ao registrar venda', 'som', { primeira: true, ligado: preferencias.somVenda ?? null })}
           {linha('pagamentoPadrao', 'Pagamento padrão', 'pix', { valor: pagamento?.rotulo })}
           {linha('metaDia', 'Meta do dia', 'target', { valor: saldoMeta == null ? null : formatarCentavos(saldoMeta) })}
           {linha('tempoDesfazer', 'Tempo para desfazer', 'undo', { valor: prazoDesfazer == null ? null : `${prazoDesfazer} s` })}
         </Secao>
 
-        <Secao tema={tema} titulo="Negócio">
+        <Secao tema={tema} titulo="Negócio" indice={4}>
           {linha('dadosNegocio', 'Dados do negócio', 'store', { primeira: true, valor: conta?.nome })}
           {linha('equipe', 'Equipe e permissões', 'team', { valor: quantidadeEquipe })}
           {acoes.trocarNegocio && linha('trocarNegocio', 'Trocar negócio', 'store')}
@@ -315,22 +280,22 @@ export default function Ajustes({
           {linha('desenvolvedor', 'Desenvolvedor', 'sliders', { primeira: !acoes.sincronizacao })}
         </Secao>}
 
-        <Secao tema={tema} titulo="Segurança">
+        <Secao tema={tema} titulo="Segurança" indice={5}>
           {linha('biometria', 'Entrar com biometria', 'biometria', { primeira: true, ligado: preferencias.biometria ?? null })}
           {linha('dispositivos', 'Seus dispositivos', 'phone', { valor: quantidadeDispositivos })}
         </Secao>
 
-        <Pressable
+        <Tocavel
           accessibilityRole="button"
           accessibilityState={{ disabled: !podeSair, busy: Boolean(estados.sair?.ocupado) }}
           disabled={!podeSair}
           onPress={acoes.sair}
-          style={({ pressed }) => [styles.sair, { backgroundColor: pressed ? tema.elevada : tema.superficie }]}
+          style={[styles.sair, { backgroundColor: tema.superficie }]}
         >
           {estados.sair?.ocupado ? <ActivityIndicator color={tema.textoErro} /> : (
             <Text style={[tipo.corpoForte, { color: tema.textoErro }]}>Sair deste dispositivo</Text>
           )}
-        </Pressable>
+        </Tocavel>
       </ScrollView>
       {onNavegar && <BarraNavegacao abaAtiva="ajustes" onNavegar={onNavegar} aplicarAreaSegura={aplicarAreaSegura} />}
     </View>
@@ -374,118 +339,79 @@ export function DetalheAjuste({
   aoAtualizar,
   children,
 }) {
-  const insets = useSafeAreaInsets();
   function fechar() {
     if (!ocupado) aoFechar?.();
   }
 
   return (
-    <Modal transparent visible onRequestClose={fechar} animationType="none">
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={[styles.camadaModal, { backgroundColor: tema.sobreposicao }]}
-      >
-        <Pressable accessible={false} onPress={fechar} style={StyleSheet.absoluteFill} />
-        <View
-          accessibilityViewIsModal
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: tema.fundo,
-              marginLeft: insets.left,
-              marginRight: insets.right,
-              marginTop: insets.top,
-              paddingBottom: Math.max(insets.bottom, espaco.x6),
-            },
-          ]}
-        >
-          <View style={[styles.alca, { backgroundColor: tema.alcaSheet }]} />
-          <View style={styles.cabecalhoModal}>
-            <Text accessibilityRole="header" style={[tipo.secao, styles.flexivel, { color: tema.tinta }]}>{titulo}</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Fechar"
-              accessibilityState={{ disabled: ocupado }}
-              disabled={ocupado}
-              onPress={fechar}
-              style={[styles.fechar, { backgroundColor: tema.superficie }]}
-            >
-              <Icone nome="close" cor={tema.tinta} />
-            </Pressable>
-          </View>
-          <ScrollView keyboardShouldPersistTaps="handled" style={styles.rolagemModal} contentContainerStyle={styles.conteudoModal}>
-            {descricao && <Text style={[tipo.corpo, { color: tema.tintaSuave }]}>{descricao}</Text>}
-            {ocupado && !aoConfirmar && <ActivityIndicator accessibilityLabel="Carregando" color={tema.tinta} />}
-            <Retorno tema={tema} erro={erro} onTentar={aoAtualizar} />
-            {campos.map(({ id, rotulo, valor, aoAlterar, somenteLeitura, ...entrada }) => (
-              <Campo
-                key={id}
-                rotulo={rotulo}
-                value={valor ?? ''}
-                onChangeText={aoAlterar}
-                editable={!ocupado && !somenteLeitura}
-                {...entrada}
-              />
-            ))}
-            {opcoes.map(({ id, rotulo, descricao: nota, selecionado, aoPressionar, desabilitado }) => (
-              <Pressable
-                key={id}
-                accessibilityRole="radio"
-                aria-checked={Boolean(selecionado)}
-                accessibilityState={{ disabled: ocupado || Boolean(desabilitado) }}
-                disabled={ocupado || desabilitado}
-                onPress={aoPressionar}
-                style={[styles.opcaoModal, { backgroundColor: tema.superficie }]}
-              >
+    <FolhaV4
+      titulo={titulo}
+      subtitulo={descricao}
+      onFechar={fechar}
+      bloqueada={ocupado}
+      rodape={aoConfirmar && textoConfirmar ? <Botao carregando={ocupado} onPress={aoConfirmar}>{textoConfirmar}</Botao> : null}
+    >
+      {ocupado && !aoConfirmar && <ActivityIndicator accessibilityLabel="Carregando" color={tema.tinta} />}
+      {erro ? <Retorno tema={tema} erro={erro} onTentar={aoAtualizar} /> : null}
+      {campos.map(({ id, rotulo, valor, aoAlterar, somenteLeitura, ...entrada }) => (
+        <Campo key={id} rotulo={rotulo} value={valor ?? ''} onChangeText={aoAlterar}
+          editable={!ocupado && !somenteLeitura} {...entrada} />
+      ))}
+      {opcoes.length > 0 && (
+        <View style={[styles.grupo, { backgroundColor: tema.superficie }]}>
+          {opcoes.map(({ id, rotulo, descricao: nota, selecionado, aoPressionar, desabilitado }, indice) => (
+            <View key={id}>
+              {indice > 0 && <View style={[styles.divisorOpcao, { backgroundColor: tema.linha }]} />}
+              <Tocavel accessibilityRole="radio" escala={false} haptico aria-checked={Boolean(selecionado)}
+                accessibilityState={{ checked: Boolean(selecionado), disabled: ocupado || Boolean(desabilitado) }}
+                disabled={ocupado || desabilitado} onPress={aoPressionar} style={styles.opcaoModal}>
                 <View style={styles.flexivel}>
-                  <Text style={[tipo.corpoForte, { color: tema.tinta }]}>{rotulo}</Text>
-                  {nota && <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>{nota}</Text>}
+                  <Text style={[tipo.corpo, { color: tema.tinta }]}>{rotulo}</Text>
+                  {nota && <Text style={[tipo.apoio, { color: tema.tintaFraca }]}>{nota}</Text>}
                 </View>
                 {selecionado && <Icone nome="check" cor={tema.link} />}
-              </Pressable>
-            ))}
-            {interruptores.length > 0 && (
-              <View style={[styles.grupo, { backgroundColor: tema.superficie }]}>
-                {interruptores.map(({ id, descricao, ...interruptor }, indice) => (
-                  <LinhaAjuste
-                    key={id}
-                    tema={tema}
-                    primeira={indice === 0}
-                    estado={{ indisponivel: ocupado, explicacao: descricao }}
-                    {...interruptor}
-                  />
-                ))}
-              </View>
-            )}
-            {itens.map(({ id, rotulo, descricao: nota, icone, valor, acao, aoPressionar, desabilitado }) => {
-              const Componente = aoPressionar ? Pressable : View;
-              return (
-                <Componente
-                  key={id}
-                  accessibilityRole={aoPressionar ? 'button' : undefined}
-                  accessibilityState={aoPressionar ? { disabled: ocupado || Boolean(desabilitado) } : undefined}
-                  disabled={ocupado || desabilitado}
-                  onPress={aoPressionar}
-                  style={[styles.opcaoModal, { backgroundColor: tema.superficie }]}
-                >
-                  {icone && <IconeAjuste nome={icone} cor={tema.tinta} />}
-                  <View style={styles.flexivel}>
-                    <Text style={[tipo.corpoForte, { color: tema.tinta }]}>{rotulo}</Text>
-                    {nota && <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>{nota}</Text>}
-                  </View>
-                  {valor && <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>{valor}</Text>}
-                  {acao && <Text style={[tipo.apoioForte, { color: tema.link }]}>{acao}</Text>}
-                </Componente>
-              );
-            })}
-            {children}
-          </ScrollView>
-          {aoConfirmar && textoConfirmar && (
-            <Botao carregando={ocupado} onPress={aoConfirmar}>{textoConfirmar}</Botao>
-          )}
+              </Tocavel>
+            </View>
+          ))}
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+      )}
+      {interruptores.length > 0 && (
+        <View style={[styles.grupo, { backgroundColor: tema.superficie }]}>
+          {interruptores.map(({ id, descricao: explicacao, ...interruptor }, indice) => (
+            <LinhaAjuste key={id} tema={tema} primeira={indice === 0}
+              estado={{ indisponivel: ocupado, explicacao }} {...interruptor} />
+          ))}
+        </View>
+      )}
+      {itens.length > 0 && (
+        <View style={[styles.grupo, { backgroundColor: tema.superficie }]}>
+          {itens.map(({ id, rotulo, descricao: nota, icone, valor, acao, aoPressionar, desabilitado }, indice) => {
+            const conteudo = (
+              <>
+                {icone && <Icone nome={icone} cor={tema.tinta} />}
+                <View style={styles.flexivel}>
+                  <Text style={[tipo.corpo, { color: tema.tinta }]}>{rotulo}</Text>
+                  {nota && <Text style={[tipo.apoio, { color: tema.tintaFraca }]}>{nota}</Text>}
+                </View>
+                {valor && <Text style={[tipo.apoio, { color: tema.tintaFraca }]}>{valor}</Text>}
+                {acao && <Text style={[tipo.apoioForte, { color: aoPressionar ? tema.link : tema.tintaFraca }]}>{acao}</Text>}
+              </>
+            );
+            return (
+              <View key={id}>
+                {indice > 0 && <View style={[styles.divisorOpcao, { backgroundColor: tema.linha }]} />}
+                {aoPressionar ? (
+                  <Tocavel accessibilityRole="button" escala={false}
+                    accessibilityState={{ disabled: ocupado || Boolean(desabilitado) }}
+                    disabled={ocupado || desabilitado} onPress={aoPressionar} style={styles.opcaoModal}>{conteudo}</Tocavel>
+                ) : <View style={styles.opcaoModal}>{conteudo}</View>}
+              </View>
+            );
+          })}
+        </View>
+      )}
+      {children}
+    </FolhaV4>
   );
 }
 
@@ -562,19 +488,6 @@ const styles = StyleSheet.create({
   valor: { flexShrink: 1, textAlign: 'right' },
   explicacaoLinha: { marginHorizontal: espaco.x4, marginBottom: espaco.x3 },
   explicacaoComIcone: { marginLeft: espaco.x8 + medida.nav.icone },
-  interruptor: {
-    width: medida.interruptor.largura,
-    height: medida.interruptor.altura,
-    borderRadius: raio.pilula,
-    justifyContent: 'center',
-    paddingHorizontal: (medida.interruptor.altura - medida.interruptor.botao) / 2,
-  },
-  bolinha: {
-    width: medida.interruptor.botao,
-    height: medida.interruptor.botao,
-    borderRadius: raio.pilula,
-    backgroundColor: temas.claro.superficie,
-  },
   sair: {
     marginTop: espaco.x10,
     minHeight: medida.botao,
@@ -583,37 +496,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: raio.r28,
   },
-  camadaModal: { flex: 1, justifyContent: 'flex-end' },
-  sheet: {
-    maxHeight: '90%',
-    borderTopLeftRadius: medida.sheet.raio,
-    borderTopRightRadius: medida.sheet.raio,
-    paddingTop: espaco.x3,
-    paddingHorizontal: medida.sheet.padding,
-    gap: espaco.x4,
-  },
-  alca: {
-    alignSelf: 'center',
-    width: medida.sheet.alca.largura,
-    height: medida.sheet.alca.altura,
-    borderRadius: raio.pilula,
-  },
-  cabecalhoModal: { flexDirection: 'row', alignItems: 'center', gap: espaco.x3 },
-  fechar: {
-    width: medida.botaoIcone,
-    height: medida.botaoIcone,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: raio.r24,
-  },
-  rolagemModal: { flexGrow: 0, flexShrink: 1 },
-  conteudoModal: { gap: espaco.x3 },
   opcaoModal: {
     minHeight: medida.linha,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: espaco.x3,
-    borderRadius: raio.r20,
-    padding: espaco.x4,
+    gap: espaco.x4,
+    paddingHorizontal: espaco.x4,
+    paddingVertical: espaco.x3,
   },
+  divisorOpcao: { height: StyleSheet.hairlineWidth, marginLeft: espaco.x4 },
 });

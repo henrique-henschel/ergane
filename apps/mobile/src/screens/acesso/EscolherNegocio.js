@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { Tocavel } from '../../components/Tocavel';
 
 import { espaco, grade, medida, raio, SELOS, tipo } from '../../../theme';
 import {
@@ -53,18 +54,18 @@ export function EscolherNegocio({
     const selecionando = operacao.carregando && contaEmSelecao === conta.contaId;
 
     return (
-      <Pressable
+      <Tocavel
         accessibilityRole="button"
+        escala={false}
         accessibilityLabel={papel ? `${conta.nome}, ${papel}` : conta.nome}
         accessibilityState={{ busy: selecionando, disabled: operacao.carregando }}
         onPress={() => selecionar(conta.contaId)}
         disabled={operacao.carregando}
-        style={({ pressed }) => [
+        style={[
           styles.linha,
           { backgroundColor: tema.superficie },
           index === 0 && styles.primeiraLinha,
           index === total - 1 && styles.ultimaLinha,
-          pressed && { backgroundColor: tema.elevada },
         ]}
       >
         <AvatarNegocio nome={conta.nome} />
@@ -79,9 +80,9 @@ export function EscolherNegocio({
         {selecionando ? (
           <ActivityIndicator color={tema.tinta} />
         ) : (
-          <Icone nome="chev" cor={tema.tintaMuitoFraca} tamanho={espaco.x4} />
+          <Icone nome="chev" cor={tema.tintaMuitoFraca} tamanho={medida.icone.pequeno} traco={medida.traco.cabecalho} />
         )}
-      </Pressable>
+      </Tocavel>
     );
   }
 

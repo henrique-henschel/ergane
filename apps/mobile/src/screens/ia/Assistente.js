@@ -4,7 +4,6 @@ import {
   FlatList,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -15,7 +14,11 @@ import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { espaco, marca, medida, raio, temas, tipo } from '../../../theme';
+import { espaco, marca, medida, opacidade, raio, temas, tipo } from '../../../theme';
+import { Avatar } from '../../components/Midia';
+import { Entrada } from '../../components/Movimento';
+import { BotaoIcone } from '../../components/TelaV4';
+import { Tocavel } from '../../components/Tocavel';
 import { useConsultaDeTela } from '../../hooks/useConsultaDeTela';
 import { useAssistenteIa } from '../../ia/useAssistenteIa';
 import { useNegocio } from '../../negocio/ProvedorNegocio';
@@ -35,7 +38,8 @@ export default function Assistente() {
   const campo = useRef(null);
   const { requisitar } = useNegocio();
   const perfil = useConsultaDeTela(useCallback(() => requisitar('/api/perfil'), [requisitar]));
-  const nome = perfil.dados?.nome?.trim().split(/\s+/)[0];
+  const nomeCompleto = perfil.dados?.nome?.trim();
+  const nome = nomeCompleto?.split(/\s+/)[0];
   const [rascunho, definirRascunho] = useState('');
   const chat = useAssistenteIa();
   const podeEnviar = chat.situacao === 'conectado' && !chat.gerando && rascunho.trim().length > 0;
@@ -73,15 +77,11 @@ export default function Assistente() {
         <LinearGradient colors={[marca.roxo, marca.lavandaTexto, tema.fundo, tema.fundo]}
           locations={[0, 0.22, 0.49, 1]} style={StyleSheet.absoluteFill} />
       <View style={styles.cabecalho}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Voltar"
-          onPress={voltar}
-          style={[styles.botaoVoltar, { backgroundColor: tema.superficie }]}
-        >
-          <View style={[styles.chevron, { borderColor: tema.tinta }]} />
-        </Pressable>
-        <Text accessibilityRole="header" numberOfLines={1} style={[styles.identidade, tipo.secao, { color: tema.tinta }]}>Thiago</Text>
+        <BotaoIcone nome="back" rotulo="Voltar" variante="imersiva" onPress={voltar} />
+        <Text accessibilityRole="header" numberOfLines={1} style={[styles.identidade, tipo.secao, { color: tema.tinta }]}>
+          {chat.mensagens.length ? 'Thiago' : ''}
+        </Text>
+        {nomeCompleto ? <Avatar nome={nomeCompleto} destaque tamanho={medida.botaoIcone} tema={tema} /> : null}
       </View>
 
       {chat.situacao !== 'conectado' && (
@@ -94,14 +94,15 @@ export default function Assistente() {
               {chat.erroConexao || mensagemConexao}
             </Text>
             {chat.situacao === 'desconectado' || chat.situacao === 'indisponivel' ? (
-              <Pressable
+              <Tocavel
                 accessibilityRole="button"
                 accessibilityLabel="Tentar conectar ao assistente novamente"
                 onPress={chat.reconectar}
+                escala={false}
                 style={styles.acaoAviso}
               >
-                <Text style={[tipo.apoioForte, { color: tema.link }]}>Tentar novamente</Text>
-              </Pressable>
+                <Text style={[tipo.apoioForte, { color: tema.atencao[1] }]}>Tentar de novo</Text>
+              </Tocavel>
             ) : null}
           </View>
         </View>
@@ -125,21 +126,33 @@ export default function Assistente() {
         ]}
         ListEmptyComponent={(
           <View style={styles.vazioArea}>
-            <Text style={[tipo.titulo, { color: tema.tinta }]}>
-              {nome ? `Olá, ${nome}.\n` : ''}Como posso ajudar?
-            </Text>
+            <Entrada>
+              <Text style={[tipo.titulo, { color: tema.tinta }]}>
+                {nome ? <>Olá, <Text style={{ color: marca.lavanda }}>{nome}</Text>{'\n'}</> : null}Como posso ajudar?
+              </Text>
+            </Entrada>
             <View style={styles.sugestoes}>
-              <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>Thiago · Assistente da Ergane</Text>
+              <View style={styles.marca}>
+                <LinearGradient colors={[marca.roxo, marca.limeSuave]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.marcaIcone}>
+                  <Icone nome="spark" cor={tema.tinta} tamanho={medida.icone.pequeno} traco={medida.traco.produto} />
+                </LinearGradient>
+                <Text style={[tipo.secao, { color: tema.tinta }]}>Thiago</Text>
+                <Text style={[tipo.apoio, { color: tema.tintaFraca }]}>· assistente</Text>
+              </View>
               <View style={styles.linhaSugestoes}>
                 {SUGESTOES.map((sugestao, indice) => (
-                  <Pressable key={sugestao} accessibilityRole="button"
-                    accessibilityState={{ disabled: chat.situacao !== 'conectado' }}
-                    disabled={chat.situacao !== 'conectado'}
-                    onPress={() => { definirRascunho(sugestao); campo.current?.focus(); }}
-                    style={[styles.sugestao, { backgroundColor: tema.superficie }]}>
-                    <Text style={[tipo.corpo, { color: tema.tinta }]}>{sugestao}</Text>
-                    <Icone nome={indice === 0 ? 'chart' : 'box'} cor={marca.lavanda} />
-                  </Pressable>
+                  <Entrada key={sugestao} indice={indice + 1} style={styles.colunaSugestao}>
+                    <Tocavel accessibilityRole="button" haptico
+                      accessibilityState={{ disabled: chat.situacao !== 'conectado' }}
+                      disabled={chat.situacao !== 'conectado'}
+                      onPress={() => { definirRascunho(sugestao); campo.current?.focus(); }}
+                      style={[styles.sugestao, { backgroundColor: tema.superficie }]}>
+                      <Text style={[tipo.corpo, { color: tema.tinta }]}>{sugestao}</Text>
+                      <View style={[styles.iconeSugestao, { backgroundColor: tema.elevada }]}>
+                        <Icone nome={indice === 0 ? 'chart' : 'box'} cor={tema.tinta} tamanho={medida.icone.pequeno} />
+                      </View>
+                    </Tocavel>
+                  </Entrada>
                 ))}
               </View>
             </View>
@@ -151,14 +164,14 @@ export default function Assistente() {
       </BlurTargetView>
 
       {chat.gerando ? (
-        <Pressable
+        <Tocavel
           accessibilityRole="button"
           accessibilityLabel="Cancelar resposta do Thiago"
           onPress={chat.cancelar}
           style={[styles.cancelar, { backgroundColor: tema.info[0] }]}
         >
           <Text style={[tipo.apoioForte, { color: tema.info[1] }]}>Cancelar resposta</Text>
-        </Pressable>
+        </Tocavel>
       ) : null}
 
       <View style={[styles.compositor, { paddingBottom: Math.max(insets.bottom, espaco.x3) }]}>
@@ -177,16 +190,17 @@ export default function Assistente() {
           returnKeyType="default"
           style={[styles.campo, tipo.corpo, { color: tema.tinta }]}
         />
-        <Pressable
+        <Tocavel
           accessibilityRole="button"
           accessibilityLabel="Enviar mensagem"
           accessibilityState={{ disabled: !podeEnviar }}
           disabled={!podeEnviar}
+          haptico
           onPress={enviar}
           style={[styles.enviar, { backgroundColor: tema.cta }, !podeEnviar && styles.desabilitado]}
         >
-          <Icone nome="send" cor={tema.ctaTexto} />
-        </Pressable>
+          <Icone nome="send" cor={tema.ctaTexto} traco={medida.traco.botao} />
+        </Tocavel>
         </VidroAssistente>
       </View>
     </KeyboardAvoidingView>
@@ -228,9 +242,7 @@ function Mensagem({ item, tema }) {
 const styles = StyleSheet.create({
   tela: { flex: 1 },
   fundo: { flex: 1, marginBottom: -medida.botao },
-  cabecalho: { minHeight: medida.cabecalho, flexDirection: 'row', alignItems: 'center', gap: espaco.x2, paddingHorizontal: espaco.x6, paddingVertical: espaco.x2 },
-  botaoVoltar: { width: medida.botaoIcone, height: medida.botaoIcone, borderRadius: raio.pilula, alignItems: 'center', justifyContent: 'center' },
-  chevron: { width: 10, height: 10, borderLeftWidth: 2, borderBottomWidth: 2, transform: [{ rotate: '45deg' }], marginLeft: 4 },
+  cabecalho: { minHeight: medida.cabecalho, flexDirection: 'row', alignItems: 'center', gap: espaco.x2, paddingHorizontal: espaco.x6 },
   identidade: { flex: 1, minWidth: 0 },
   aviso: { flexDirection: 'row', alignItems: 'center', gap: espaco.x3, paddingHorizontal: espaco.x4, paddingVertical: espaco.x3, marginHorizontal: espaco.x6, marginBottom: espaco.x2, borderRadius: raio.r20 },
   textoAviso: { flex: 1, minWidth: 0 },
@@ -240,8 +252,12 @@ const styles = StyleSheet.create({
   conteudoVazio: { paddingTop: espaco.x10 },
   vazioArea: { flexGrow: 1, justifyContent: 'space-between', gap: espaco.x8 },
   sugestoes: { gap: espaco.x3 },
-  linhaSugestoes: { flexDirection: 'row', gap: espaco.x2 },
-  sugestao: { flex: 1, minWidth: 0, borderRadius: raio.r20, padding: espaco.x4, gap: espaco.x3, justifyContent: 'space-between' },
+  linhaSugestoes: { flexDirection: 'row', gap: espaco.x4 },
+  colunaSugestao: { flex: 1, minWidth: 0 },
+  sugestao: { flex: 1, borderRadius: raio.r28, padding: espaco.x4, gap: espaco.x6, justifyContent: 'space-between', minHeight: medida.linha * 2 },
+  iconeSugestao: { width: espaco.x8, height: espaco.x8, borderRadius: espaco.x4, alignItems: 'center', justifyContent: 'center' },
+  marca: { flexDirection: 'row', alignItems: 'center', gap: espaco.x2 },
+  marcaIcone: { width: espaco.x6 + espaco.x1, height: espaco.x6 + espaco.x1, borderRadius: raio.r12 - espaco.x1, alignItems: 'center', justifyContent: 'center' },
   linhaMensagem: { flexDirection: 'row', justifyContent: 'flex-start' },
   linhaUsuario: { justifyContent: 'flex-end' },
   balao: { maxWidth: '88%', paddingHorizontal: espaco.x4, paddingVertical: espaco.x3, borderRadius: raio.r20, gap: espaco.x2 },
@@ -251,5 +267,5 @@ const styles = StyleSheet.create({
   compositor: { paddingTop: espaco.x3, paddingHorizontal: espaco.x6 },
   campo: { flex: 1, minWidth: 0, minHeight: medida.botaoMedio, maxHeight: medida.campo * 3, paddingHorizontal: espaco.x3, paddingTop: espaco.x3, paddingBottom: espaco.x3, textAlignVertical: 'top' },
   enviar: { width: medida.botaoMedio, height: medida.botaoMedio, borderRadius: raio.pilula, alignItems: 'center', justifyContent: 'center' },
-  desabilitado: { opacity: 0.4 },
+  desabilitado: { opacity: opacidade.desabilitado },
 });

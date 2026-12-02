@@ -1,7 +1,8 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { espaco, medida, raio, tipo } from '../../theme';
 import { useTema } from '../ajustes/ProvedorAparencia';
+import { Icone } from '../screens/acesso/componentes';
+import { Tocavel } from './Tocavel';
 
 export default function LocalizacaoDaVenda({
   mensagem, registrada, ocupada, desabilitada, rotuloAcao, onAcao,
@@ -12,18 +13,17 @@ export default function LocalizacaoDaVenda({
     <View style={[styles.cartao, { backgroundColor: tema.superficie }]}>
       <View style={[styles.icone, { backgroundColor: fundo }]} importantForAccessibility="no">
         {ocupada ? <ActivityIndicator color={tinta} /> : (
-          <MaterialCommunityIcons name={registrada ? 'map-marker-check-outline' : 'map-marker-outline'}
-            size={medida.nav.icone} color={tinta} />
+          <Icone nome={registrada ? 'pinCheck' : 'pin'} cor={tinta} />
         )}
       </View>
       <View style={styles.texto}>
         <Text accessibilityRole="header" style={[tipo.corpoForte, { color: tema.tinta }]}>Localização da venda</Text>
         <Text accessibilityLiveRegion="polite" style={[tipo.apoio, { color: tema.tintaSuave }]}>{mensagem}</Text>
         {onAcao && (
-          <Pressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(desabilitada) }}
+          <Tocavel accessibilityRole="button" escala={false} accessibilityState={{ disabled: Boolean(desabilitada) }}
             disabled={desabilitada} onPress={onAcao} style={styles.acao}>
             <Text style={[tipo.apoioForte, { color: desabilitada ? tema.tintaFraca : tema.link }]}>{rotuloAcao}</Text>
-          </Pressable>
+          </Tocavel>
         )}
       </View>
     </View>

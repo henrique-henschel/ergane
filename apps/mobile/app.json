@@ -65,7 +65,8 @@
       ],
       "expo-asset",
       "expo-notifications",
-      "expo-sharing"
+      "expo-sharing",
+      ["expo-sqlite", { "useSQLCipher": true }]
     ],
     "extra": {
       "router": {

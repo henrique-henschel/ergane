@@ -1,25 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
 import * as SecureStore from 'expo-secure-store';
-import {
-  Linking,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
-import CabecalhoVenda from '../../components/CabecalhoVenda';
 import { espaco, grade, medida, numero, raio, tipo } from '../../../theme';
 import { useTema } from '../../ajustes/ProvedorAparencia';
-import { criarUseEstilos } from '../../hooks/useTema';
-import { formatarCentavos, formatarEntradaDinheiro } from '../../utils/dinheiro';
-import { capturarLocalizacao, criarPermissaoLocalizacao } from '../../services/localizacaoVenda';
+import { TituloSecao } from '../../components/Blocos';
+import { FileiraChips, Stepper } from '../../components/Controles';
 import LocalizacaoDaVenda from '../../components/LocalizacaoDaVenda';
+import { MidiaProduto } from '../../components/Midia';
+import { Entrada, Rebote, useTransicoes } from '../../components/Movimento';
+import { NotaV4, TelaV4 } from '../../components/TelaV4';
+import { Tocavel } from '../../components/Tocavel';
+import { criarUseEstilos } from '../../hooks/useTema';
+import { capturarLocalizacao, criarPermissaoLocalizacao } from '../../services/localizacaoVenda';
+import { formatarCentavos, formatarEntradaDinheiro } from '../../utils/dinheiro';
+import { Botao, Campo, Icone } from '../acesso/componentes';
 
 const chavePermissao = 'ergane.localizacao.solicitada';
 const permissaoLocalizacao = criarPermissaoLocalizacao({
@@ -41,11 +38,43 @@ const mensagemLocalizacao = {
   timeout: 'A busca demorou demais. Tente novamente ou siga sem localização.',
 };
 
-const formasPagamento = [
-  ['PIX', 'Pix'],
-  ['CARTAO_CREDITO', 'Crédito'],
-  ['CARTAO_DEBITO', 'Débito'],
+// "Como recebeu?" (Revisar.png). "Depois" = forma não informada; Cartão abre débito/crédito (valores da API).
+const opcoesRecebimento = [
+  { id: 'PIX', rotulo: 'Pix', icone: 'pix' },
+  { id: 'DINHEIRO', rotulo: 'Dinheiro', icone: 'cash' },
+  { id: 'CARTAO', rotulo: 'Cartão', icone: 'card' },
+  { id: 'DEPOIS', rotulo: 'Depois', icone: 'clock' },
 ];
+const opcoesCartao = [{ id: 'CARTAO_DEBITO', rotulo: 'Débito' }, { id: 'CARTAO_CREDITO', rotulo: 'Crédito' }];
+const CEDULAS = [500, 1000, 2000, 5000, 10000, 20000];
+
+/** Sugestões de valor entregue: o exato e as duas próximas notas acima do total. */
+function sugestoesEntregue(totalCentavos) {
+  const notas = [];
+  for (const passo of CEDULAS) {
+    const valor = Math.ceil(totalCentavos / passo) * passo;
+    if (valor > totalCentavos && !notas.includes(valor)) notas.push(valor);
+    if (notas.length === 2) break;
+  }
+  return notas;
+}
+
+const centavosParaEntrada = (centavos) => formatarEntradaDinheiro(String(centavos));
+const reais = (centavos) => formatarCentavos(centavos).replace(/,00$/, '');
+
+function TileRecebimento({ opcao, selecionada, desabilitada, onPress }) {
+  const tema = useTema();
+  const styles = useEstilos();
+  const tinta = selecionada ? tema.selecaoTexto : tema.tinta;
+  return (
+    <Tocavel accessibilityRole="radio" accessibilityState={{ checked: selecionada, disabled: desabilitada }} haptico
+      disabled={desabilitada} onPress={onPress}
+      style={[styles.tile, { backgroundColor: selecionada ? tema.selecao : tema.superficie }]}>
+      <Icone nome={opcao.icone} cor={tinta} tamanho={medida.icone.padrao} />
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[tipo.apoioForte, { color: tinta }]}>{opcao.rotulo}</Text>
+    </Tocavel>
+  );
+}
 
 export default function RevisarVenda({
   carrinho,
@@ -60,13 +89,17 @@ export default function RevisarVenda({
   revisaoDesatualizada,
   onAtualizarRevisao,
   onRemoverItem,
+  onAlterarQuantidade,
   onVoltar,
   onConfirmarVenda,
 }) {
   const tema = useTema();
   const styles = useEstilos();
-  const { bottom } = useSafeAreaInsets();
+  const transicoes = useTransicoes();
   const [posicao, setPosicao] = useState({ estado: 'inicial' });
+  const [cartaoAberto, setCartaoAberto] = useState(() => String(formaPagamento ?? '').startsWith('CARTAO'));
+  const [parcelasCredito, setParcelasCredito] = useState(1);
+  const [outroValor, setOutroValor] = useState(false);
   const capturaAtual = useRef(null);
   useEffect(() => () => { capturaAtual.current = null; }, []);
   const dinheiroAtivo = formaPagamento === 'DINHEIRO';
@@ -76,6 +109,10 @@ export default function RevisarVenda({
   const bloqueiaEdicao = processando || tentativaPendente;
   const bloqueiaConfirmacao = processando || (!revisaoDesatualizada &&
     (!quantidadeTotal || carrinho.some(({ produto }) => produto.indisponivel)));
+  const sugestoes = sugestoesEntregue(totalCentavos);
+  const opcaoSelecionada = formaPagamento === 'DINHEIRO' || formaPagamento === 'PIX' ? formaPagamento
+    : cartaoAberto || String(formaPagamento ?? '').startsWith('CARTAO') ? 'CARTAO'
+      : formaPagamento == null ? 'DEPOIS' : null;
 
   async function adicionarLocalizacao() {
     if (bloqueiaEdicao || capturaAtual.current) return;
@@ -109,10 +146,27 @@ export default function RevisarVenda({
     onConfirmarVenda(posicao.localizacao);
   }
 
-  function alternarForma(forma) {
-    const novaForma = formaPagamento === forma ? null : forma;
-    onFormaPagamento(novaForma);
-    if (novaForma !== 'DINHEIRO') onValorEntregue('');
+  function registrarPagamentoImediato() {
+    if (bloqueiaConfirmacao) return;
+    if (capturaAtual.current) removerLocalizacao();
+    onConfirmarVenda(posicao.localizacao);
+  }
+
+  function escolherRecebimento(id) {
+    setCartaoAberto(id === 'CARTAO');
+    setOutroValor(false);
+    if (id === 'CARTAO') {
+      if (!String(formaPagamento ?? '').startsWith('CARTAO')) onFormaPagamento(null);
+    } else {
+      onFormaPagamento(id === 'DEPOIS' ? null : id);
+      if (id === 'PIX') registrarPagamentoImediato();
+    }
+    if (id !== 'DINHEIRO') onValorEntregue('');
+  }
+
+  function alterarQuantidade(produto, quantidade) {
+    if (quantidade <= 0) onRemoverItem(produto.id);
+    else onAlterarQuantidade?.(produto.id, quantidade);
   }
 
   let rotuloConfirmar = `Confirmar venda de ${formatarCentavos(totalCentavos)}`;
@@ -120,120 +174,161 @@ export default function RevisarVenda({
   else if (revisaoDesatualizada) rotuloConfirmar = 'Atualizar produtos';
   else if (tentativaPendente) rotuloConfirmar = 'Verificar registro';
 
+  const entregueSelecionado = outroValor ? 'OUTRO' : recebidoCentavos === totalCentavos && valorEntregue ? 'EXATO'
+    : sugestoes.includes(recebidoCentavos) ? recebidoCentavos : valorEntregue ? 'OUTRO' : null;
+
   return (
-    <View style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.conteudo}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        <CabecalhoVenda titulo="Revisar venda" onVoltar={onVoltar} voltarDesabilitado={bloqueiaEdicao} tema={tema} />
-        <Text style={styles.subtitulo}>Confira os {quantidadeTotal} itens antes de registrar.</Text>
-
-        {mensagem && (
-          <Text
-            accessibilityRole={mensagem.erro ? 'alert' : undefined}
-            accessibilityLiveRegion="polite"
-            style={[styles.mensagem, tipo.apoio, { color: mensagem.erro ? tema.textoErro : tema.link }]}
-          >
+    <TelaV4
+      titulo="Revisar venda"
+      onVoltar={onVoltar}
+      cabecalhoDesabilitado={bloqueiaEdicao}
+      gap={0}
+      rodape={opcaoSelecionada === 'DEPOIS' ? (
+        <Botao carregando={processando} desabilitado={bloqueiaConfirmacao} haptico="sucesso" onPress={confirmar}
+          rotulo={rotuloConfirmar}>{rotuloConfirmar}</Botao>
+      ) : null}
+    >
+      {mensagem && (
+        <View style={styles.mensagem}>
+          <NotaV4 tema={tema} cor={mensagem.erro ? tema.erro : tema.sucesso} icone={mensagem.erro ? 'alert' : 'check'}>
             {mensagem.texto}
-          </Text>
-        )}
+          </NotaV4>
+        </View>
+      )}
 
-        <View style={styles.listaProdutos}>
-          {carrinho.map(({ produto, quantidade, precoAnterior }) => (
-            <View key={produto.id} style={styles.cardProduto}>
-              <Text style={styles.nomeProduto}>{produto.nome}</Text>
-              <Text style={styles.precoProduto}>
-                {quantidade} × {formatarCentavos(produto.precoCentavos)} = {
-                  formatarCentavos(produto.precoCentavos * quantidade)
-                }
+      <Entrada style={[styles.cartao, { backgroundColor: tema.superficie }]}>
+        {carrinho.map(({ produto, quantidade, precoAnterior }, indice) => (
+          <Animated.View key={produto.id} {...transicoes}
+            style={[styles.item, indice > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: tema.linha }]}>
+            <MidiaProduto nome={produto.nome} categoria={produto.categoria} tamanho={medida.lead} />
+            <View style={styles.flexivel}>
+              <Text numberOfLines={1} style={[tipo.corpoForte, { color: tema.tinta }]}>{produto.nome}</Text>
+              <Text numberOfLines={2} style={[tipo.apoio, numero, { color: tema.tintaFraca }]}>
+                {quantidade} × {formatarCentavos(produto.precoCentavos)} = {formatarCentavos(produto.precoCentavos * quantidade)}
               </Text>
               {precoAnterior != null && precoAnterior !== produto.precoCentavos && (
-                <Text style={styles.precoProduto}>Preço anterior {formatarCentavos(precoAnterior)}</Text>
+                <Text style={[tipo.apoio, { color: tema.atencao[1] }]}>Preço anterior {formatarCentavos(precoAnterior)}</Text>
               )}
-              {produto.indisponivel && (
-                <Text style={[tipo.apoio, { color: tema.textoErro }]}>Produto indisponível</Text>
-              )}
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel={`Remover ${produto.nome}`}
-                accessibilityState={{ disabled: bloqueiaEdicao }}
-                disabled={bloqueiaEdicao}
-                onPress={() => onRemoverItem(produto.id)}
-                style={styles.removerItem}
-              >
-                <Text style={styles.precoProduto}>Remover</Text>
-              </TouchableOpacity>
+              {produto.indisponivel && <Text style={[tipo.apoioForte, { color: tema.textoErro }]}>Produto indisponível</Text>}
             </View>
-          ))}
-        </View>
-
-        <View style={styles.cardTotal}>
-          <Text style={styles.rotuloTotal}>Total da venda</Text>
-          <Text maxFontSizeMultiplier={1.2} style={styles.valorTotal}>{formatarCentavos(totalCentavos)}</Text>
-          <Text style={styles.descricaoTotal}>{quantidadeTotal} unidades na venda</Text>
-        </View>
-
-        <View style={styles.cardRecebimento}>
-          <Text style={styles.tituloRecebimento}>Forma de pagamento</Text>
-          <Text style={styles.subtituloRecebimento}>Informação opcional da venda.</Text>
-
-          <View style={styles.opcoesPagamento}>
-            {formasPagamento.map(([forma, rotulo]) => {
-              const selecionada = formaPagamento === forma;
-              return (
-                <TouchableOpacity
-                  key={forma}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: bloqueiaEdicao, selected: selecionada }}
-                  disabled={bloqueiaEdicao}
-                  style={[styles.opcaoPagamento, selecionada && styles.opcaoSelecionada]}
-                  onPress={() => alternarForma(forma)}
-                >
-                  <Text style={[styles.textoOpcao, selecionada && styles.textoOpcaoSelecionada]}>{rotulo}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          <View style={styles.separadorDinheiro} />
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityState={{ disabled: bloqueiaEdicao, selected: dinheiroAtivo }}
-            disabled={bloqueiaEdicao}
-            style={[styles.opcaoDinheiro, dinheiroAtivo && styles.opcaoDinheiroAtiva]}
-            onPress={() => alternarForma('DINHEIRO')}
-          >
-            <Text style={[styles.textoDinheiro, dinheiroAtivo && styles.textoDinheiroAtivo]}>Dinheiro</Text>
-          </TouchableOpacity>
-
-          <Text style={styles.rotuloCampo}>Valor entregue para calcular o troco</Text>
-          <TextInput
-            accessibilityLabel="Valor entregue para calcular o troco"
-            style={[styles.campoRecebido, dinheiroAtivo && styles.campoRecebidoAtivo]}
-            value={dinheiroAtivo && valorEntregue ? `R$ ${valorEntregue}` : ''}
-            onChangeText={(texto) => onValorEntregue(formatarEntradaDinheiro(texto))}
-            placeholder="R$ 0,00"
-            placeholderTextColor={tema.placeholder}
-            keyboardType="numeric"
-            editable={dinheiroAtivo && !bloqueiaEdicao}
-            maxLength={17}
-          />
-
-          <View style={styles.cabecalhoCampoTroco}>
-            <Text style={styles.rotuloCampoTroco}>Troco</Text>
-          </View>
-          <View style={styles.campoTroco}>
-            <Text style={styles.valorTroco}>
-              {dinheiroAtivo && valorEntregue
-                ? diferencaTroco < 0
-                  ? `Falta ${formatarCentavos(-diferencaTroco)}`
-                  : formatarCentavos(diferencaTroco)
-                : '—'}
+            {bloqueiaEdicao ? (
+              <Text style={[tipo.corpoForte, numero, { color: tema.tinta }]}>{quantidade}</Text>
+            ) : (
+              <Stepper valor={quantidade} rotulo={produto.nome} minimo={0}
+                onMenos={() => alterarQuantidade(produto, quantidade - 1)}
+                onMais={() => alterarQuantidade(produto, quantidade + 1)} />
+            )}
+          </Animated.View>
+        ))}
+        <View style={[styles.total, { borderTopColor: tema.linha }]}>
+          <Text style={[tipo.apoio, styles.flexivel, { color: tema.tintaSuave }]}>Total</Text>
+          <Rebote chave={totalCentavos}>
+            <Text maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit style={[tipo.dinheiro, { color: tema.tinta }]}>
+              {formatarCentavos(totalCentavos)}
             </Text>
-          </View>
+          </Rebote>
         </View>
+      </Entrada>
+
+      <TituloSecao titulo="Como recebeu?" />
+      <Entrada indice={1} style={styles.tiles}>
+        {opcoesRecebimento.map((opcao) => (
+          <TileRecebimento key={opcao.id} opcao={opcao} selecionada={opcaoSelecionada === opcao.id}
+            desabilitada={bloqueiaEdicao} onPress={() => escolherRecebimento(opcao.id)} />
+        ))}
+      </Entrada>
+
+      {opcaoSelecionada === 'CARTAO' && (
+        <Animated.View {...transicoes} style={[styles.cartaoRecebimento, { backgroundColor: tema.superficie }]}>
+          <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>Tipo de cartão</Text>
+          <FileiraChips segmentado rotulo="Tipo de cartão" valor={formaPagamento} onChange={(id) => {
+            onFormaPagamento(id);
+            if (id === 'CARTAO_DEBITO') registrarPagamentoImediato();
+          }}
+            opcoes={opcoesCartao.map((opcao) => ({ ...opcao, desabilitado: bloqueiaEdicao }))} tema={tema} />
+          {formaPagamento === 'CARTAO_CREDITO' && (
+            <View style={styles.parcelas}>
+              <View style={styles.resumoParcelas}>
+                <View style={[styles.caixaParcela, { backgroundColor: tema.fundo }]}>
+                  <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>Parcelas</Text>
+                  <Text style={[tipo.secao, { color: tema.tinta }]}>{parcelasCredito}×</Text>
+                </View>
+                <View style={styles.valorParcela}>
+                  <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>Valor por parcela</Text>
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={[tipo.corpoForte, numero, { color: tema.tinta }]}>
+                    {formatarCentavos(Math.ceil(totalCentavos / parcelasCredito))}
+                  </Text>
+                </View>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="radiogroup"
+                accessibilityLabel="Quantidade de parcelas no crédito" contentContainerStyle={styles.carrosselParcelas}>
+                {Array.from({ length: 12 }, (_, indice) => indice + 1).map((quantidade) => {
+                  const selecionada = parcelasCredito === quantidade;
+                  return (
+                    <Tocavel key={quantidade} accessibilityRole="radio"
+                      accessibilityState={{ checked: selecionada, disabled: bloqueiaEdicao }}
+                      disabled={bloqueiaEdicao} haptico onPress={() => {
+                        setParcelasCredito(quantidade);
+                        registrarPagamentoImediato();
+                      }}
+                      style={[styles.opcaoCarrossel, { backgroundColor: selecionada ? tema.selecao : tema.fundo }]}>
+                      <Text style={[tipo.corpoForte, { color: selecionada ? tema.selecaoTexto : tema.tinta }]}>{quantidade}</Text>
+                    </Tocavel>
+                  );
+                })}
+              </ScrollView>
+              <Text style={[tipo.apoio, { color: tema.tintaFraca }]}>A escolha ainda não é salva no registro da venda.</Text>
+            </View>
+          )}
+        </Animated.View>
+      )}
+
+      {opcaoSelecionada === 'DEPOIS' && (
+        <Animated.View {...transicoes} style={styles.mensagem}>
+          <NotaV4 tema={tema}>A forma de pagamento fica sem informar. Você registra o recebimento depois, na venda.</NotaV4>
+        </Animated.View>
+      )}
+
+      {dinheiroAtivo && (
+        <Animated.View {...transicoes} style={[styles.cartaoRecebimento, { backgroundColor: tema.superficie }]}>
+          <Text style={[tipo.apoio, { color: tema.tintaSuave }]}>O cliente entregou</Text>
+          <FileiraChips quebrar rotulo="Valor entregue" valor={entregueSelecionado} tema={tema}
+            opcoes={[
+              { id: 'EXATO', rotulo: 'Exato' },
+              ...sugestoes.map((valor) => ({ id: valor, rotulo: reais(valor) })),
+              { id: 'OUTRO', rotulo: 'Outro' },
+            ].map((opcao) => ({ ...opcao, desabilitado: bloqueiaEdicao }))}
+            onChange={(id) => {
+              setOutroValor(id === 'OUTRO');
+              if (id === 'EXATO') onValorEntregue(centavosParaEntrada(totalCentavos));
+              else if (id === 'OUTRO') onValorEntregue('');
+              else onValorEntregue(centavosParaEntrada(id));
+              if (id !== 'OUTRO') registrarPagamentoImediato();
+            }} />
+          {entregueSelecionado === 'OUTRO' && (
+            <Campo rotulo="Valor entregue" prefixo="R$" keyboardType="number-pad" placeholder="0,00" fundo={tema.fundo}
+              value={valorEntregue} editable={!bloqueiaEdicao} maxLength={17} autoFocus
+              onChangeText={(texto) => {
+                const valor = formatarEntradaDinheiro(texto);
+                onValorEntregue(valor);
+                if (Number(valor.replace(/\D/g, '')) >= totalCentavos) registrarPagamentoImediato();
+              }} />
+          )}
+          {valorEntregue ? (
+            <View accessible accessibilityLiveRegion="polite"
+              style={[styles.troco, { backgroundColor: diferencaTroco < 0 ? tema.atencao[0] : tema.sucesso[0] }]}>
+              <Text style={[tipo.corpoForte, styles.flexivel, { color: diferencaTroco < 0 ? tema.atencao[1] : tema.sucesso[1] }]}>
+                {diferencaTroco < 0 ? 'Falta receber' : 'Devolver de troco'}
+              </Text>
+              <Text style={[tipo.secao, numero, { color: diferencaTroco < 0 ? tema.atencao[1] : tema.sucesso[1] }]}>
+                {formatarCentavos(Math.abs(diferencaTroco))}
+              </Text>
+            </View>
+          ) : null}
+        </Animated.View>
+      )}
+
+      <View style={styles.localizacao}>
         <LocalizacaoDaVenda
           mensagem={mensagemLocalizacao[posicao.estado]}
           registrada={posicao.estado === 'obtida'}
@@ -246,216 +341,39 @@ export default function RevisarVenda({
             : posicao.estado === 'recusada' && Platform.OS === 'android'
               ? () => Linking.openSettings().then(removerLocalizacao).catch(() => {}) : adicionarLocalizacao}
         />
-      </ScrollView>
-
-      <View style={[styles.areaBotao, { paddingBottom: Math.max(bottom, espaco.x6) }]}>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityState={{ disabled: bloqueiaConfirmacao, busy: processando }}
-          disabled={bloqueiaConfirmacao}
-          style={[styles.botaoConfirmar, bloqueiaConfirmacao && styles.botaoDesativado]}
-          onPress={confirmar}
-        >
-          <Text style={styles.textoBotaoConfirmar}>{rotuloConfirmar}</Text>
-        </TouchableOpacity>
       </View>
-    </View>
+    </TelaV4>
   );
 }
 
-// Cores do V4 (Revisar.png): cards em superfície, opções em "elevada" e a escolhida em "seleção",
-// troco no par semântico de sucesso, CTA do tema.
-const useEstilos = criarUseEstilos((tema) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: tema.fundo,
+// Revisar.png / EscuroRevisar.png: itens e total no mesmo card, recebimento em tiles, troco em "sucesso".
+const useEstilos = criarUseEstilos(() => StyleSheet.create({
+  flexivel: { flex: 1, minWidth: 0 },
+  mensagem: { marginBottom: espaco.x4 },
+  cartao: { borderRadius: raio.r28, paddingHorizontal: espaco.x4 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: espaco.x3, paddingVertical: espaco.x3, minHeight: medida.linha },
+  total: {
+    flexDirection: 'row', alignItems: 'flex-end', gap: espaco.x2, paddingTop: espaco.x4, paddingBottom: espaco.x4,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  conteudo: {
-    paddingHorizontal: grade.margem,
-    paddingTop: espaco.x4,
-    paddingBottom: espaco.x4,
+  tiles: { flexDirection: 'row', gap: espaco.x2 },
+  tile: {
+    flex: 1, minWidth: 0, minHeight: medida.linha + espaco.x4, borderRadius: raio.r20,
+    alignItems: 'center', justifyContent: 'center', gap: espaco.x2, paddingHorizontal: espaco.x1,
   },
-  subtitulo: {
-    ...tipo.apoio,
-    color: tema.tintaSuave,
-    marginTop: espaco.x1,
-    marginBottom: espaco.x4,
+  cartaoRecebimento: { marginTop: espaco.x4, borderRadius: raio.r28, padding: espaco.x4 + espaco.x1, gap: espaco.x3 },
+  parcelas: { gap: espaco.x2 },
+  resumoParcelas: { flexDirection: 'row', alignItems: 'stretch', gap: espaco.x3 },
+  caixaParcela: { minWidth: espaco.x10 * 3, borderRadius: raio.r20, padding: espaco.x4, justifyContent: 'center', gap: espaco.x1 },
+  valorParcela: { flex: 1, minWidth: 0, justifyContent: 'center', gap: espaco.x1 },
+  carrosselParcelas: { gap: espaco.x2, paddingVertical: espaco.x1 },
+  opcaoCarrossel: {
+    minWidth: medida.alvoMinimo, minHeight: medida.alvoMinimo, borderRadius: raio.pilula,
+    alignItems: 'center', justifyContent: 'center',
   },
-  mensagem: { marginBottom: espaco.x3 },
-  removerItem: { minHeight: medida.alvoMinimo, justifyContent: 'center', alignSelf: 'flex-start' },
-  botaoDesativado: { opacity: 0.5 },
-  listaProdutos: {
-    gap: espaco.x2,
+  troco: {
+    borderRadius: raio.r20, paddingHorizontal: espaco.x4, paddingVertical: espaco.x3,
+    flexDirection: 'row', alignItems: 'center', gap: espaco.x2,
   },
-  cardProduto: {
-    backgroundColor: tema.superficie,
-    borderRadius: raio.r28,
-    padding: espaco.x4,
-    gap: espaco.x2,
-  },
-  nomeProduto: {
-    ...tipo.corpoForte,
-    color: tema.tinta,
-  },
-  precoProduto: {
-    ...tipo.apoio,
-    ...numero,
-    color: tema.tintaSuave,
-  },
-  cardTotal: {
-    backgroundColor: tema.superficie,
-    borderRadius: raio.r28,
-    padding: espaco.x4,
-    marginTop: espaco.x4,
-  },
-  rotuloTotal: {
-    ...tipo.apoio,
-    color: tema.tintaSuave,
-  },
-  valorTotal: {
-    ...tipo.dinheiro,
-    color: tema.tinta,
-    marginTop: espaco.x2,
-  },
-  descricaoTotal: {
-    ...tipo.apoio,
-    color: tema.tintaFraca,
-    marginTop: espaco.x2,
-  },
-  cardRecebimento: {
-    backgroundColor: tema.superficie,
-    borderRadius: raio.r28,
-    padding: espaco.x4,
-    marginTop: espaco.x3,
-  },
-  tituloRecebimento: {
-    ...tipo.secao,
-    color: tema.tinta,
-  },
-  subtituloRecebimento: {
-    ...tipo.apoio,
-    color: tema.tintaSuave,
-    marginTop: espaco.x1,
-    marginBottom: espaco.x4,
-  },
-  opcoesPagamento: {
-    flexDirection: 'row',
-    gap: espaco.x2,
-  },
-  opcaoPagamento: {
-    flex: 1,
-    minHeight: medida.chip,
-    justifyContent: 'center',
-    paddingHorizontal: espaco.x1,
-    borderRadius: raio.r20,
-    backgroundColor: tema.elevada,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  opcaoSelecionada: {
-    backgroundColor: tema.selecao,
-    borderColor: tema.selecao,
-  },
-  textoOpcao: {
-    ...tipo.apoioForte,
-    color: tema.tinta,
-  },
-  textoOpcaoSelecionada: {
-    color: tema.selecaoTexto,
-  },
-  separadorDinheiro: {
-    height: 1,
-    backgroundColor: tema.linha,
-    marginTop: espaco.x4,
-    marginBottom: espaco.x1,
-  },
-  // Botão Dinheiro
-  opcaoDinheiro: {
-    alignSelf: 'flex-start',
-    minHeight: medida.chip,
-    justifyContent: 'center',
-    paddingHorizontal: espaco.x5,
-    borderRadius: raio.pilula,
-    backgroundColor: tema.elevada,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    marginTop: espaco.x4,
-  },
-  opcaoDinheiroAtiva: {
-    backgroundColor: tema.selecao,
-    borderColor: tema.selecao,
-  },
-  textoDinheiro: {
-    ...tipo.apoioForte,
-    color: tema.tinta,
-  },
-  textoDinheiroAtivo: {
-    color: tema.selecaoTexto,
-  },
-
-  // Campo Recebido
-  rotuloCampo: {
-    ...tipo.apoioForte,
-    color: tema.tinta,
-    marginTop: espaco.x4,
-    marginBottom: espaco.x2,
-  },
-  campoRecebido: {
-    backgroundColor: tema.elevada,
-    minHeight: medida.campo,
-    borderRadius: raio.r26,
-    paddingHorizontal: espaco.x4,
-    ...tipo.corpo,
-    ...numero,
-    color: tema.tinta,
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  campoRecebidoAtivo: {
-    backgroundColor: tema.superficie,
-    borderColor: tema.tinta,
-  },
-
-  // Campo Troco
-  cabecalhoCampoTroco: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: espaco.x4,
-    marginBottom: espaco.x2,
-  },
-  rotuloCampoTroco: {
-    ...tipo.apoioForte,
-    color: tema.tinta,
-  },
-  campoTroco: {
-    backgroundColor: tema.sucesso[0],
-    borderRadius: raio.r20,
-    paddingHorizontal: espaco.x4,
-    paddingVertical: espaco.x3,
-  },
-  valorTroco: {
-    ...tipo.corpoForte,
-    ...numero,
-    color: tema.sucesso[1],
-  },
-
-  areaBotao: {
-    paddingHorizontal: grade.margem,
-    paddingTop: espaco.x3,
-    backgroundColor: tema.fundo,
-  },
-  botaoConfirmar: {
-    backgroundColor: tema.cta,
-    minHeight: medida.botao,
-    borderRadius: raio.pilula,
-    paddingVertical: espaco.x3,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  textoBotaoConfirmar: {
-    ...tipo.corpoForte,
-    color: tema.ctaTexto,
-  },
+  localizacao: { marginTop: grade.secaoTopo },
 }));

@@ -14,7 +14,7 @@ const credenciais = {
 };
 const contaAutorizada = { contaId: 'conta-1', nome: 'Loja Teste', papel: 'PROPRIETARIO' };
 
-function prepararSessao({ modoInicial = 'senha', apiExtra = {}, ler, verificarBiometria = async () => true } = {}) {
+function prepararSessao({ modoInicial = 'senha', apiExtra = {}, ler, cacheOffline, verificarBiometria = async () => true } = {}) {
   let modo = modoInicial;
   let registro = {
     refreshToken: 'refresh-original',
@@ -48,7 +48,8 @@ function prepararSessao({ modoInicial = 'senha', apiExtra = {}, ler, verificarBi
   };
 
   return {
-    sessao: criarSessao({ api, armazenamento, verificarBiometria, agora: () => agora }),
+    sessao: criarSessao({ api, armazenamento, verificarBiometria, agora: () => agora,
+      lerSessaoOffline: async () => cacheOffline ?? null }),
     armazenamento,
     renovacoes,
   };
@@ -139,6 +140,19 @@ test('rede indisponível preserva o refresh e a retentativa restaura a sessão',
   await sessao.atualizar();
   assert.equal(sessao.obterEstado().estado, 'autorizado');
   assert.equal((await armazenamento.ler()).refreshToken, credenciais.refreshToken);
+});
+
+test('sessão anteriormente autorizada acessa apenas a conta em cache por até sete dias sem rede', async () => {
+  const { sessao } = prepararSessao({
+    apiExtra: { renovar: async () => { throw new Error('Sem conexão'); } },
+    cacheOffline: { conta: contaAutorizada, validadaEm: agora - 60_000 },
+  });
+
+  await sessao.iniciar();
+
+  assert.equal(sessao.obterEstado().estado, 'autorizado');
+  assert.equal(sessao.obterEstado().offline, true);
+  assert.equal(sessao.obterEstado().conta.contaId, contaAutorizada.contaId);
 });
 
 test('biometria cancelada mantém a sessão bloqueada sem tentar renová-la', async () => {
